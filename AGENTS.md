@@ -24,7 +24,7 @@ Android 原生库改动构建 `mobile/android`；Go 绑定改动先重新构建 
 ## 结构与边界
 
 `apps/desktop` 为当前 NSH 桌面目标。共享 Rust 业务位于 `crates/lanpath-*`，公共资源位于 `assets/`。
-`mobile/lanpath-core` 封装 Go/libbox 绑定；`mobile/android` 为独立 Android 原生库工程，保留 Kotlin VpnService、网络接口、通知、日志和文件导出。移动端仅支持 sing-box，无 MITM。
+`mobile/core` 封装 Go/libbox 绑定；`mobile/android` 为独立 Android 工程，保留 Kotlin VpnService、网络接口、通知、日志和文件导出。移动端仅支持 sing-box，无 MITM。
 移动端暂未接入新的应用宿主/页面，不提供 APK；本次拆分不代表 NSH 已接入 VPN。
 旧 Tauri client、前端 packages 和 Tauri 命令适配层已移除，不恢复其构建入口或发布流程。
 

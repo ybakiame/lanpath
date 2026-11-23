@@ -1,4 +1,4 @@
-module github.com/ybakiame/lanpath/mobile/lanpath-core
+module github.com/ybakiame/lanpath/mobile/core
 
 go 1.25.5
 

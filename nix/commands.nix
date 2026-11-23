@@ -15,7 +15,7 @@ in {
       bash scripts/check-rust-gates.sh
     '';
     lanpath-test-tools.exec = atRoot "bun test apps/gpui/tools";
-    lanpath-build-aar.exec = atRoot "GOTOOLCHAIN=local bash mobile/lanpath-core/build-android.sh";
+    lanpath-build-aar.exec = atRoot "GOTOOLCHAIN=local bash mobile/core/build-android.sh";
     lanpath-build-android-debug.exec = atRoot ''
       cd mobile/android
       ./gradlew :vpn:assembleDebug

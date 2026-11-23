@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Build the pinned sing-box/libbox Android arm64 binding inside devenv shell.
-# Usage: bash mobile/lanpath-core/build-android.sh [OUTPUT_AAR]
+# Usage: bash mobile/core/build-android.sh [OUTPUT_AAR]
 # Requires SagerNet gomobile v0.1.12; upstream gomobile cannot link this core.
 # Keep with_gvisor for mixed stacks and existing stack: gvisor configurations.
 # The resulting library is GPL-3.0 and must not be committed.
@@ -58,7 +58,7 @@ fi
 
 echo "==> 构建 lanpathcore.aar（libbox，Android arm64）..."
 mkdir -p "$(dirname "$OUTPUT_AAR")"
-cd "$REPO_ROOT/mobile/lanpath-core"
+cd "$REPO_ROOT/mobile/core"
 "$GOMOBILE_BIN_DIR/gomobile" bind -v \
     -target android/arm64 \
     -androidapi 33 \

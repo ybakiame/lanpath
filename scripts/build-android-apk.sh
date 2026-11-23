@@ -10,7 +10,7 @@ cd "$ROOT"
 
 if [[ ! -f mobile/android/vpn/libs/lanpathcore.aar ]]; then
   echo "==> 未检测到 lanpathcore.aar，先构建 Go/libbox 绑定…"
-  GOTOOLCHAIN=local bash mobile/lanpath-core/build-android.sh
+  GOTOOLCHAIN=local bash mobile/core/build-android.sh
 fi
 
 if [[ "$MODE" == "release" ]]; then

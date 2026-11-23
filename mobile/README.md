@@ -1,7 +1,7 @@
 # Lanpath 移动端
 
 - `apps/mobile/`：纯 Rust NSH Android 应用核心库（产出 `libnsh.so`），复用 `crates/lanpath-*` 共享业务与 OKLCH 主题，通过 JNI 与 Kotlin 宿主桥接。
-- `mobile/lanpath-core/`：固定版本的 sing-box/libbox Go 绑定与 Android arm64 构建入口。
+- `mobile/core/`：固定版本的 sing-box/libbox Go 绑定与 Android arm64 构建入口。
 - `mobile/android/`：Gradle 工程，包含 `:vpn` 原生 VPN 库模块与 `:app` Android 宿主应用模块（`com.ybakiame.lanpath`），打包生成可安装 APK。
 
 Android 界面规范与触控设计见 [循径设计系统](../apps/DESIGN.md)。

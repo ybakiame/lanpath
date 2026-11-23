@@ -418,7 +418,7 @@ Windows 原生接入保持 `apps/desktop` 工程、应用身份、业务核心�
 
 ## 9. Android 延续与适配
 
-本节定义未来宿主的产品形态，不选定宿主技术或跨端共享代码方案，也不代表 VPN 已接入 NSH。当前 `mobile/android` 保留 Kotlin VpnService、网络接口、通知、日志和文件导出，`mobile/lanpath-core` 处理 Go/libbox；仅支持 sing-box，无 MITM。桌面守护与 Windows 注册表逻辑不复用到 Android。
+本节定义未来宿主的产品形态，不选定宿主技术或跨端共享代码方案，也不代表 VPN 已接入 NSH。当前 `mobile/android` 保留 Kotlin VpnService、网络接口、通知、日志和文件导出，`mobile/core` 处理 Go/libbox；仅支持 sing-box，无 MITM。桌面守护与 Windows 注册表逻辑不复用到 Android。
 
 ### 9.1 相同的视觉语言，不同的操作空间
 
