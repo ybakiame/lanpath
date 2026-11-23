@@ -18,7 +18,6 @@ struct SubsPageState {
     editing_id: Signal<Option<Uuid>>,
     name_input: Signal<String>,
     url_input: Signal<String>,
-    refreshing_id: Signal<Option<Uuid>>,
     confirm_delete: Signal<Option<(Uuid, String)>>,
 }
 
@@ -28,7 +27,6 @@ pub fn subscriptions_page(app: MobileState) -> AnyElement {
         editing_id: signal(None),
         name_input: signal(String::new()),
         url_input: signal(String::new()),
-        refreshing_id: signal(None),
         confirm_delete: signal(None),
     };
 
@@ -261,14 +259,14 @@ fn subscription_card(
                 .child(view().flex_1().child(secondary_button(
                     "mobile-sub-refresh",
                     move || {
-                        if page.refreshing_id.get() == Some(id) {
+                        if app.refreshing_sub_id.get() == Some(id) {
                             t!("common.loading")
                         } else {
                             t!("common.refresh")
                         }
                     },
-                    move || page.refreshing_id.get().is_some(),
-                    move || refresh_subscription(app, page, id),
+                    move || app.refreshing_sub_id.get().is_some(),
+                    move || refresh_subscription(app, id),
                 )))
                 .child(secondary_button(
                     "mobile-sub-edit",
@@ -325,7 +323,7 @@ fn save_subscription(app: MobileState, page: SubsPageState) {
         page.form_open.set(false);
         app.reload_subscriptions();
         show_toast(t!("subscriptions.toast.added", name = name));
-        refresh_subscription(app, page, id);
+        refresh_subscription(app, id);
     }
 }
 
@@ -365,11 +363,11 @@ fn delete_subscription(app: MobileState, id: Uuid, name: &str) {
     show_toast(t!("subscriptions.toast.deleted", name = name));
 }
 
-fn refresh_subscription(app: MobileState, page: SubsPageState, id: Uuid) {
-    if page.refreshing_id.get().is_some() {
+fn refresh_subscription(app: MobileState, id: Uuid) {
+    if app.refreshing_sub_id.get().is_some() {
         return;
     }
-    page.refreshing_id.set(Some(id));
+    app.refreshing_sub_id.set(Some(id));
     let root = app.data_dir();
     run_async(
         async move {
@@ -399,7 +397,7 @@ fn refresh_subscription(app: MobileState, page: SubsPageState, id: Uuid) {
             Ok::<usize, lanpath_common::LanpathError>(count)
         },
         move |res| {
-            page.refreshing_id.set(None);
+            app.refreshing_sub_id.set(None);
             match res {
                 Ok(count) => {
                     app.reload_subscriptions();

@@ -8,7 +8,7 @@ use nsh_core::prelude::*;
 
 use crate::app_state::MobileState;
 use crate::platform::{PickedBackupFile, current_platform, latest_backup_pick_event};
-use crate::runtime::run_async;
+use crate::runtime::run_async_in;
 use crate::ui::{card, danger_button, primary_button, secondary_button, show_toast, text_field};
 use crate::vpn_service;
 
@@ -22,24 +22,28 @@ struct BackupPreviewView {
 
 #[derive(Clone, Copy)]
 pub struct BackupUiState {
+    owner: Owner,
     picked_file: Signal<Option<PickedBackupFile>>,
     import_password: Signal<String>,
     preview: Signal<Option<BackupPreviewView>>,
     confirm_restore: Signal<bool>,
     export_password: Signal<String>,
-    busy: Signal<bool>,
+    import_busy: Signal<bool>,
+    export_busy: Signal<bool>,
     last_pick_seq: Signal<u64>,
 }
 
 impl BackupUiState {
     pub fn init() -> Self {
         let ui = Self {
+            owner: Owner::current(),
             picked_file: signal(None),
             import_password: signal(String::new()),
             preview: signal(None),
             confirm_restore: signal(false),
             export_password: signal(String::new()),
-            busy: signal(false),
+            import_busy: signal(false),
+            export_busy: signal(false),
             last_pick_seq: signal(latest_backup_pick_event().map_or(0, |e| e.seq)),
         };
         set_interval(Duration::from_millis(400), move || {
@@ -88,7 +92,7 @@ fn import_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
         .child(secondary_button(
             "mobile-backup-pick",
             || t!("more.backup.pick_file"),
-            move || ui.busy.get(),
+            move || ui.import_busy.get(),
             || {
                 if let Err(err) = current_platform().request_pick_backup() {
                     show_toast(err.to_string());
@@ -123,14 +127,14 @@ fn import_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
         .child(primary_button(
             "mobile-backup-decrypt",
             move || {
-                if ui.busy.get() {
+                if ui.import_busy.get() {
                     t!("common.loading")
                 } else {
                     t!("more.backup.decrypt_preview")
                 }
             },
             move || {
-                ui.busy.get()
+                ui.import_busy.get()
                     || ui.picked_file.get().is_none()
                     || ui.import_password.get().trim().is_empty()
             },
@@ -173,7 +177,7 @@ fn preview_panel(app: MobileState, ui: BackupUiState) -> impl IntoElement {
                 danger_button(
                     "mobile-backup-request-restore",
                     || t!("more.backup.apply_restore"),
-                    move || ui.busy.get(),
+                    move || ui.import_busy.get(),
                     move || ui.confirm_restore.set(true),
                 )
             },
@@ -208,7 +212,7 @@ fn preview_panel(app: MobileState, ui: BackupUiState) -> impl IntoElement {
                             .child(view().flex_1().child(danger_button(
                                 "mobile-backup-restore-confirm",
                                 || t!("common.confirm"),
-                                move || ui.busy.get(),
+                                move || ui.import_busy.get(),
                                 move || execute_restore(app, ui),
                             ))),
                     )
@@ -243,7 +247,7 @@ fn export_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
                 .child(view().flex_1().child(secondary_button(
                     "mobile-backup-gen-password",
                     || t!("more.backup.generate_password"),
-                    move || ui.busy.get(),
+                    move || ui.export_busy.get(),
                     move || {
                         ui.export_password.set(generate_strong_password());
                         show_toast(t!("more.backup.toast.password_generated"));
@@ -251,8 +255,14 @@ fn export_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
                 )))
                 .child(view().flex_1().child(primary_button(
                     "mobile-backup-export",
-                    || t!("more.backup.export_btn"),
-                    move || ui.busy.get(),
+                    move || {
+                        if ui.export_busy.get() {
+                            t!("common.loading")
+                        } else {
+                            t!("more.backup.export_btn")
+                        }
+                    },
+                    move || ui.export_busy.get(),
                     move || export_backup(app, ui),
                 ))),
         )
@@ -263,9 +273,10 @@ fn decrypt_backup_preview(app: MobileState, ui: BackupUiState) {
         return;
     };
     let password = ui.import_password.get();
-    ui.busy.set(true);
+    ui.import_busy.set(true);
     let root = app.data_dir();
-    run_async(
+    run_async_in(
+        ui.owner,
         async move {
             tokio::task::spawn_blocking(move || {
                 let svc = BackupService::new(root);
@@ -281,7 +292,7 @@ fn decrypt_backup_preview(app: MobileState, ui: BackupUiState) {
             .map_err(|err| lanpath_common::LanpathError::Client(err.to_string()))?
         },
         move |res| {
-            ui.busy.set(false);
+            ui.import_busy.set(false);
             match res {
                 Ok(view) => {
                     ui.preview.set(Some(view));
@@ -301,10 +312,11 @@ fn execute_restore(app: MobileState, ui: BackupUiState) {
         return;
     };
     let password = ui.import_password.get();
-    ui.busy.set(true);
+    ui.import_busy.set(true);
     let _ = vpn_service::stop_vpn();
     let root = app.data_dir();
-    run_async(
+    run_async_in(
+        ui.owner,
         async move {
             tokio::task::spawn_blocking(move || {
                 let svc = BackupService::new(root.clone());
@@ -318,7 +330,7 @@ fn execute_restore(app: MobileState, ui: BackupUiState) {
             .map_err(|err| lanpath_common::LanpathError::Client(err.to_string()))?
         },
         move |res| {
-            ui.busy.set(false);
+            ui.import_busy.set(false);
             match res {
                 Ok(()) => {
                     ui.preview.set(None);
@@ -339,9 +351,10 @@ fn export_backup(app: MobileState, ui: BackupUiState) {
         show_toast(t!("more.backup.toast.password_short"));
         return;
     }
-    ui.busy.set(true);
+    ui.export_busy.set(true);
     let root = app.data_dir();
-    run_async(
+    run_async_in(
+        ui.owner,
         async move {
             tokio::task::spawn_blocking(move || {
                 let svc = BackupService::new(root);
@@ -354,7 +367,7 @@ fn export_backup(app: MobileState, ui: BackupUiState) {
             .map_err(|err| lanpath_common::LanpathError::Client(err.to_string()))?
         },
         move |res| {
-            ui.busy.set(false);
+            ui.export_busy.set(false);
             match res {
                 Ok(path) => show_toast(t!("more.backup.toast.exported", path = path)),
                 Err(err) => show_toast(err.to_string()),

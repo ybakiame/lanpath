@@ -20,6 +20,7 @@ internal class LibboxLogs(private val context: android.content.Context) {
     private const val TAG = "LibboxLogs"
     const val BUFFER_SIZE = 200
     private const val LIBBOX_LOG_MAX_BYTES = 1024 * 1024
+    private val ANSI_CSI_REGEX = Regex("\\u001B\\[[0-9;?]*[A-Za-z]")
     private val LOG_TS_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX")
     // Shared across service instances so a restart disconnects the previous log client.
     private val libboxLogBuffer = ArrayDeque<String>(BUFFER_SIZE)
@@ -84,7 +85,7 @@ internal class LibboxLogs(private val context: android.content.Context) {
         val lines = ArrayList<String>()
         while (messageList.hasNext()) {
           val entry = messageList.next() ?: continue
-          val message = entry.message ?: ""
+          val message = ANSI_CSI_REGEX.replace(entry.message ?: "", "")
           Log.i(TAG, message)
           lines.add("[${timestampNow()}] $message")
         }

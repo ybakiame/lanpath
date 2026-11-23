@@ -8,11 +8,12 @@ use nsh_core::prelude::*;
 
 use crate::app_state::{MobileState, MobileTab, VpnUiPhase};
 use crate::proxies_service;
-use crate::runtime::run_async;
+use crate::runtime::run_async_in;
 use crate::ui::{Tone, card, pill, primary_button, secondary_button, segment_chip, show_toast};
 
 #[derive(Clone, Copy)]
 struct ProxiesPageState {
+    owner: Owner,
     groups: Signal<Vec<GroupView>>,
     selected_group: Signal<String>,
     mode: Signal<String>,
@@ -23,6 +24,7 @@ struct ProxiesPageState {
 
 pub fn proxies_page(app: MobileState) -> AnyElement {
     let page = ProxiesPageState {
+        owner: Owner::current(),
         groups: signal(Vec::new()),
         selected_group: signal(String::new()),
         mode: signal("rule".to_owned()),
@@ -306,7 +308,8 @@ fn refresh_proxies(app: MobileState, page: ProxiesPageState) {
     }
     page.loading.set(true);
     let root = app.data_dir();
-    run_async(
+    run_async_in(
+        page.owner,
         async move { proxies_service::fetch_live_proxies(&root).await },
         move |res| {
             page.loading.set(false);
@@ -338,7 +341,8 @@ fn refresh_proxies(app: MobileState, page: ProxiesPageState) {
 
 fn switch_mode(app: MobileState, page: ProxiesPageState, mode: &'static str) {
     let root = app.data_dir();
-    run_async(
+    run_async_in(
+        page.owner,
         async move { proxies_service::set_rule_mode(&root, mode).await },
         move |res| match res {
             Ok(normalized) => {
@@ -354,7 +358,8 @@ fn select_member(app: MobileState, page: ProxiesPageState, group: String, member
     let root = app.data_dir();
     let g_toast = group.clone();
     let m_toast = member.clone();
-    run_async(
+    run_async_in(
+        page.owner,
         async move { proxies_service::select_proxy(&root, &group, &member).await },
         move |res| match res {
             Ok(()) => {
@@ -379,7 +384,8 @@ fn select_member(app: MobileState, page: ProxiesPageState, group: String, member
 fn test_single_node(app: MobileState, page: ProxiesPageState, name: String) {
     let root = app.data_dir();
     let key = name.clone();
-    run_async(
+    run_async_in(
+        page.owner,
         async move { proxies_service::test_node_delay(&root, &name).await },
         move |res| match res {
             Ok(ms) => {
@@ -400,7 +406,8 @@ fn test_current_group(app: MobileState, page: ProxiesPageState) {
     page.testing_group.set(true);
     let root = app.data_dir();
     let group_toast = group.clone();
-    run_async(
+    run_async_in(
+        page.owner,
         async move { proxies_service::test_group_delay(&root, &group).await },
         move |res| {
             page.testing_group.set(false);

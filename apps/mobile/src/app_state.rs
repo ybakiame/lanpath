@@ -8,7 +8,7 @@ use nsh_core::prelude::*;
 use uuid::Uuid;
 
 use crate::platform::{StartVpnOutcome, current_platform, latest_vpn_permission_event};
-use crate::runtime::run_async;
+use crate::runtime::{register_root_owner, run_async};
 use crate::storage::{ensure_initialized, load_config};
 use crate::theme::{UiPrefs, apply_prefs, load_prefs, save_prefs};
 use crate::ui::show_toast;
@@ -58,6 +58,7 @@ pub struct MobileState {
     pub core_version: Signal<String>,
     pub notification_granted: Signal<bool>,
     pub subscriptions: Signal<Vec<SubscriptionRow>>,
+    pub refreshing_sub_id: Signal<Option<Uuid>>,
     pub prefs: Signal<UiPrefs>,
     pub busy_vpn: Signal<bool>,
     last_perm_seq: Signal<u64>,
@@ -66,6 +67,7 @@ pub struct MobileState {
 
 impl MobileState {
     pub fn init() -> Self {
+        register_root_owner(Owner::current());
         let root = current_platform().data_dir();
         let _ = ensure_initialized(&root);
         let initial_prefs = load_prefs(&root);
@@ -88,6 +90,7 @@ impl MobileState {
             core_version: signal(initial_status.core_version),
             notification_granted: signal(initial_status.notification_granted),
             subscriptions: signal(load_subscription_rows(&root)),
+            refreshing_sub_id: signal(None),
             prefs: signal(initial_prefs),
             busy_vpn: signal(false),
             last_perm_seq: signal(latest_vpn_permission_event().map_or(0, |e| e.seq)),

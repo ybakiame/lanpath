@@ -274,8 +274,8 @@ class ProxyVpnService : VpnService(), CommandServerHandler {
         server.start()
         commandServer = server
 
-        logs.start()
         server.startOrReloadService(config, OverrideOptions())
+        logs.start()
       } catch (e: Exception) {
         logs.stop()
         runCatching { server.closeService() }

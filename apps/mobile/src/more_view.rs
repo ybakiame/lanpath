@@ -298,5 +298,34 @@ fn read_libbox_log_tail(root: &Path) -> String {
     };
     let lines: Vec<&str> = content.lines().collect();
     let start = lines.len().saturating_sub(120);
-    lines[start..].join("\n")
+    strip_ansi_csi(&lines[start..].join("\n"))
+}
+
+fn strip_ansi_csi(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' && chars.peek() == Some(&'[') {
+            chars.next();
+            for next in chars.by_ref() {
+                if next.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::strip_ansi_csi;
+
+    #[test]
+    fn strip_ansi_csi_removes_sgr_sequences() {
+        let raw = "[2026-11-23] \x1b[36mINFO\x1b[0m[0000] \x1b[38;5;101m123\x1b[0m ok";
+        assert_eq!(strip_ansi_csi(raw), "[2026-11-23] INFO[0000] 123 ok");
+    }
 }
