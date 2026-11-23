@@ -369,8 +369,14 @@ fn export_backup(app: MobileState, ui: BackupUiState) {
         move |res| {
             ui.export_busy.set(false);
             match res {
-                Ok(path) => show_toast(t!("more.backup.toast.exported", path = path)),
-                Err(err) => show_toast(err.to_string()),
+                Ok(path) => {
+                    haptic(Haptic::Notification(HapticNotification::Success));
+                    show_toast(t!("more.backup.toast.exported", path = path));
+                }
+                Err(err) => {
+                    haptic(Haptic::Notification(HapticNotification::Error));
+                    show_toast(err.to_string());
+                }
             }
         },
     );

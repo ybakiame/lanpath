@@ -401,9 +401,13 @@ fn refresh_subscription(app: MobileState, id: Uuid) {
             match res {
                 Ok(count) => {
                     app.reload_subscriptions();
+                    haptic(Haptic::Notification(HapticNotification::Success));
                     show_toast(t!("subscriptions.toast.refreshed", count = count));
                 }
-                Err(err) => show_toast(err.to_string()),
+                Err(err) => {
+                    haptic(Haptic::Notification(HapticNotification::Error));
+                    show_toast(err.to_string());
+                }
             }
         },
     );

@@ -19,9 +19,11 @@ pub mod vpn_service;
 
 use nsh_base::{button, theme as ui_theme};
 use nsh_core::element::Root;
+use nsh_core::mobile::{TabBarItem, tab_bar};
+use nsh_core::platform::Os;
 use nsh_core::prelude::*;
 
-use crate::app_state::{MobileState, MobileTab};
+use crate::app_state::{MobileState, MobileTab, VpnUiPhase};
 
 /// 构建 NSH 移动端应用根（内嵌中英翻译与默认 `lanpath` OKLCH 主题）。
 pub fn root() -> Root {
@@ -35,6 +37,15 @@ pub fn root() -> Root {
 #[component]
 pub fn App() -> impl IntoElement {
     let state = MobileState::init();
+    on_back_press(move || {
+        if state.tab.get() != MobileTab::Overview {
+            state.tab.set(MobileTab::Overview);
+            haptic(Haptic::Selection);
+            true
+        } else {
+            false
+        }
+    });
     view()
         .relative()
         .flex_1()
@@ -68,7 +79,40 @@ pub fn App() -> impl IntoElement {
         .child(ui::toast_host())
 }
 
-fn bottom_nav_bar(state: MobileState) -> impl IntoElement {
+fn bottom_nav_bar(state: MobileState) -> AnyElement {
+    if cfg!(any(target_os = "android", target_os = "ios")) && matches!(os(), Os::Android | Os::Ios)
+    {
+        tab_bar()
+            .test_id("mobile-bottom-nav")
+            .w_full()
+            .items(move || {
+                let _lang = state.prefs.get().language;
+                let mut overview = TabBarItem::new(t!("nav.overview")).icon("ic_tab_overview");
+                if state.phase.get() == VpnUiPhase::Error {
+                    overview = overview.badge("");
+                }
+                vec![
+                    overview,
+                    TabBarItem::new(t!("nav.proxies")).icon("ic_tab_proxies"),
+                    TabBarItem::new(t!("nav.subscriptions")).icon("ic_tab_subscriptions"),
+                    TabBarItem::new(t!("nav.more")).icon("ic_tab_more"),
+                ]
+            })
+            .selected_index(move || state.tab.get().index())
+            .on_change(move |index: &u32| {
+                let next = MobileTab::from_index(*index);
+                if state.tab.get() != next {
+                    state.tab.set(next);
+                    haptic(Haptic::Selection);
+                }
+            })
+            .into_element()
+    } else {
+        fallback_bottom_nav_bar(state).into_element()
+    }
+}
+
+fn fallback_bottom_nav_bar(state: MobileState) -> impl IntoElement {
     view()
         .test_id("mobile-bottom-nav")
         .flex_row()

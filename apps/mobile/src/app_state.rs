@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::platform::{StartVpnOutcome, current_platform, latest_vpn_permission_event};
 use crate::runtime::{register_root_owner, run_async};
-use crate::storage::{ensure_initialized, load_config};
+use crate::storage::{ensure_initialized, load_config, save_config};
 use crate::theme::{UiPrefs, apply_prefs, load_prefs, save_prefs};
 use crate::ui::show_toast;
 use crate::vpn_service;
@@ -20,6 +20,26 @@ pub enum MobileTab {
     Proxies,
     Subscriptions,
     More,
+}
+
+impl MobileTab {
+    pub fn index(self) -> u32 {
+        match self {
+            Self::Overview => 0,
+            Self::Proxies => 1,
+            Self::Subscriptions => 2,
+            Self::More => 3,
+        }
+    }
+
+    pub fn from_index(index: u32) -> Self {
+        match index {
+            1 => Self::Proxies,
+            2 => Self::Subscriptions,
+            3 => Self::More,
+            _ => Self::Overview,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +80,8 @@ pub struct MobileState {
     pub subscriptions: Signal<Vec<SubscriptionRow>>,
     pub refreshing_sub_id: Signal<Option<Uuid>>,
     pub prefs: Signal<UiPrefs>,
+    pub ipv6_enabled: Signal<bool>,
+    pub dns_fakeip_enabled: Signal<bool>,
     pub busy_vpn: Signal<bool>,
     last_perm_seq: Signal<u64>,
     replayed_for_session: Signal<bool>,
@@ -72,6 +94,7 @@ impl MobileState {
         let _ = ensure_initialized(&root);
         let initial_prefs = load_prefs(&root);
         apply_prefs(&initial_prefs);
+        let initial_cfg = load_config(&root).unwrap_or_default();
 
         let initial_status = current_platform().vpn_status();
         let initial_phase = if initial_status.running {
@@ -92,6 +115,8 @@ impl MobileState {
             subscriptions: signal(load_subscription_rows(&root)),
             refreshing_sub_id: signal(None),
             prefs: signal(initial_prefs),
+            ipv6_enabled: signal(initial_cfg.ipv6_enabled),
+            dns_fakeip_enabled: signal(initial_cfg.dns_fakeip_enabled),
             busy_vpn: signal(false),
             last_perm_seq: signal(latest_vpn_permission_event().map_or(0, |e| e.seq)),
             replayed_for_session: signal(false),
@@ -116,6 +141,10 @@ impl MobileState {
         let loaded_prefs = load_prefs(&root);
         apply_prefs(&loaded_prefs);
         self.prefs.set(loaded_prefs);
+        if let Ok(cfg) = load_config(&root) {
+            self.ipv6_enabled.set(cfg.ipv6_enabled);
+            self.dns_fakeip_enabled.set(cfg.dns_fakeip_enabled);
+        }
         self.reload_subscriptions();
     }
 
@@ -132,7 +161,47 @@ impl MobileState {
         save_prefs(&root, &next);
         apply_prefs(&next);
         self.prefs.set(next);
+        haptic(Haptic::Selection);
         show_toast(t!("more.appearance.toast.saved"));
+    }
+
+    pub fn set_ipv6_enabled(&self, enabled: bool) {
+        self.update_network_flag(
+            |cfg| cfg.ipv6_enabled = enabled,
+            || self.ipv6_enabled.set(enabled),
+        );
+    }
+
+    pub fn set_dns_fakeip_enabled(&self, enabled: bool) {
+        self.update_network_flag(
+            |cfg| cfg.dns_fakeip_enabled = enabled,
+            || self.dns_fakeip_enabled.set(enabled),
+        );
+    }
+
+    fn update_network_flag(
+        &self,
+        mutate: impl FnOnce(&mut lanpath_client::ClientConfig),
+        apply_signal: impl FnOnce(),
+    ) {
+        let root = self.data_dir();
+        match load_config(&root) {
+            Ok(mut cfg) => {
+                mutate(&mut cfg);
+                if let Err(err) = save_config(&cfg) {
+                    haptic(Haptic::Notification(HapticNotification::Error));
+                    show_toast(err.to_string());
+                    return;
+                }
+                apply_signal();
+                haptic(Haptic::Selection);
+                show_toast(t!("more.appearance.toast.network_saved"));
+            }
+            Err(err) => {
+                haptic(Haptic::Notification(HapticNotification::Error));
+                show_toast(err.to_string());
+            }
+        }
     }
 
     pub fn start_vpn(&self) {
@@ -140,10 +209,12 @@ impl MobileState {
             return;
         }
         if self.active_subscription().is_none() {
+            haptic(Haptic::Notification(HapticNotification::Warning));
             show_toast(t!("overview.toast.no_subscription"));
             self.tab.set(MobileTab::Subscriptions);
             return;
         }
+        haptic(Haptic::Impact(HapticImpact::Medium));
         self.busy_vpn.set(true);
         self.phase.set(VpnUiPhase::Connecting);
         self.last_error.set(None);
@@ -166,6 +237,7 @@ impl MobileState {
                     Err(err) => {
                         state.phase.set(VpnUiPhase::Error);
                         state.last_error.set(Some(err.to_string()));
+                        haptic(Haptic::Notification(HapticNotification::Error));
                         show_toast(err.to_string());
                     }
                 }
@@ -177,6 +249,7 @@ impl MobileState {
         if self.busy_vpn.get() {
             return;
         }
+        haptic(Haptic::Impact(HapticImpact::Medium));
         self.busy_vpn.set(true);
         self.replayed_for_session.set(false);
         match vpn_service::stop_vpn() {
@@ -186,6 +259,7 @@ impl MobileState {
             }
             Err(err) => {
                 self.last_error.set(Some(err.to_string()));
+                haptic(Haptic::Notification(HapticNotification::Error));
                 show_toast(err.to_string());
             }
         }
@@ -208,6 +282,7 @@ impl MobileState {
                 show_toast(t!("overview.toast.started"));
             } else {
                 self.phase.set(VpnUiPhase::Unauthorized);
+                haptic(Haptic::Notification(HapticNotification::Error));
                 show_toast(t!("overview.toast.permission_denied"));
             }
         }
@@ -227,6 +302,7 @@ impl MobileState {
         if status.running {
             if current != VpnUiPhase::Connected {
                 self.phase.set(VpnUiPhase::Connected);
+                haptic(Haptic::Notification(HapticNotification::Success));
             }
             if !self.replayed_for_session.get() {
                 self.replayed_for_session.set(true);

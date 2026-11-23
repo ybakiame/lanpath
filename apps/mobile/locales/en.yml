@@ -145,5 +145,11 @@ more:
     about_title: "About Lanpath"
     about_version: "App Version: v%{version}"
     about_core: "Embedded Core: sing-box / libbox %{core}"
+    network_title: "VPN & Network"
+    ipv6_label: "Enable IPv6"
+    ipv6_hint: "Enable IPv6 dual-stack for TUN and DNS (applies on next VPN start)"
+    fakeip_label: "FakeIP DNS"
+    fakeip_hint: "Use FakeIP to reduce DNS leaks and speed up domain routing (applies on next VPN start)"
     toast:
       saved: "Appearance updated"
+      network_saved: "Network preference saved; applies on next VPN start"

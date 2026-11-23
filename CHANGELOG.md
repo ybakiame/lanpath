@@ -2,7 +2,8 @@
 
 ## [Unreleased]
 
-- 新增 Android 纯 Rust NSH 移动端应用 MVP（`apps/mobile` + `mobile/android/app`，`com.ybakiame.lanpath`）：极薄 Kotlin 宿主桥接既有 `ProxyVpnService` / `lanpathcore.aar` 与 `MobileFiles`，支持底部四标签导航（概览/策略/订阅/更多）、系统 VPN 授权与通知权限引导、sing-box TUN 配置合成、Clash API 节点热切换与延迟测速、与桌面端互通的 `.zip.age` 加密备份导入/导出、libbox 日志查看导出及 OKLCH 主题与中英切换。
+- 新增 Android 纯 Rust NSH 移动端应用 MVP（`apps/mobile` + `mobile/android/app`，`com.ybakiame.lanpath`）：极薄 Kotlin 宿主桥接既有 `ProxyVpnService` / `lanpathcore.aar` 与 `MobileFiles`，接入 `nsh-core::mobile` 原生 Material 3 `TabBar`（配矢量图标与异常徽章）、`Switch`（IPv6 / FakeIP DNS 网络偏好开关）、Android 返回键处理与原生触觉反馈（`Haptics`），支持系统 VPN 授权与通知权限引导、sing-box TUN 配置合成、Clash API 节点热切换与延迟测速、与桌面端互通的 `.zip.age` 加密备份导入/导出、清洗后的 `libbox.log` 日志查看导出及 OKLCH 主题与中英切换。
+- 将 Go/libbox 绑定目录由 `mobile/lanpath-core` 精简重命名为 `mobile/core`。
 
 ## [0.2.1-rc.3] - 2026-11-23
 

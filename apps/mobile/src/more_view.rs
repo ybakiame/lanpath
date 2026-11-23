@@ -10,7 +10,7 @@ use crate::app_state::{MobileState, MoreSection};
 use crate::backup_section::{BackupUiState, backup_section};
 use crate::platform::current_platform;
 use crate::theme::{AppLanguage, AppearanceMode, ThemeId, UiPrefs};
-use crate::ui::{card, primary_button, secondary_button, segment_chip, show_toast};
+use crate::ui::{card, mobile_switch, primary_button, secondary_button, segment_chip, show_toast};
 
 pub fn more_page(app: MobileState) -> AnyElement {
     let backup = BackupUiState::init();
@@ -113,8 +113,14 @@ fn logs_section(app: MobileState, logs_text: Signal<String>) -> impl IntoElement
                     || t!("more.logs.export"),
                     || false,
                     || match current_platform().export_logs() {
-                        Ok(path) => show_toast(t!("more.logs.toast.exported", path = path)),
-                        Err(err) => show_toast(err.to_string()),
+                        Ok(path) => {
+                            haptic(Haptic::Notification(HapticNotification::Success));
+                            show_toast(t!("more.logs.toast.exported", path = path));
+                        }
+                        Err(err) => {
+                            haptic(Haptic::Notification(HapticNotification::Error));
+                            show_toast(err.to_string());
+                        }
                     },
                 ))),
         )
@@ -264,6 +270,7 @@ fn appearance_section(app: MobileState) -> impl IntoElement {
                         ))),
                 ),
         )
+        .child(network_prefs_card(app))
         .child(
             card()
                 .test_id("mobile-about-card")
@@ -289,6 +296,66 @@ fn appearance_section(app: MobileState) -> impl IntoElement {
                         .text_color(move || theme().muted_foreground),
                 ),
         )
+}
+
+fn network_prefs_card(app: MobileState) -> impl IntoElement {
+    card()
+        .test_id("mobile-network-prefs-card")
+        .child(
+            text(|| t!("more.appearance.network_title"))
+                .text_size(px(17.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(move || theme().foreground),
+        )
+        .child(switch_row(
+            "mobile-switch-ipv6",
+            || t!("more.appearance.ipv6_label"),
+            || t!("more.appearance.ipv6_hint"),
+            move || app.ipv6_enabled.get(),
+            move |checked| app.set_ipv6_enabled(checked),
+        ))
+        .child(switch_row(
+            "mobile-switch-fakeip",
+            || t!("more.appearance.fakeip_label"),
+            || t!("more.appearance.fakeip_hint"),
+            move || app.dns_fakeip_enabled.get(),
+            move |checked| app.set_dns_fakeip_enabled(checked),
+        ))
+}
+
+fn switch_row(
+    test_id: &'static str,
+    title: impl Fn() -> String + Clone + 'static,
+    hint: impl Fn() -> String + 'static,
+    checked: impl Fn() -> bool + Clone + 'static,
+    on_change: impl Fn(bool) + 'static,
+) -> impl IntoElement {
+    let a11y_label = title.clone();
+    view()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .gap_3()
+        .py_1()
+        .child(
+            view()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex_col()
+                .gap_1()
+                .child(
+                    text(title)
+                        .text_size(px(15.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(move || theme().foreground),
+                )
+                .child(
+                    text(hint)
+                        .text_size(px(13.0))
+                        .text_color(move || theme().muted_foreground),
+                ),
+        )
+        .child(mobile_switch(test_id, checked, a11y_label, on_change))
 }
 
 fn read_libbox_log_tail(root: &Path) -> String {

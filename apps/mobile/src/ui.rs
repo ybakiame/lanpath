@@ -5,8 +5,10 @@ use std::time::Duration;
 
 use nsh_base::{
     Anchor, ToastManager, ToastMotion, ToastOptions, ToastStackState, ToastTransitionStatus,
-    button, input, theme, toast, toast_stack,
+    button, input, switch as base_switch, theme, toast, toast_stack,
 };
+use nsh_core::mobile::switch as native_mobile_switch;
+use nsh_core::platform::Os;
 use nsh_core::prelude::*;
 use nsh_core::time::now;
 
@@ -227,6 +229,46 @@ pub fn text_field(
     el.into_element()
 }
 
+/// 移动端原生开关：Android/iOS 使用 `nsh_core::mobile::switch`（Material 3 / UIKit），
+/// 其他桌面/无头测试环境回退至 `nsh_base::switch`。
+pub fn mobile_switch(
+    test_id: &'static str,
+    checked: impl Fn() -> bool + Clone + 'static,
+    label: impl Fn() -> String + 'static,
+    on_change: impl Fn(bool) + 'static,
+) -> AnyElement {
+    if cfg!(any(target_os = "android", target_os = "ios")) && matches!(os(), Os::Android | Os::Ios)
+    {
+        native_mobile_switch()
+            .test_id(test_id)
+            .checked(checked)
+            .accessibility_label(move || Some(SharedString::from(label())))
+            .on_change(move |value: &bool| on_change(*value))
+            .into_element()
+    } else {
+        let checked_bg = checked.clone();
+        base_switch()
+            .test_id(test_id)
+            .checked(checked)
+            .accessibility_label(move || Some(SharedString::from(label())))
+            .on_change(move |value: &bool| on_change(*value))
+            .flex_row()
+            .items_center()
+            .w(px(50.0))
+            .h(px(30.0))
+            .p(px(3.0))
+            .rounded_full()
+            .bg(move || {
+                if checked_bg() {
+                    theme().primary
+                } else {
+                    theme().muted
+                }
+            })
+            .into_element()
+    }
+}
+
 #[derive(Default)]
 struct ToastBus {
     manager: Option<ToastManager<u64, SharedString>>,
@@ -289,7 +331,7 @@ pub fn toast_host() -> AnyElement {
                 .absolute()
                 .left(px(16.0))
                 .right(px(16.0))
-                .bottom(move || px(76.0) + safe_area().bottom)
+                .bottom(move || px(88.0) + safe_area().bottom)
                 .z_index(1000)
                 .child(
                     toast_stack()

@@ -145,5 +145,11 @@ more:
     about_title: "关于 Lanpath"
     about_version: "应用版本：v%{version}"
     about_core: "内置核心：sing-box / libbox %{core}"
+    network_title: "VPN 与网络"
+    ipv6_label: "启用 IPv6"
+    ipv6_hint: "为 TUN 与 DNS 解析启用 IPv6 双栈（下次启动 VPN 生效）"
+    fakeip_label: "FakeIP DNS"
+    fakeip_hint: "使用 FakeIP 减少本地 DNS 泄露并提升域名路由速度（下次启动 VPN 生效）"
     toast:
       saved: "外观设置已生效"
+      network_saved: "网络偏好已保存，将在下次启动 VPN 时生效"

@@ -347,9 +347,13 @@ fn switch_mode(app: MobileState, page: ProxiesPageState, mode: &'static str) {
         move |res| match res {
             Ok(normalized) => {
                 page.mode.set(normalized.clone());
+                haptic(Haptic::Selection);
                 show_toast(t!("proxies.toast.mode_changed", mode = normalized));
             }
-            Err(err) => show_toast(err.to_string()),
+            Err(err) => {
+                haptic(Haptic::Notification(HapticNotification::Error));
+                show_toast(err.to_string());
+            }
         },
     );
 }
@@ -370,13 +374,17 @@ fn select_member(app: MobileState, page: ProxiesPageState, group: String, member
                     }
                 }
                 page.groups.set(groups);
+                haptic(Haptic::Selection);
                 show_toast(t!(
                     "proxies.toast.switched",
                     group = g_toast,
                     node = m_toast
                 ));
             }
-            Err(err) => show_toast(err.to_string()),
+            Err(err) => {
+                haptic(Haptic::Notification(HapticNotification::Error));
+                show_toast(err.to_string());
+            }
         },
     );
 }
@@ -419,13 +427,17 @@ fn test_current_group(app: MobileState, page: ProxiesPageState) {
                         map.insert(item.name, item.delay_ms);
                     }
                     page.delays.set(map);
+                    haptic(Haptic::Notification(HapticNotification::Success));
                     show_toast(t!(
                         "proxies.toast.group_tested",
                         group = group_toast,
                         count = count
                     ));
                 }
-                Err(err) => show_toast(err.to_string()),
+                Err(err) => {
+                    haptic(Haptic::Notification(HapticNotification::Error));
+                    show_toast(err.to_string());
+                }
             }
         },
     );
