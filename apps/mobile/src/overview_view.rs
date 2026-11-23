@@ -4,7 +4,9 @@ use nsh_base::theme;
 use nsh_core::prelude::*;
 
 use crate::app_state::{MobileState, MobileTab, MoreSection, VpnUiPhase};
+use crate::format::{format_bytes, format_subscription_userinfo, format_uptime};
 use crate::platform::current_platform;
+use crate::theme::AppLanguage;
 use crate::ui::{Tone, card, danger_button, pill, primary_button, secondary_button, show_toast};
 
 pub fn overview_page(state: MobileState) -> AnyElement {
@@ -82,6 +84,58 @@ fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                 .text_size(px(12.5))
                 .text_color(move || theme().muted_foreground),
         )
+        .child(when(
+            move || state.phase.get() == VpnUiPhase::Connected,
+            move || {
+                view()
+                    .flex_col()
+                    .gap_2()
+                    .p_3()
+                    .rounded(px(10.0))
+                    .bg(move || theme().muted)
+                    .child(
+                        view()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .child(
+                                text(move || {
+                                    let zh = state.prefs.get().language == AppLanguage::ZhCn;
+                                    t!(
+                                        "overview.uptime",
+                                        duration = format_uptime(state.uptime_secs.get(), zh)
+                                    )
+                                })
+                                .text_size(px(13.5))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(move || theme().foreground),
+                            )
+                            .child(secondary_button(
+                                "mobile-overview-open-conns",
+                                || t!("overview.view_connections"),
+                                || false,
+                                move || {
+                                    state.more_section.set(MoreSection::Connections);
+                                    state.tab.set(MobileTab::More);
+                                    haptic(Haptic::Selection);
+                                },
+                            )),
+                    )
+                    .child(
+                        text(move || {
+                            t!(
+                                "overview.live_summary",
+                                count = state.active_conns_count.get(),
+                                up = format_bytes(state.traffic_up.get()),
+                                down = format_bytes(state.traffic_down.get())
+                            )
+                        })
+                        .text_size(px(13.0))
+                        .text_color(move || theme().muted_foreground),
+                    )
+            },
+        ))
         .child(when(
             move || state.phase.get() == VpnUiPhase::Connected,
             move || {
@@ -189,6 +243,26 @@ fn active_subscription_card(state: MobileState) -> impl IntoElement {
             .font_weight(FontWeight::MEDIUM)
             .text_color(move || theme().foreground),
         )
+        .child(when(
+            move || {
+                state
+                    .active_subscription()
+                    .and_then(|s| s.userinfo)
+                    .is_some()
+            },
+            move || {
+                text(move || {
+                    let zh = state.prefs.get().language == AppLanguage::ZhCn;
+                    state
+                        .active_subscription()
+                        .and_then(|s| s.userinfo)
+                        .and_then(|u| format_subscription_userinfo(&u, zh))
+                        .unwrap_or_default()
+                })
+                .text_size(px(13.0))
+                .text_color(move || theme().muted_foreground)
+            },
+        ))
         .child(when(
             move || state.active_subscription().is_none(),
             || {

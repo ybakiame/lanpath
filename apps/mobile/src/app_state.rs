@@ -1,9 +1,11 @@
 //! 移动端全局状态：底部导航、VPN 运行相位、订阅摘要、外观偏好与后台轮询。
 
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use lanpath_client::{Subscription, SubscriptionStore};
+use lanpath_client::{
+    RequestProxyMode, Subscription, SubscriptionInfo, SubscriptionStore, clash_get_connections,
+};
 use nsh_core::prelude::*;
 use uuid::Uuid;
 
@@ -22,28 +24,10 @@ pub enum MobileTab {
     More,
 }
 
-impl MobileTab {
-    pub fn index(self) -> u32 {
-        match self {
-            Self::Overview => 0,
-            Self::Proxies => 1,
-            Self::Subscriptions => 2,
-            Self::More => 3,
-        }
-    }
-
-    pub fn from_index(index: u32) -> Self {
-        match index {
-            1 => Self::Proxies,
-            2 => Self::Subscriptions,
-            3 => Self::More,
-            _ => Self::Overview,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoreSection {
+    Rules,
+    Connections,
     Backup,
     Logs,
     Appearance,
@@ -67,6 +51,7 @@ pub struct SubscriptionRow {
     pub enabled: bool,
     pub node_count: usize,
     pub is_active: bool,
+    pub userinfo: Option<SubscriptionInfo>,
 }
 
 #[derive(Clone, Copy)]
@@ -82,7 +67,15 @@ pub struct MobileState {
     pub prefs: Signal<UiPrefs>,
     pub ipv6_enabled: Signal<bool>,
     pub dns_fakeip_enabled: Signal<bool>,
+    pub request_proxy_mode: Signal<RequestProxyMode>,
+    pub github_proxy_prefix: Signal<String>,
+    pub uptime_secs: Signal<u64>,
+    pub active_conns_count: Signal<usize>,
+    pub traffic_up: Signal<u64>,
+    pub traffic_down: Signal<u64>,
     pub busy_vpn: Signal<bool>,
+    connected_since: Signal<Option<Instant>>,
+    poll_ticks: Signal<u64>,
     last_perm_seq: Signal<u64>,
     replayed_for_session: Signal<bool>,
 }
@@ -117,7 +110,15 @@ impl MobileState {
             prefs: signal(initial_prefs),
             ipv6_enabled: signal(initial_cfg.ipv6_enabled),
             dns_fakeip_enabled: signal(initial_cfg.dns_fakeip_enabled),
+            request_proxy_mode: signal(initial_cfg.request_proxy_mode),
+            github_proxy_prefix: signal(initial_cfg.github_proxy_prefix),
+            uptime_secs: signal(0),
+            active_conns_count: signal(0),
+            traffic_up: signal(0),
+            traffic_down: signal(0),
             busy_vpn: signal(false),
+            connected_since: signal(initial_status.running.then(Instant::now)),
+            poll_ticks: signal(0),
             last_perm_seq: signal(latest_vpn_permission_event().map_or(0, |e| e.seq)),
             replayed_for_session: signal(false),
         };
@@ -144,6 +145,8 @@ impl MobileState {
         if let Ok(cfg) = load_config(&root) {
             self.ipv6_enabled.set(cfg.ipv6_enabled);
             self.dns_fakeip_enabled.set(cfg.dns_fakeip_enabled);
+            self.request_proxy_mode.set(cfg.request_proxy_mode);
+            self.github_proxy_prefix.set(cfg.github_proxy_prefix);
         }
         self.reload_subscriptions();
     }
@@ -169,6 +172,7 @@ impl MobileState {
         self.update_network_flag(
             |cfg| cfg.ipv6_enabled = enabled,
             || self.ipv6_enabled.set(enabled),
+            || t!("more.appearance.toast.network_saved"),
         );
     }
 
@@ -176,6 +180,24 @@ impl MobileState {
         self.update_network_flag(
             |cfg| cfg.dns_fakeip_enabled = enabled,
             || self.dns_fakeip_enabled.set(enabled),
+            || t!("more.appearance.toast.network_saved"),
+        );
+    }
+
+    pub fn set_request_proxy_mode(&self, mode: RequestProxyMode) {
+        self.update_network_flag(
+            |cfg| cfg.request_proxy_mode = mode,
+            || self.request_proxy_mode.set(mode),
+            || t!("more.settings.toast.saved"),
+        );
+    }
+
+    pub fn set_github_proxy_prefix(&self, prefix: String) {
+        let p_sig = prefix.clone();
+        self.update_network_flag(
+            move |cfg| cfg.github_proxy_prefix = prefix,
+            move || self.github_proxy_prefix.set(p_sig),
+            || t!("more.settings.toast.saved"),
         );
     }
 
@@ -183,6 +205,7 @@ impl MobileState {
         &self,
         mutate: impl FnOnce(&mut lanpath_client::ClientConfig),
         apply_signal: impl FnOnce(),
+        toast_msg: impl FnOnce() -> String,
     ) {
         let root = self.data_dir();
         match load_config(&root) {
@@ -195,7 +218,7 @@ impl MobileState {
                 }
                 apply_signal();
                 haptic(Haptic::Selection);
-                show_toast(t!("more.appearance.toast.network_saved"));
+                show_toast(toast_msg());
             }
             Err(err) => {
                 haptic(Haptic::Notification(HapticNotification::Error));
@@ -302,7 +325,37 @@ impl MobileState {
         if status.running {
             if current != VpnUiPhase::Connected {
                 self.phase.set(VpnUiPhase::Connected);
+                self.connected_since.set(Some(Instant::now()));
+                self.uptime_secs.set(0);
                 haptic(Haptic::Notification(HapticNotification::Success));
+            }
+            if let Some(since) = self.connected_since.get() {
+                self.uptime_secs.set(since.elapsed().as_secs());
+            }
+            let tick = self.poll_ticks.get().wrapping_add(1);
+            self.poll_ticks.set(tick);
+            if tick == 1 || tick.is_multiple_of(3) {
+                let root = self.data_dir();
+                let state = *self;
+                run_async(
+                    async move {
+                        let cfg = load_config(&root).ok()?;
+                        let conns =
+                            clash_get_connections(cfg.clash_api_port, &cfg.clash_api_secret)
+                                .await
+                                .ok()?;
+                        let up: u64 = conns.iter().map(|c| c.upload).sum();
+                        let down: u64 = conns.iter().map(|c| c.download).sum();
+                        Some((conns.len(), up, down))
+                    },
+                    move |stats| {
+                        if let Some((count, up, down)) = stats {
+                            state.active_conns_count.set(count);
+                            state.traffic_up.set(up);
+                            state.traffic_down.set(down);
+                        }
+                    },
+                );
             }
             if !self.replayed_for_session.get() {
                 self.replayed_for_session.set(true);
@@ -319,6 +372,13 @@ impl MobileState {
             && current != VpnUiPhase::Unauthorized
         {
             self.replayed_for_session.set(false);
+            if self.connected_since.get().is_some() {
+                self.connected_since.set(None);
+                self.uptime_secs.set(0);
+                self.active_conns_count.set(0);
+                self.traffic_up.set(0);
+                self.traffic_down.set(0);
+            }
             if status.last_error.is_some() {
                 if current != VpnUiPhase::Error {
                     self.phase.set(VpnUiPhase::Error);
@@ -349,6 +409,7 @@ pub fn load_subscription_rows(root: &std::path::Path) -> Vec<SubscriptionRow> {
                 enabled: sub.enabled,
                 node_count: cached_nodes,
                 is_active: active_id == Some(sub.id),
+                userinfo: sub.userinfo,
             }
         })
         .collect()

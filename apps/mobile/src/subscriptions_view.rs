@@ -6,8 +6,10 @@ use nsh_core::prelude::*;
 use uuid::Uuid;
 
 use crate::app_state::{MobileState, SubscriptionRow};
+use crate::format::format_subscription_userinfo;
 use crate::runtime::run_async;
 use crate::storage::{load_config, save_config};
+use crate::theme::AppLanguage;
 use crate::ui::{
     Tone, card, danger_button, pill, primary_button, secondary_button, show_toast, text_field,
 };
@@ -231,10 +233,19 @@ fn subscription_card(
         .child(
             text(move || {
                 let r = row_sig.get();
-                if r.node_count > 0 {
+                let nodes = if r.node_count > 0 {
                     t!("subscriptions.nodes_count", count = r.node_count)
                 } else {
                     t!("subscriptions.no_cache")
+                };
+                let zh = app.prefs.get().language == AppLanguage::ZhCn;
+                match r
+                    .userinfo
+                    .as_ref()
+                    .and_then(|u| format_subscription_userinfo(u, zh))
+                {
+                    Some(quota) => format!("{nodes} · {quota}"),
+                    None => nodes,
                 }
             })
             .text_size(px(13.5))

@@ -9,7 +9,9 @@ use nsh_core::prelude::*;
 use crate::app_state::{MobileState, MobileTab, VpnUiPhase};
 use crate::proxies_service;
 use crate::runtime::run_async_in;
-use crate::ui::{Tone, card, pill, primary_button, secondary_button, segment_chip, show_toast};
+use crate::ui::{
+    Tone, card, pill, primary_button, secondary_button, segment_chip, show_toast, text_field,
+};
 
 #[derive(Clone, Copy)]
 struct ProxiesPageState {
@@ -18,6 +20,8 @@ struct ProxiesPageState {
     selected_group: Signal<String>,
     mode: Signal<String>,
     delays: Signal<HashMap<String, Option<u16>>>,
+    search_query: Signal<String>,
+    sort_by_delay: Signal<bool>,
     loading: Signal<bool>,
     testing_group: Signal<bool>,
 }
@@ -29,6 +33,8 @@ pub fn proxies_page(app: MobileState) -> AnyElement {
         selected_group: signal(String::new()),
         mode: signal("rule".to_owned()),
         delays: signal(HashMap::new()),
+        search_query: signal(String::new()),
+        sort_by_delay: signal(false),
         loading: signal(false),
         testing_group: signal(false),
     };
@@ -173,18 +179,41 @@ fn group_bar(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
         .child(when(
             move || !page.selected_group.get().is_empty(),
             move || {
-                secondary_button(
-                    "mobile-test-group-delay",
-                    move || {
-                        if page.testing_group.get() {
-                            t!("proxies.testing")
-                        } else {
-                            t!("proxies.test_group")
-                        }
-                    },
-                    move || page.testing_group.get(),
-                    move || test_current_group(app, page),
-                )
+                view()
+                    .flex_col()
+                    .gap_2()
+                    .child(text_field(
+                        "mobile-proxies-search",
+                        page.search_query,
+                        || t!("proxies.search_placeholder"),
+                        false,
+                    ))
+                    .child(
+                        view()
+                            .flex_row()
+                            .gap_2()
+                            .child(view().flex_1().child(secondary_button(
+                                "mobile-test-group-delay",
+                                move || {
+                                    if page.testing_group.get() {
+                                        t!("proxies.testing")
+                                    } else {
+                                        t!("proxies.test_group")
+                                    }
+                                },
+                                move || page.testing_group.get(),
+                                move || test_current_group(app, page),
+                            )))
+                            .child(segment_chip(
+                                "mobile-proxies-sort-delay",
+                                move || page.sort_by_delay.get(),
+                                || t!("proxies.sort_delay"),
+                                move || {
+                                    page.sort_by_delay.set(!page.sort_by_delay.get());
+                                    haptic(Haptic::Selection);
+                                },
+                            )),
+                    )
             },
         ))
 }
@@ -192,7 +221,11 @@ fn group_bar(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
 fn nodes_list(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
     let members = move || {
         let target = page.selected_group.get();
-        page.groups
+        let kw = page.search_query.get().trim().to_ascii_lowercase();
+        let sort_delay = page.sort_by_delay.get();
+        let delays = page.delays.get();
+        let mut list = page
+            .groups
             .get()
             .into_iter()
             .find(|g| g.name == target)
@@ -200,10 +233,19 @@ fn nodes_list(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
                 let current = g.now.clone();
                 g.members
                     .into_iter()
+                    .filter(|name| kw.is_empty() || name.to_ascii_lowercase().contains(&kw))
                     .map(|name| (target.clone(), name.clone(), name == current))
                     .collect::<Vec<_>>()
             })
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if sort_delay {
+            list.sort_by_key(|(_, name, _)| match delays.get(name) {
+                Some(Some(ms)) => (0u8, *ms),
+                Some(None) => (2u8, u16::MAX),
+                None => (1u8, u16::MAX),
+            });
+        }
+        list
     };
 
     view()

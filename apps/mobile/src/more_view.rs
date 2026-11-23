@@ -1,4 +1,4 @@
-//! 更多页：加密备份、libbox 运行日志查看与导出、OKLCH 外观与关于。
+//! 更多页：规则管理、实时连接监控、加密备份、运行日志与配置预览、外观与网络设置。
 
 use std::fs;
 use std::path::Path;
@@ -8,13 +8,23 @@ use nsh_core::prelude::*;
 
 use crate::app_state::{MobileState, MoreSection};
 use crate::backup_section::{BackupUiState, backup_section};
+use crate::connections_view::connections_section;
 use crate::platform::current_platform;
-use crate::theme::{AppLanguage, AppearanceMode, ThemeId, UiPrefs};
-use crate::ui::{card, mobile_switch, primary_button, secondary_button, segment_chip, show_toast};
+use crate::rules_view::rules_section;
+use crate::settings_section::settings_section;
+use crate::ui::{card, primary_button, secondary_button, segment_chip, show_toast};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LogPreviewTab {
+    LibboxLog,
+    ComposedConfig,
+}
 
 pub fn more_page(app: MobileState) -> AnyElement {
     let backup = BackupUiState::init();
     let logs_text = signal(read_libbox_log_tail(&app.data_dir()));
+    let config_text = signal(read_last_start_config(&app.data_dir()));
+    let log_tab = signal(LogPreviewTab::LibboxLog);
 
     view()
         .flex_1()
@@ -34,30 +44,58 @@ pub fn more_page(app: MobileState) -> AnyElement {
                         .text_color(move || theme().foreground),
                 )
                 .child(
-                    view()
-                        .flex_row()
-                        .gap_2()
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-more-tab-backup",
-                            move || app.more_section.get() == MoreSection::Backup,
-                            || t!("more.tabs.backup"),
-                            move || app.more_section.set(MoreSection::Backup),
-                        )))
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-more-tab-logs",
-                            move || app.more_section.get() == MoreSection::Logs,
-                            || t!("more.tabs.logs"),
-                            move || {
-                                logs_text.set(read_libbox_log_tail(&app.data_dir()));
-                                app.more_section.set(MoreSection::Logs);
-                            },
-                        )))
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-more-tab-appearance",
-                            move || app.more_section.get() == MoreSection::Appearance,
-                            || t!("more.tabs.appearance"),
-                            move || app.more_section.set(MoreSection::Appearance),
-                        ))),
+                    scroll().horizontal().child(
+                        view()
+                            .flex_row()
+                            .gap_2()
+                            .child(segment_chip(
+                                "mobile-more-tab-rules",
+                                move || app.more_section.get() == MoreSection::Rules,
+                                || t!("more.tabs.rules"),
+                                move || {
+                                    app.more_section.set(MoreSection::Rules);
+                                    haptic(Haptic::Selection);
+                                },
+                            ))
+                            .child(segment_chip(
+                                "mobile-more-tab-connections",
+                                move || app.more_section.get() == MoreSection::Connections,
+                                || t!("more.tabs.connections"),
+                                move || {
+                                    app.more_section.set(MoreSection::Connections);
+                                    haptic(Haptic::Selection);
+                                },
+                            ))
+                            .child(segment_chip(
+                                "mobile-more-tab-backup",
+                                move || app.more_section.get() == MoreSection::Backup,
+                                || t!("more.tabs.backup"),
+                                move || {
+                                    app.more_section.set(MoreSection::Backup);
+                                    haptic(Haptic::Selection);
+                                },
+                            ))
+                            .child(segment_chip(
+                                "mobile-more-tab-logs",
+                                move || app.more_section.get() == MoreSection::Logs,
+                                || t!("more.tabs.logs"),
+                                move || {
+                                    logs_text.set(read_libbox_log_tail(&app.data_dir()));
+                                    config_text.set(read_last_start_config(&app.data_dir()));
+                                    app.more_section.set(MoreSection::Logs);
+                                    haptic(Haptic::Selection);
+                                },
+                            ))
+                            .child(segment_chip(
+                                "mobile-more-tab-appearance",
+                                move || app.more_section.get() == MoreSection::Appearance,
+                                || t!("more.tabs.appearance"),
+                                move || {
+                                    app.more_section.set(MoreSection::Appearance);
+                                    haptic(Haptic::Selection);
+                                },
+                            )),
+                    ),
                 ),
         )
         .child(
@@ -68,23 +106,36 @@ pub fn more_page(app: MobileState) -> AnyElement {
                     .p_4()
                     .pb(px(24.0))
                     .child(when(
+                        move || app.more_section.get() == MoreSection::Rules,
+                        move || rules_section(app),
+                    ))
+                    .child(when(
+                        move || app.more_section.get() == MoreSection::Connections,
+                        move || connections_section(app),
+                    ))
+                    .child(when(
                         move || app.more_section.get() == MoreSection::Backup,
                         move || backup_section(app, backup),
                     ))
                     .child(when(
                         move || app.more_section.get() == MoreSection::Logs,
-                        move || logs_section(app, logs_text),
+                        move || logs_section(app, logs_text, config_text, log_tab),
                     ))
                     .child(when(
                         move || app.more_section.get() == MoreSection::Appearance,
-                        move || appearance_section(app),
+                        move || settings_section(app),
                     )),
             ),
         )
         .into_element()
 }
 
-fn logs_section(app: MobileState, logs_text: Signal<String>) -> impl IntoElement {
+fn logs_section(
+    app: MobileState,
+    logs_text: Signal<String>,
+    config_text: Signal<String>,
+    log_tab: Signal<LogPreviewTab>,
+) -> impl IntoElement {
     card()
         .test_id("mobile-logs-card")
         .child(
@@ -102,11 +153,34 @@ fn logs_section(app: MobileState, logs_text: Signal<String>) -> impl IntoElement
             view()
                 .flex_row()
                 .gap_2()
+                .child(view().flex_1().child(segment_chip(
+                    "mobile-logs-view-libbox",
+                    move || log_tab.get() == LogPreviewTab::LibboxLog,
+                    || t!("more.logs.tab_log"),
+                    move || log_tab.set(LogPreviewTab::LibboxLog),
+                )))
+                .child(view().flex_1().child(segment_chip(
+                    "mobile-logs-view-config",
+                    move || log_tab.get() == LogPreviewTab::ComposedConfig,
+                    || t!("more.logs.tab_config"),
+                    move || {
+                        config_text.set(read_last_start_config(&app.data_dir()));
+                        log_tab.set(LogPreviewTab::ComposedConfig);
+                    },
+                ))),
+        )
+        .child(
+            view()
+                .flex_row()
+                .gap_2()
                 .child(view().flex_1().child(secondary_button(
                     "mobile-logs-refresh",
                     || t!("common.refresh"),
                     || false,
-                    move || logs_text.set(read_libbox_log_tail(&app.data_dir())),
+                    move || {
+                        logs_text.set(read_libbox_log_tail(&app.data_dir()));
+                        config_text.set(read_last_start_config(&app.data_dir()));
+                    },
                 )))
                 .child(view().flex_1().child(primary_button(
                     "mobile-logs-export",
@@ -132,230 +206,28 @@ fn logs_section(app: MobileState, logs_text: Signal<String>) -> impl IntoElement
                 .border(px(1.0))
                 .border_color(move || theme().border)
                 .child(
-                    text(move || {
-                        let content = logs_text.get();
-                        if content.is_empty() {
-                            t!("more.logs.empty")
-                        } else {
-                            content
+                    text(move || match log_tab.get() {
+                        LogPreviewTab::LibboxLog => {
+                            let content = logs_text.get();
+                            if content.is_empty() {
+                                t!("more.logs.empty")
+                            } else {
+                                content
+                            }
+                        }
+                        LogPreviewTab::ComposedConfig => {
+                            let content = config_text.get();
+                            if content.is_empty() {
+                                t!("more.logs.config_empty")
+                            } else {
+                                content
+                            }
                         }
                     })
                     .text_size(px(12.0))
                     .text_color(move || theme().foreground),
                 ),
         )
-}
-
-fn appearance_section(app: MobileState) -> impl IntoElement {
-    view()
-        .flex_col()
-        .gap_4()
-        .child(
-            card()
-                .test_id("mobile-appearance-card")
-                .child(
-                    text(|| t!("more.appearance.title"))
-                        .text_size(px(17.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(move || theme().foreground),
-                )
-                .child(
-                    text(|| t!("more.appearance.theme_label"))
-                        .text_size(px(14.0))
-                        .text_color(move || theme().muted_foreground),
-                )
-                .child(
-                    view()
-                        .flex_row()
-                        .gap_2()
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-theme-lanpath",
-                            move || app.prefs.get().theme == ThemeId::Lanpath,
-                            || t!("more.appearance.theme_lanpath"),
-                            move || {
-                                let mut p: UiPrefs = app.prefs.get();
-                                p.theme = ThemeId::Lanpath;
-                                app.update_prefs(p);
-                            },
-                        )))
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-theme-ocean",
-                            move || app.prefs.get().theme == ThemeId::Ocean,
-                            || t!("more.appearance.theme_ocean"),
-                            move || {
-                                let mut p = app.prefs.get();
-                                p.theme = ThemeId::Ocean;
-                                app.update_prefs(p);
-                            },
-                        )))
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-theme-teal",
-                            move || app.prefs.get().theme == ThemeId::Teal,
-                            || t!("more.appearance.theme_teal"),
-                            move || {
-                                let mut p = app.prefs.get();
-                                p.theme = ThemeId::Teal;
-                                app.update_prefs(p);
-                            },
-                        ))),
-                )
-                .child(
-                    text(|| t!("more.appearance.mode_label"))
-                        .text_size(px(14.0))
-                        .text_color(move || theme().muted_foreground),
-                )
-                .child(
-                    view()
-                        .flex_row()
-                        .gap_2()
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-mode-system",
-                            move || app.prefs.get().mode == AppearanceMode::System,
-                            || t!("more.appearance.mode_system"),
-                            move || {
-                                let mut p = app.prefs.get();
-                                p.mode = AppearanceMode::System;
-                                app.update_prefs(p);
-                            },
-                        )))
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-mode-light",
-                            move || app.prefs.get().mode == AppearanceMode::Light,
-                            || t!("more.appearance.mode_light"),
-                            move || {
-                                let mut p = app.prefs.get();
-                                p.mode = AppearanceMode::Light;
-                                app.update_prefs(p);
-                            },
-                        )))
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-mode-dark",
-                            move || app.prefs.get().mode == AppearanceMode::Dark,
-                            || t!("more.appearance.mode_dark"),
-                            move || {
-                                let mut p = app.prefs.get();
-                                p.mode = AppearanceMode::Dark;
-                                app.update_prefs(p);
-                            },
-                        ))),
-                )
-                .child(
-                    text(|| t!("more.appearance.language_label"))
-                        .text_size(px(14.0))
-                        .text_color(move || theme().muted_foreground),
-                )
-                .child(
-                    view()
-                        .flex_row()
-                        .gap_2()
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-lang-zh",
-                            move || app.prefs.get().language == AppLanguage::ZhCn,
-                            || t!("more.appearance.lang_zh"),
-                            move || {
-                                let mut p = app.prefs.get();
-                                p.language = AppLanguage::ZhCn;
-                                app.update_prefs(p);
-                            },
-                        )))
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-lang-en",
-                            move || app.prefs.get().language == AppLanguage::En,
-                            || t!("more.appearance.lang_en"),
-                            move || {
-                                let mut p = app.prefs.get();
-                                p.language = AppLanguage::En;
-                                app.update_prefs(p);
-                            },
-                        ))),
-                ),
-        )
-        .child(network_prefs_card(app))
-        .child(
-            card()
-                .test_id("mobile-about-card")
-                .child(
-                    text(|| t!("more.appearance.about_title"))
-                        .text_size(px(17.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(move || theme().foreground),
-                )
-                .child(
-                    text(|| {
-                        t!(
-                            "more.appearance.about_version",
-                            version = env!("CARGO_PKG_VERSION")
-                        )
-                    })
-                    .text_size(px(14.5))
-                    .text_color(move || theme().muted_foreground),
-                )
-                .child(
-                    text(move || t!("more.appearance.about_core", core = app.core_version.get()))
-                        .text_size(px(14.5))
-                        .text_color(move || theme().muted_foreground),
-                ),
-        )
-}
-
-fn network_prefs_card(app: MobileState) -> impl IntoElement {
-    card()
-        .test_id("mobile-network-prefs-card")
-        .child(
-            text(|| t!("more.appearance.network_title"))
-                .text_size(px(17.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(move || theme().foreground),
-        )
-        .child(switch_row(
-            "mobile-switch-ipv6",
-            || t!("more.appearance.ipv6_label"),
-            || t!("more.appearance.ipv6_hint"),
-            move || app.ipv6_enabled.get(),
-            move |checked| app.set_ipv6_enabled(checked),
-        ))
-        .child(switch_row(
-            "mobile-switch-fakeip",
-            || t!("more.appearance.fakeip_label"),
-            || t!("more.appearance.fakeip_hint"),
-            move || app.dns_fakeip_enabled.get(),
-            move |checked| app.set_dns_fakeip_enabled(checked),
-        ))
-}
-
-fn switch_row(
-    test_id: &'static str,
-    title: impl Fn() -> String + Clone + 'static,
-    hint: impl Fn() -> String + 'static,
-    checked: impl Fn() -> bool + Clone + 'static,
-    on_change: impl Fn(bool) + 'static,
-) -> impl IntoElement {
-    let a11y_label = title.clone();
-    view()
-        .flex_row()
-        .items_center()
-        .justify_between()
-        .gap_3()
-        .py_1()
-        .child(
-            view()
-                .flex_1()
-                .min_w(px(0.0))
-                .flex_col()
-                .gap_1()
-                .child(
-                    text(title)
-                        .text_size(px(15.5))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(move || theme().foreground),
-                )
-                .child(
-                    text(hint)
-                        .text_size(px(13.0))
-                        .text_color(move || theme().muted_foreground),
-                ),
-        )
-        .child(mobile_switch(test_id, checked, a11y_label, on_change))
 }
 
 fn read_libbox_log_tail(root: &Path) -> String {
@@ -366,6 +238,23 @@ fn read_libbox_log_tail(root: &Path) -> String {
     let lines: Vec<&str> = content.lines().collect();
     let start = lines.len().saturating_sub(120);
     strip_ansi_csi(&lines[start..].join("\n"))
+}
+
+fn read_last_start_config(root: &Path) -> String {
+    let path = root.join("logs/last_start_config.json");
+    let Ok(content) = fs::read_to_string(path) else {
+        return String::new();
+    };
+    let lines: Vec<&str> = content.lines().collect();
+    if lines.len() > 260 {
+        format!(
+            "{}\n… ({} lines total)",
+            lines[..260].join("\n"),
+            lines.len()
+        )
+    } else {
+        content
+    }
 }
 
 fn strip_ansi_csi(input: &str) -> String {

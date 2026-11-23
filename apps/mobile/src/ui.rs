@@ -7,8 +7,6 @@ use nsh_base::{
     Anchor, ToastManager, ToastMotion, ToastOptions, ToastStackState, ToastTransitionStatus,
     button, input, switch as base_switch, theme, toast, toast_stack,
 };
-use nsh_core::mobile::switch as native_mobile_switch;
-use nsh_core::platform::Os;
 use nsh_core::prelude::*;
 use nsh_core::time::now;
 
@@ -229,44 +227,75 @@ pub fn text_field(
     el.into_element()
 }
 
-/// 移动端原生开关：Android/iOS 使用 `nsh_core::mobile::switch`（Material 3 / UIKit），
-/// 其他桌面/无头测试环境回退至 `nsh_base::switch`。
+/// OKLCH 主题对齐的 Material 3 风格开关（52×32dp 轨道 + 动态滑块），
+/// 避免 Android 12+ 壁纸动态取色与 Lanpath OKLCH 主题表面色冲突。
 pub fn mobile_switch(
     test_id: &'static str,
     checked: impl Fn() -> bool + Clone + 'static,
     label: impl Fn() -> String + 'static,
     on_change: impl Fn(bool) + 'static,
 ) -> AnyElement {
-    if cfg!(any(target_os = "android", target_os = "ios")) && matches!(os(), Os::Android | Os::Ios)
-    {
-        native_mobile_switch()
-            .test_id(test_id)
-            .checked(checked)
-            .accessibility_label(move || Some(SharedString::from(label())))
-            .on_change(move |value: &bool| on_change(*value))
-            .into_element()
-    } else {
-        let checked_bg = checked.clone();
-        base_switch()
-            .test_id(test_id)
-            .checked(checked)
-            .accessibility_label(move || Some(SharedString::from(label())))
-            .on_change(move |value: &bool| on_change(*value))
-            .flex_row()
-            .items_center()
-            .w(px(50.0))
-            .h(px(30.0))
-            .p(px(3.0))
-            .rounded_full()
-            .bg(move || {
-                if checked_bg() {
-                    theme().primary
-                } else {
-                    theme().muted
-                }
-            })
-            .into_element()
-    }
+    let checked_track = checked.clone();
+    let checked_border = checked.clone();
+    let checked_align = checked.clone();
+    let checked_thumb_bg = checked.clone();
+    let checked_thumb_w = checked.clone();
+    let checked_thumb_h = checked.clone();
+    base_switch()
+        .test_id(test_id)
+        .checked(checked)
+        .accessibility_label(move || Some(SharedString::from(label())))
+        .on_change(move |value: &bool| on_change(*value))
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .w(px(52.0))
+                .h(px(32.0))
+                .pl(move || if checked_align() { px(24.0) } else { px(5.0) })
+                .rounded_full()
+                .border(px(1.5))
+                .border_color(move || {
+                    if checked_border() {
+                        theme().primary
+                    } else {
+                        theme().border
+                    }
+                })
+                .bg(move || {
+                    if checked_track() {
+                        theme().primary
+                    } else {
+                        theme().muted
+                    }
+                })
+                .child(
+                    view()
+                        .rounded_full()
+                        .w(move || {
+                            if checked_thumb_w() {
+                                px(22.0)
+                            } else {
+                                px(18.0)
+                            }
+                        })
+                        .h(move || {
+                            if checked_thumb_h() {
+                                px(22.0)
+                            } else {
+                                px(18.0)
+                            }
+                        })
+                        .bg(move || {
+                            if checked_thumb_bg() {
+                                theme().primary_foreground
+                            } else {
+                                theme().muted_foreground
+                            }
+                        }),
+                ),
+        )
+        .into_element()
 }
 
 #[derive(Default)]

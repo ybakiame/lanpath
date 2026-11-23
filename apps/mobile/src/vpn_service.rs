@@ -91,6 +91,11 @@ pub async fn compose_active_singbox_config(root: &Path) -> LanpathResult<Compose
 
     let features = mobile_panel_features(root, &overwrite, &cfg);
     apply_panel_features(&mut value, &features);
+    if let Ok(rules) = lanpath_client::rules::load_rules(root)
+        && !rules.is_empty()
+    {
+        lanpath_client::rules::apply_singbox_rules(&mut value, &rules);
+    }
     strip_dashboard_downloads(&mut value);
 
     let config_json = serde_json::to_string_pretty(&value)?;
@@ -218,6 +223,24 @@ mod tests {
         cfg.active_subscription_id = Some(sub.id);
         cfg.save().unwrap();
 
+        lanpath_client::rules::persist_rules(
+            root,
+            &[lanpath_client::rules::LocalRule {
+                id: "r1".into(),
+                name: String::new(),
+                enabled: true,
+                match_type: lanpath_client::rules::RuleMatchType::DomainSuffix,
+                target: "example.com".into(),
+                action: lanpath_client::rules::RuleAction::Direct,
+                advanced: Default::default(),
+                note: String::new(),
+                created_at: 1,
+                sort_order: 0,
+                builtin: false,
+            }],
+        )
+        .unwrap();
+
         let composed = compose_active_singbox_config(root).await.unwrap();
         assert_eq!(composed.subscription_name, "测试订阅");
         assert_eq!(composed.node_count, 1);
@@ -225,6 +248,20 @@ mod tests {
         let inbounds = parsed["inbounds"].as_array().unwrap();
         assert!(inbounds.iter().any(|i| i["type"] == "tun"));
         assert!(parsed.pointer("/experimental/clash_api").is_some());
+        let route_rules = parsed
+            .pointer("/route/rules")
+            .and_then(Value::as_array)
+            .unwrap();
+        assert!(
+            route_rules.iter().any(|r| {
+                r.get("domain_suffix").is_some_and(|v| {
+                    v == "example.com"
+                        || v.as_array()
+                            .is_some_and(|arr| arr.iter().any(|item| item == "example.com"))
+                })
+            }),
+            "expected custom rule from rules.toml to be injected into route.rules"
+        );
         assert!(root.join("logs/last_start_config.json").is_file());
     }
 }
