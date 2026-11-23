@@ -1,0 +1,196 @@
+//! 移动端 NSH 界面端到端 headless 测试：通过 `MockMobilePlatform` 验证
+//! 底部导航、VPN 授权拒签与重试、订阅管理、日志导出与语言热切换。
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use lanpath_client::{CachedSubscriptionContent, SubFormat, SubscriptionStore};
+use lanpath_common::LanpathResult;
+use nsh::platform::{
+    MobilePlatform, StartVpnOutcome, VpnStatus, install_platform, record_vpn_permission_result,
+};
+use nsh::storage::{ensure_initialized, load_config};
+use nsh_core::{Points, Size};
+use nsh_engine::EngineConfig;
+use nsh_testing::Headless;
+
+struct MockState {
+    data_dir: PathBuf,
+    running: bool,
+    authorized: bool,
+    notification_granted: bool,
+    last_error: Option<String>,
+    started_configs: Vec<String>,
+    exported_logs: usize,
+}
+
+struct MockPlatform {
+    state: Arc<Mutex<MockState>>,
+}
+
+impl MobilePlatform for MockPlatform {
+    fn data_dir(&self) -> PathBuf {
+        self.state.lock().unwrap().data_dir.clone()
+    }
+
+    fn vpn_status(&self) -> VpnStatus {
+        let s = self.state.lock().unwrap();
+        VpnStatus {
+            running: s.running,
+            last_error: s.last_error.clone(),
+            core_version: "1.15.0-alpha.5".into(),
+            notification_granted: s.notification_granted,
+        }
+    }
+
+    fn request_vpn_start(
+        &self,
+        config_json: &str,
+        _show_selection: bool,
+        _subscription_name: Option<&str>,
+    ) -> LanpathResult<StartVpnOutcome> {
+        let mut s = self.state.lock().unwrap();
+        s.started_configs.push(config_json.to_owned());
+        if s.authorized {
+            s.running = true;
+            s.last_error = None;
+            Ok(StartVpnOutcome::Started)
+        } else {
+            Ok(StartVpnOutcome::PermissionRequested)
+        }
+    }
+
+    fn stop_vpn(&self) -> LanpathResult<()> {
+        let mut s = self.state.lock().unwrap();
+        s.running = false;
+        Ok(())
+    }
+
+    fn update_vpn_notification(
+        &self,
+        _show_selection: bool,
+        _subscription_name: Option<&str>,
+    ) -> LanpathResult<()> {
+        Ok(())
+    }
+
+    fn request_notification_permission(&self) -> LanpathResult<()> {
+        self.state.lock().unwrap().notification_granted = true;
+        Ok(())
+    }
+
+    fn export_logs(&self) -> LanpathResult<String> {
+        let mut s = self.state.lock().unwrap();
+        s.exported_logs += 1;
+        Ok("Download/Lanpath/Lanpath-logs-test.zip".into())
+    }
+
+    fn export_backup(&self, filename: &str, _bytes: &[u8]) -> LanpathResult<String> {
+        Ok(format!("Download/Lanpath/{filename}"))
+    }
+
+    fn request_pick_backup(&self) -> LanpathResult<()> {
+        Ok(())
+    }
+}
+
+fn start_mobile_app() -> (Headless, tempfile::TempDir, Arc<Mutex<MockState>>) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_path_buf();
+    ensure_initialized(&root).unwrap();
+
+    // 预置一条可用订阅与本地节点缓存，并写入一条模拟 libbox 日志。
+    let store = SubscriptionStore::new(root.clone());
+    let sub = store
+        .add("主力订阅", "https://example.com/sub.yaml", true, None)
+        .unwrap();
+    store
+        .write_cached_content(
+            sub.id,
+            &CachedSubscriptionContent {
+                format: SubFormat::ClashYaml,
+                singbox_nodes: vec![serde_json::json!({
+                    "type": "socks",
+                    "tag": "HK-01",
+                    "server": "198.51.100.1",
+                    "server_port": 1080
+                })],
+            },
+        )
+        .unwrap();
+    let mut cfg = load_config(&root).unwrap();
+    cfg.active_subscription_id = Some(sub.id);
+    cfg.save().unwrap();
+    std::fs::write(root.join("logs/libbox.log"), "[2026-11-23] libbox ready\n").unwrap();
+
+    let state = Arc::new(Mutex::new(MockState {
+        data_dir: root,
+        running: false,
+        authorized: false,
+        notification_granted: false,
+        last_error: None,
+        started_configs: Vec::new(),
+        exported_logs: 0,
+    }));
+    install_platform(Arc::new(MockPlatform {
+        state: Arc::clone(&state),
+    }));
+
+    let mut cfg = EngineConfig::new(nsh::root());
+    cfg.viewport = Size::new(Points(412.0), Points(915.0));
+    let app = Headless::start(cfg).expect("start mobile headless app");
+    (app, dir, state)
+}
+
+#[test]
+fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
+    let (mut app, _dir, state) = start_mobile_app();
+
+    // 1. 概览首屏展示真实核心版本、当前订阅与未授权通知提醒。
+    app.wait_for("未连接").unwrap();
+    app.wait_for("主力订阅").unwrap();
+    app.wait_for("通知权限未开启").unwrap();
+
+    // 点击允许通知后，通知提示卡片消失。
+    app.press("id:mobile-grant-notifications").unwrap();
+    app.wait_for_gone("id:mobile-notification-card", Duration::from_secs(5))
+        .unwrap();
+
+    // 2. 首次启动 VPN 触发系统授权；用户取消授权后进入“尚未授权 VPN”且不循环弹窗。
+    app.press("id:mobile-vpn-start").unwrap();
+    app.wait_for_within("等待系统 VPN 授权…", Duration::from_secs(5))
+        .unwrap();
+    record_vpn_permission_result(false);
+    app.wait_for_within("尚未授权 VPN", Duration::from_secs(5))
+        .unwrap();
+
+    // 3. 再次点击启动且已授权 -> 连接成功并可停止。
+    state.lock().unwrap().authorized = true;
+    app.press("id:mobile-vpn-start").unwrap();
+    app.wait_for_within("VPN 已连接", Duration::from_secs(5))
+        .unwrap();
+    assert!(!state.lock().unwrap().started_configs.is_empty());
+
+    app.press("id:mobile-vpn-stop").unwrap();
+    app.wait_for_within("未连接", Duration::from_secs(5))
+        .unwrap();
+
+    // 4. 策略页在未连接时明确提示先在概览启动 VPN。
+    app.press("id:mobile-nav-proxies").unwrap();
+    app.wait_for("VPN 未运行").unwrap();
+
+    // 5. 更多页查看并导出 libbox 日志，随后切换英文验证实时生效。
+    app.press("id:mobile-nav-more").unwrap();
+    app.press("id:mobile-more-tab-logs").unwrap();
+    app.wait_for("text:/libbox ready/").unwrap();
+    app.press("id:mobile-logs-export").unwrap();
+    app.wait_for_within("text:/Download\\/Lanpath/", Duration::from_secs(5))
+        .unwrap();
+    assert_eq!(state.lock().unwrap().exported_logs, 1);
+
+    app.press("id:mobile-more-tab-appearance").unwrap();
+    app.press("id:mobile-lang-en").unwrap();
+    app.wait_for_within("Overview", Duration::from_secs(5))
+        .unwrap();
+}

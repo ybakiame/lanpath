@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 新增 Android 纯 Rust NSH 移动端应用 MVP（`apps/mobile` + `mobile/android/app`，`com.ybakiame.lanpath`）：极薄 Kotlin 宿主桥接既有 `ProxyVpnService` / `lanpathcore.aar` 与 `MobileFiles`，支持底部四标签导航（概览/策略/订阅/更多）、系统 VPN 授权与通知权限引导、sing-box TUN 配置合成、Clash API 节点热切换与延迟测速、与桌面端互通的 `.zip.age` 加密备份导入/导出、libbox 日志查看导出及 OKLCH 主题与中英切换。
+
 ## [0.2.1-rc.3] - 2026-11-23
 
 - 正式将桌面端包名、可执行文件与应用身份统一为 `lanpath`（`lanpath.exe` / `com.ybakiame.lanpath`，环境变量 `LANPATH_DATA_DIR`，数据根元数据 `.lanpath-root` / `.lanpath.lock` / `.lanpath-root-id`），彻底移除旧版客户端的祖先目录与旧 JSON 布局兼容拦截。

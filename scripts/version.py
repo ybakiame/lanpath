@@ -8,12 +8,16 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 PATTERN = r"0\.[1-9][0-9]*\.(?:0|[1-9][0-9]*)-rc\.[1-9][0-9]*"
-PACKAGES = {"lanpath-client", "lanpath-common", "lanpath-engine", "lanpath-mitm", "lanpath-script", "lanpath"}
+PACKAGES = {"lanpath-client", "lanpath-common", "lanpath-engine", "lanpath-mitm", "lanpath-script", "lanpath", "lanpath-mobile"}
 
 
 def synchronized(version):
     changes = {}
-    for name, section in [("Cargo.toml", "workspace.package"), ("apps/desktop/Cargo.toml", "package")]:
+    for name, section in [
+        ("Cargo.toml", "workspace.package"),
+        ("apps/desktop/Cargo.toml", "package"),
+        ("apps/mobile/Cargo.toml", "package"),
+    ]:
         path = ROOT / name
         content = path.read_text()
         pattern = rf'(\[{re.escape(section)}\]\n(?:[^\[]*?))(^version\s*=\s*)"[^"]+"'
@@ -25,7 +29,7 @@ def synchronized(version):
     document = json.loads(path.read_text())
     document["version"] = version
     changes[path] = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
-    for path in [ROOT / "Cargo.lock", ROOT / "apps/desktop/Cargo.lock"]:
+    for path in [ROOT / "Cargo.lock", ROOT / "apps/desktop/Cargo.lock", ROOT / "apps/mobile/Cargo.lock"]:
         content = path.read_text()
         for package in PACKAGES:
             pattern = rf'(\[\[package\]\]\nname = "{re.escape(package)}"\nversion = )"[^"]+"'

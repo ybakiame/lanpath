@@ -1,0 +1,39 @@
+[package]
+name = "lanpath-mobile"
+version = "0.2.1-rc.3"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+name = "nsh"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nsh-core = "0.6.0"
+nsh-base = "0.6.0"
+chrono = "0.4"
+lanpath-client = { path = "../../crates/lanpath-client", default-features = false, features = ["scripts"] }
+lanpath-common = { path = "../../crates/lanpath-common" }
+lanpath-engine = { path = "../../crates/lanpath-engine" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+tokio = { version = "1", default-features = false, features = ["io-util", "net", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+nsh-android = { package = "nsh-platform-android", version = "0.6.0", default-features = false, features = ["svg", "shader", "plot"] }
+jni = "0.21"
+
+[dev-dependencies]
+nsh-engine = { version = "0.6.0", default-features = false }
+nsh-testing = { version = "0.6.0", default-features = false }
+tempfile = "3"
+tokio = { version = "1", default-features = false, features = ["macros", "rt", "time"] }
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

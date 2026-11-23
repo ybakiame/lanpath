@@ -24,5 +24,7 @@ in {
       cd mobile/android
       ./gradlew :vpn:assembleRelease
     '';
+    lanpath-build-android-apk.exec = atRoot "bash scripts/build-android-apk.sh debug";
+    lanpath-build-android-apk-release.exec = atRoot "bash scripts/build-android-apk.sh release";
   };
 }

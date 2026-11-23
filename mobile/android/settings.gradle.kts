@@ -12,4 +12,4 @@ dependencyResolutionManagement {
   }
 }
 rootProject.name = "lanpath-mobile"
-include(":vpn")
+include(":vpn", ":app")

@@ -1,18 +1,22 @@
-# Lanpath 移动端基础
+# Lanpath 移动端
 
-- `lanpath-core/`：固定版本的 sing-box/libbox Go 绑定与 Android arm64 构建入口。
-- `android/`：独立 Android 原生库工程，保留 VPN 服务、网络接口回调、日志、通知和文件导出能力。
+- `apps/mobile/`：纯 Rust NSH Android 应用核心库（产出 `libnsh.so`），复用 `crates/lanpath-*` 共享业务与 OKLCH 主题，通过 JNI 与 Kotlin 宿主桥接。
+- `mobile/lanpath-core/`：固定版本的 sing-box/libbox Go 绑定与 Android arm64 构建入口。
+- `mobile/android/`：Gradle 工程，包含 `:vpn` 原生 VPN 库模块与 `:app` Android 宿主应用模块（`com.ybakiame.lanpath`），打包生成可安装 APK。
 
-这里暂不提供移动端页面或可安装 APK。后续移动端宿主需接入原生库、共享 Rust 业务和界面，负责 VPN/通知授权及生命周期；当前 desktop 没有接入此 VPN。
-
-后续 Android 界面的共用视觉语言、导航、触控尺寸和权限状态设计见
-[循径设计系统](../apps/DESIGN.md)。该规范是设计目标，不表示移动端宿主或页面已实现。
+Android 界面规范与触控设计见 [循径设计系统](../apps/DESIGN.md)。
 
 从仓库根目录执行：
 
 ```bash
+# 仅构建 Go/libbox 绑定（输出 mobile/android/vpn/libs/lanpathcore.aar）
 devenv shell -- lanpath-build-aar
-devenv shell -- lanpath-build-android-debug
+
+# 构建完整 Android Debug APK（自动编译 libnsh.so 并打包 :app）
+devenv shell -- lanpath-build-android-apk
+
+# 构建 Android Release APK
+devenv shell -- lanpath-build-android-apk-release
 ```
 
-Go 绑定输出到 `android/vpn/libs/lanpathcore.aar`。Android 库输出到 `android/vpn/build/outputs/aar/`；两个 AAR 均为本地生成产物，不入库。
+Go 绑定 AAR、`libnsh.so` 与 APK 产物均不提交到仓库。

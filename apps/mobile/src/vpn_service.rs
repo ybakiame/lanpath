@@ -1,0 +1,230 @@
+//! Android sing-box 配置合成与 VPN 启停编排。
+
+use std::fs;
+use std::path::Path;
+
+use lanpath_client::config_slices::DnsMode;
+use lanpath_client::singbox_overwrite::{
+    SingboxOverwriteBundle, SingboxOverwriteStore, SingboxSliceKind,
+    build_core_config_from_overwrite,
+};
+use lanpath_client::{
+    CachedSubscriptionContent, ClientConfig, EffectiveOverrides, PanelFeatures, RemoteFetchContext,
+    SubscriptionStore, apply_panel_features, clash_select_proxy, compose_singbox_config,
+    fetch_subscription_for_config,
+};
+use lanpath_common::{LanpathError, LanpathResult};
+use serde_json::Value;
+
+use crate::platform::{StartVpnOutcome, current_platform};
+use crate::storage::{ensure_initialized, load_config};
+
+/// 一次移动端配置合成的产物。
+#[derive(Debug, Clone)]
+pub struct ComposedMobileConfig {
+    pub config_json: String,
+    pub subscription_name: String,
+    pub node_count: usize,
+    pub clash_api_port: u16,
+    pub clash_api_secret: String,
+}
+
+/// 为当前生效订阅合成 Android libbox 可直接消费的 sing-box JSON 配置。
+pub async fn compose_active_singbox_config(root: &Path) -> LanpathResult<ComposedMobileConfig> {
+    ensure_initialized(root)?;
+    let cfg = load_config(root)?;
+    let store = SubscriptionStore::new(root.to_path_buf());
+    let subscriptions = store.load()?;
+    let active_id = cfg
+        .active_subscription_id
+        .or_else(|| subscriptions.iter().find(|s| s.enabled).map(|s| s.id))
+        .ok_or_else(|| LanpathError::Client("尚未配置有效订阅，请先在「订阅」页添加订阅".into()))?;
+    let selected = subscriptions
+        .into_iter()
+        .find(|s| s.id == active_id && s.enabled)
+        .ok_or_else(|| LanpathError::Client("当前选中的订阅不存在或已停用".into()))?;
+
+    let nodes = match store.load_cached_content(selected.id) {
+        Some(cached) if !cached.singbox_nodes.is_empty() => cached.singbox_nodes,
+        _ => {
+            let fetched =
+                fetch_subscription_for_config(&cfg, &selected.url, selected.user_agent.as_deref())
+                    .await?;
+            let cached = CachedSubscriptionContent {
+                format: fetched.format,
+                singbox_nodes: fetched.singbox_nodes.clone(),
+            };
+            store.write_cached_content(selected.id, &cached)?;
+            fetched.singbox_nodes
+        }
+    };
+    let node_count = nodes.len();
+
+    let overwrite = SingboxOverwriteStore::new(root.to_path_buf()).load_bundle_resilient();
+    let profile_config =
+        build_core_config_from_overwrite(&nodes, &EffectiveOverrides::default(), &overwrite)
+            .await?;
+    let mut value = compose_singbox_config(&profile_config, cfg.mixed_port, None)?;
+
+    // 同步展开从桌面备份恢复的规则集分组与本地规则集引用。
+    let ruleset_store = lanpath_client::rulesets::RuleSetStore::new(root.to_path_buf());
+    if let Ok(mut manifest) = ruleset_store.load_manifest()
+        && (!manifest.groups.is_empty() || !manifest.items.is_empty())
+    {
+        let _ = lanpath_client::rulesets::expand_rule_set_groups(&mut value, &manifest.groups);
+        if !manifest.items.is_empty() {
+            let requests = RemoteFetchContext::cache_only();
+            let _ = lanpath_client::rulesets::prepare_referenced_missing(
+                root,
+                &value,
+                &mut manifest.items,
+                &requests,
+            )
+            .await;
+            let _ = lanpath_client::rulesets::apply_managed_rule_sets(
+                root,
+                &mut value,
+                &manifest.items,
+            );
+        }
+    }
+
+    let features = mobile_panel_features(root, &overwrite, &cfg);
+    apply_panel_features(&mut value, &features);
+    strip_dashboard_downloads(&mut value);
+
+    let config_json = serde_json::to_string_pretty(&value)?;
+    // 落盘到 logs/last_start_config.json，便于 MobileFiles.exportLogs 一并打包排查。
+    let _ = fs::write(root.join("logs/last_start_config.json"), &config_json);
+
+    Ok(ComposedMobileConfig {
+        config_json,
+        subscription_name: selected.name,
+        node_count,
+        clash_api_port: cfg.clash_api_port,
+        clash_api_secret: cfg.clash_api_secret,
+    })
+}
+
+/// 合成配置并触发 Android VPN 启动（需要授权时会弹出一次性系统授权对话框）。
+pub async fn start_vpn(root: &Path) -> LanpathResult<(StartVpnOutcome, ComposedMobileConfig)> {
+    let composed = compose_active_singbox_config(root).await?;
+    let outcome = current_platform().request_vpn_start(
+        &composed.config_json,
+        true,
+        Some(&composed.subscription_name),
+    )?;
+    Ok((outcome, composed))
+}
+
+/// 停止运行中的 VPN 服务。
+pub fn stop_vpn() -> LanpathResult<()> {
+    current_platform().stop_vpn()
+}
+
+/// VPN 就绪后回放保存在 `app.toml` 中的策略组节点选择。
+pub async fn replay_saved_selections(root: &Path) {
+    let Ok(cfg) = load_config(root) else {
+        return;
+    };
+    if cfg.group_selections.is_empty() {
+        return;
+    }
+    for _ in 0..8 {
+        if lanpath_client::clash_get_proxies(cfg.clash_api_port, &cfg.clash_api_secret)
+            .await
+            .is_ok()
+        {
+            for (group, member) in &cfg.group_selections {
+                let _ =
+                    clash_select_proxy(cfg.clash_api_port, &cfg.clash_api_secret, group, member)
+                        .await;
+            }
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    }
+}
+
+fn mobile_panel_features(
+    root: &Path,
+    overwrite: &SingboxOverwriteBundle,
+    cfg: &ClientConfig,
+) -> PanelFeatures {
+    let dns_mode = if overwrite.is_slice_customized(SingboxSliceKind::Dns) {
+        DnsMode::Takeover
+    } else {
+        DnsMode::FollowSystem
+    };
+    PanelFeatures {
+        tun_enabled: true,
+        tun_stack: "go".to_owned(),
+        tun_auto_route: true,
+        clash_api_enabled: true,
+        clash_api_port: cfg.clash_api_port,
+        clash_api_secret: cfg.clash_api_secret.clone(),
+        clash_api_ui: cfg.clash_api_ui.clone(),
+        rule_mode: cfg.normalized_rule_mode().to_owned(),
+        ipv6_enabled: cfg.ipv6_enabled,
+        dns_fakeip_enabled: cfg.dns_fakeip_enabled,
+        data_dir: root.join("runtime/db").to_string_lossy().into_owned(),
+        dns_mode,
+        github_proxy_prefix: cfg.github_proxy_prefix.clone(),
+    }
+}
+
+fn strip_dashboard_downloads(value: &mut Value) {
+    if let Some(clash_api) = value
+        .pointer_mut("/experimental/clash_api")
+        .and_then(Value::as_object_mut)
+    {
+        clash_api.remove("external_ui");
+        clash_api.remove("external_ui_download_url");
+        clash_api.remove("external_ui_download_detour");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lanpath_client::SubFormat;
+
+    #[tokio::test]
+    async fn compose_active_singbox_config_injects_tun_clash_api_and_runtime_db() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        ensure_initialized(root).unwrap();
+
+        let store = SubscriptionStore::new(root.to_path_buf());
+        let sub = store
+            .add("测试订阅", "https://example.com/sub", true, None)
+            .unwrap();
+        store
+            .write_cached_content(
+                sub.id,
+                &CachedSubscriptionContent {
+                    format: SubFormat::ClashYaml,
+                    singbox_nodes: vec![serde_json::json!({
+                        "type": "socks",
+                        "tag": "HK-01",
+                        "server": "198.51.100.1",
+                        "server_port": 1080
+                    })],
+                },
+            )
+            .unwrap();
+
+        let mut cfg = load_config(root).unwrap();
+        cfg.active_subscription_id = Some(sub.id);
+        cfg.save().unwrap();
+
+        let composed = compose_active_singbox_config(root).await.unwrap();
+        assert_eq!(composed.subscription_name, "测试订阅");
+        assert_eq!(composed.node_count, 1);
+        let parsed: Value = serde_json::from_str(&composed.config_json).unwrap();
+        let inbounds = parsed["inbounds"].as_array().unwrap();
+        assert!(inbounds.iter().any(|i| i["type"] == "tun"));
+        assert!(parsed.pointer("/experimental/clash_api").is_some());
+        assert!(root.join("logs/last_start_config.json").is_file());
+    }
+}
