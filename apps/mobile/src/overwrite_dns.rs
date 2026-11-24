@@ -1,0 +1,322 @@
+//! `dns.json` 切片可视化表单（对齐桌面端）：基础解析策略与 DNS 上游列表增删。
+
+use lanpath_client::singbox_overwrite::{DnsPresetRegion, SingboxSliceKind};
+use nsh_base::theme;
+use nsh_core::prelude::*;
+use serde_json::{Value, json};
+
+use crate::app_state::MobileState;
+use crate::overwrite_dns_extra::{dns_rules_card, presets_card};
+use crate::overwrite_view::{
+    OverwriteUiState, mutate_section, parse_active_json, read_bool, read_str, toggle_row,
+};
+use crate::rules_form::load_ruleset_suggestions;
+use crate::ui::{
+    Tone, card, danger_button, live_text_field, pill, primary_button, secondary_button,
+    segment_chip, show_toast, text_field,
+};
+
+pub fn dns_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
+    let final_sig = signal(read_str(ui, "/dns/final", "proxy"));
+    effect(move || {
+        if ui.selected.get() == SingboxSliceKind::Dns {
+            let cur = read_str(ui, "/dns/final", "");
+            if final_sig.get_untracked() != cur {
+                final_sig.set(cur);
+            }
+        }
+    });
+
+    let suggestions = signal(load_ruleset_suggestions(&app.data_dir()));
+    let region = signal(DnsPresetRegion::Domestic);
+    let add_srv_open = signal(false);
+    let srv_tag = signal(String::new());
+    let srv_type = signal("https".to_owned());
+    let srv_addr = signal(String::new());
+    let srv_detour = signal(String::new());
+    let draft_rs = signal(String::new());
+    let draft_srv = signal("local".to_owned());
+
+    view()
+        .flex_col()
+        .gap_3()
+        .child(base_card(ui, final_sig))
+        .child(servers_card(
+            ui,
+            add_srv_open,
+            srv_tag,
+            srv_type,
+            srv_addr,
+            srv_detour,
+        ))
+        .child(presets_card(app, ui, region))
+        .child(dns_rules_card(ui, suggestions, draft_rs, draft_srv))
+        .into_element()
+}
+
+fn base_card(ui: OverwriteUiState, final_sig: Signal<String>) -> impl IntoElement {
+    let strategies = ["prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"];
+    card()
+        .test_id("mobile-overwrite-dns-form")
+        .child(
+            text(|| t!("more.overwrite.dns_strategy"))
+                .text_size(px(13.5))
+                .text_color(move || theme().muted_foreground),
+        )
+        .child(
+            view()
+                .flex_row()
+                .flex_wrap()
+                .gap_2()
+                .children(strategies.into_iter().map(move |st| {
+                    segment_chip(
+                        "mobile-overwrite-dns-strategy",
+                        move || read_str(ui, "/dns/strategy", "prefer_ipv4") == st,
+                        move || st.to_owned(),
+                        move || {
+                            mutate_section(ui, SingboxSliceKind::Dns, |s| {
+                                if let Some(obj) = s.as_object_mut() {
+                                    obj.insert("strategy".into(), Value::String(st.to_owned()));
+                                }
+                            });
+                            haptic(Haptic::Selection);
+                        },
+                    )
+                })),
+        )
+        .child(
+            text(|| t!("more.overwrite.dns_final"))
+                .text_size(px(13.5))
+                .text_color(move || theme().muted_foreground),
+        )
+        .child(live_text_field(
+            "mobile-overwrite-dns-final",
+            final_sig,
+            || "proxy / local".into(),
+            move |v| {
+                mutate_section(ui, SingboxSliceKind::Dns, |s| {
+                    if let Some(obj) = s.as_object_mut() {
+                        obj.insert("final".into(), Value::String(v));
+                    }
+                });
+            },
+        ))
+        .child(toggle_row(
+            "mobile-overwrite-dns-rev",
+            || t!("more.overwrite.dns_reverse"),
+            move || read_bool(ui, "/dns/reverse_mapping", true),
+            move |v| {
+                mutate_section(ui, SingboxSliceKind::Dns, |s| {
+                    if let Some(obj) = s.as_object_mut() {
+                        obj.insert("reverse_mapping".into(), Value::Bool(v));
+                    }
+                });
+            },
+        ))
+        .child(toggle_row(
+            "mobile-overwrite-dns-ind",
+            || t!("more.overwrite.dns_independent"),
+            move || read_bool(ui, "/dns/independent_cache", false),
+            move |v| {
+                mutate_section(ui, SingboxSliceKind::Dns, |s| {
+                    if let Some(obj) = s.as_object_mut() {
+                        obj.insert("independent_cache".into(), Value::Bool(v));
+                    }
+                });
+            },
+        ))
+}
+
+fn servers_card(
+    ui: OverwriteUiState,
+    add_open: Signal<bool>,
+    srv_tag: Signal<String>,
+    srv_type: Signal<String>,
+    srv_addr: Signal<String>,
+    srv_detour: Signal<String>,
+) -> impl IntoElement {
+    let servers = move || {
+        parse_active_json(ui)
+            .and_then(|v| v.pointer("/dns/servers").and_then(Value::as_array).cloned())
+            .unwrap_or_default()
+    };
+
+    card()
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .child(
+                    text(|| t!("more.overwrite.dns_servers_title"))
+                        .text_size(px(15.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(move || theme().foreground),
+                )
+                .child(secondary_button(
+                    "mobile-overwrite-dns-srv-add-toggle",
+                    || t!("more.overwrite.dns_add_server"),
+                    || false,
+                    move || add_open.set(!add_open.get()),
+                )),
+        )
+        .child(when(
+            move || add_open.get(),
+            move || {
+                view()
+                    .flex_col()
+                    .gap_2()
+                    .p_3()
+                    .rounded(px(10.0))
+                    .bg(move || theme().muted)
+                    .child(text_field(
+                        "mobile-overwrite-dns-srv-tag",
+                        srv_tag,
+                        || "tag (e.g. ali-doh)".into(),
+                        false,
+                    ))
+                    .child(view().flex_row().gap_2().children(
+                        ["https", "tls", "udp"].into_iter().map(move |kind| {
+                            view().flex_1().child(segment_chip(
+                                "mobile-overwrite-dns-srv-type",
+                                move || srv_type.get() == kind,
+                                move || kind.to_ascii_uppercase(),
+                                move || srv_type.set(kind.to_owned()),
+                            ))
+                        }),
+                    ))
+                    .child(text_field(
+                        "mobile-overwrite-dns-srv-addr",
+                        srv_addr,
+                        || "server (e.g. 223.5.5.5)".into(),
+                        false,
+                    ))
+                    .child(text_field(
+                        "mobile-overwrite-dns-srv-detour",
+                        srv_detour,
+                        || "detour (optional, e.g. proxy)".into(),
+                        false,
+                    ))
+                    .child(primary_button(
+                        "mobile-overwrite-dns-srv-save",
+                        || t!("common.save"),
+                        || false,
+                        move || {
+                            let tag = srv_tag.get().trim().to_owned();
+                            let addr = srv_addr.get().trim().to_owned();
+                            if tag.is_empty() || addr.is_empty() {
+                                show_toast(t!("more.rules.toast.invalid"));
+                                return;
+                            }
+                            let kind = srv_type.get();
+                            let port: u16 = match kind.as_str() {
+                                "https" => 443,
+                                "tls" => 853,
+                                _ => 53,
+                            };
+                            let mut obj = serde_json::Map::new();
+                            obj.insert("tag".into(), Value::String(tag));
+                            obj.insert("type".into(), Value::String(kind));
+                            obj.insert("server".into(), Value::String(addr));
+                            obj.insert("server_port".into(), json!(port));
+                            let detour = srv_detour.get().trim().to_owned();
+                            if !detour.is_empty() {
+                                obj.insert("detour".into(), Value::String(detour));
+                            }
+                            mutate_section(ui, SingboxSliceKind::Dns, |s| {
+                                if let Some(arr) =
+                                    s.get_mut("servers").and_then(Value::as_array_mut)
+                                {
+                                    arr.push(Value::Object(obj));
+                                }
+                            });
+                            srv_tag.set(String::new());
+                            srv_addr.set(String::new());
+                            srv_detour.set(String::new());
+                            add_open.set(false);
+                            haptic(Haptic::Selection);
+                        },
+                    ))
+            },
+        ))
+        .child(each(
+            servers,
+            |s: &Value| s.to_string(),
+            move |srv_sig, idx| {
+                let s = srv_sig.get_untracked();
+                let tag = s
+                    .get("tag")
+                    .and_then(Value::as_str)
+                    .unwrap_or("—")
+                    .to_owned();
+                let kind = s
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("—")
+                    .to_owned();
+                let addr = s
+                    .get("server")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned();
+                let detour = s
+                    .get("detour")
+                    .and_then(Value::as_str)
+                    .map(|d| format!(" · via {d}"))
+                    .unwrap_or_default();
+                view()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .p_2()
+                    .rounded(px(10.0))
+                    .bg(move || theme().background)
+                    .border(px(1.0))
+                    .border_color(move || theme().border)
+                    .child(
+                        view()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                view()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(pill(Tone::Neutral, move || kind.clone()))
+                                    .child(
+                                        text(tag)
+                                            .text_size(px(14.0))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(move || theme().foreground),
+                                    ),
+                            )
+                            .child(
+                                text(format!("{addr}{detour}"))
+                                    .text_size(px(12.0))
+                                    .text_color(move || theme().muted_foreground),
+                            ),
+                    )
+                    .child(danger_button(
+                        "mobile-overwrite-dns-srv-del",
+                        || t!("common.delete"),
+                        || false,
+                        move || {
+                            mutate_section(ui, SingboxSliceKind::Dns, |sec| {
+                                let i = idx.get();
+                                if let Some(arr) =
+                                    sec.get_mut("servers").and_then(Value::as_array_mut)
+                                    && i < arr.len()
+                                {
+                                    arr.remove(i);
+                                }
+                            });
+                            haptic(Haptic::Selection);
+                        },
+                    ))
+            },
+        ))
+}

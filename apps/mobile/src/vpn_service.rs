@@ -66,7 +66,15 @@ pub async fn compose_active_singbox_config(root: &Path) -> LanpathResult<Compose
             .await?;
     let mut value = compose_singbox_config(&profile_config, cfg.mixed_port, None)?;
 
-    // 同步展开从桌面备份恢复的规则集分组与本地规则集引用。
+    let features = mobile_panel_features(root, &overwrite, &cfg);
+    apply_panel_features(&mut value, &features);
+    if let Ok(rules) = lanpath_client::rules::load_rules(root)
+        && !rules.is_empty()
+    {
+        lanpath_client::rules::apply_singbox_rules(&mut value, &rules);
+    }
+
+    // 同步展开规则集分组（含 rules.toml 中的 @group）与本地受管规则集引用。
     let ruleset_store = lanpath_client::rulesets::RuleSetStore::new(root.to_path_buf());
     if let Ok(mut manifest) = ruleset_store.load_manifest()
         && (!manifest.groups.is_empty() || !manifest.items.is_empty())
@@ -87,14 +95,6 @@ pub async fn compose_active_singbox_config(root: &Path) -> LanpathResult<Compose
                 &manifest.items,
             );
         }
-    }
-
-    let features = mobile_panel_features(root, &overwrite, &cfg);
-    apply_panel_features(&mut value, &features);
-    if let Ok(rules) = lanpath_client::rules::load_rules(root)
-        && !rules.is_empty()
-    {
-        lanpath_client::rules::apply_singbox_rules(&mut value, &rules);
     }
     strip_dashboard_downloads(&mut value);
 
@@ -263,5 +263,90 @@ mod tests {
             "expected custom rule from rules.toml to be injected into route.rules"
         );
         assert!(root.join("logs/last_start_config.json").is_file());
+    }
+
+    #[tokio::test]
+    async fn rules_toml_group_reference_expands_and_injects_managed_ruleset() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        ensure_initialized(root).unwrap();
+
+        let store = SubscriptionStore::new(root.to_path_buf());
+        let sub = store
+            .add("分组测试", "https://example.com/sub", true, None)
+            .unwrap();
+        store
+            .write_cached_content(
+                sub.id,
+                &CachedSubscriptionContent {
+                    format: SubFormat::ClashYaml,
+                    singbox_nodes: vec![serde_json::json!({
+                        "type": "socks",
+                        "tag": "HK-01",
+                        "server": "198.51.100.1",
+                        "server_port": 1080
+                    })],
+                },
+            )
+            .unwrap();
+        let mut cfg = load_config(root).unwrap();
+        cfg.active_subscription_id = Some(sub.id);
+        cfg.save().unwrap();
+
+        let rs_store = lanpath_client::rulesets::RuleSetStore::new(root.to_path_buf());
+        let mut manifest = lanpath_client::rulesets::RuleSetManifest::default();
+        manifest.items.push(lanpath_client::rulesets::RuleSetEntry {
+            id: "rs-cn".into(),
+            tag: "geosite-cn".into(),
+            name: "CN".into(),
+            category: "direct".into(),
+            source: lanpath_client::rulesets::RuleSetSource::Manual {
+                content: r#"{"version":2,"rules":[{"domain_suffix":["cn"]}]}"#.into(),
+            },
+            remote_state: Default::default(),
+            created_at: 1,
+        });
+        manifest
+            .groups
+            .push(lanpath_client::rulesets::RuleSetGroup {
+                id: "grp-direct".into(),
+                tag: "direct-cn".into(),
+                name: "国内直连".into(),
+                description: String::new(),
+                member_tags: vec!["geosite-cn".into()],
+                created_at: 1,
+            });
+        rs_store.save_manifest(&manifest).unwrap();
+
+        lanpath_client::rules::persist_rules(
+            root,
+            &[lanpath_client::rules::LocalRule {
+                id: "r-group".into(),
+                name: String::new(),
+                enabled: true,
+                match_type: lanpath_client::rules::RuleMatchType::RuleSet,
+                target: "@direct-cn".into(),
+                action: lanpath_client::rules::RuleAction::Direct,
+                advanced: Default::default(),
+                note: String::new(),
+                created_at: 1,
+                sort_order: 0,
+                builtin: false,
+            }],
+        )
+        .unwrap();
+
+        let composed = compose_active_singbox_config(root).await.unwrap();
+        let parsed: Value = serde_json::from_str(&composed.config_json).unwrap();
+        let route_rules = parsed["route"]["rules"].as_array().unwrap();
+        assert!(route_rules.iter().any(|r| {
+            r.get("rule_set").is_some_and(|v| {
+                v == "geosite-cn"
+                    || v.as_array()
+                        .is_some_and(|arr| arr.iter().any(|x| x == "geosite-cn"))
+            })
+        }));
+        let rule_sets = parsed["route"]["rule_set"].as_array().unwrap();
+        assert!(rule_sets.iter().any(|rs| rs["tag"] == "geosite-cn"));
     }
 }

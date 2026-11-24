@@ -115,9 +115,10 @@ pub fn delay_pill(delay: impl Fn() -> Option<Option<u16>> + Clone + 'static) -> 
 pub fn primary_button(
     test_id: &'static str,
     label: impl Fn() -> String + 'static,
-    disabled: impl Fn() -> bool + 'static,
+    disabled: impl Fn() -> bool + Clone + 'static,
     on_press: impl Fn() + 'static,
 ) -> AnyElement {
+    let disabled_op = disabled.clone();
     button()
         .test_id(test_id)
         .disabled(disabled)
@@ -130,6 +131,7 @@ pub fn primary_button(
         .py_3()
         .rounded(px(12.0))
         .bg(move || theme().primary)
+        .opacity(move || if disabled_op() { 0.42_f32 } else { 1.0_f32 })
         .child(
             text(label)
                 .text_size(px(16.0))
@@ -143,9 +145,10 @@ pub fn primary_button(
 pub fn secondary_button(
     test_id: &'static str,
     label: impl Fn() -> String + 'static,
-    disabled: impl Fn() -> bool + 'static,
+    disabled: impl Fn() -> bool + Clone + 'static,
     on_press: impl Fn() + 'static,
 ) -> AnyElement {
+    let disabled_op = disabled.clone();
     button()
         .test_id(test_id)
         .disabled(disabled)
@@ -160,6 +163,7 @@ pub fn secondary_button(
         .bg(move || theme().secondary)
         .border(px(1.0))
         .border_color(move || theme().border)
+        .opacity(move || if disabled_op() { 0.42_f32 } else { 1.0_f32 })
         .child(
             text(label)
                 .text_size(px(15.0))
@@ -173,9 +177,10 @@ pub fn secondary_button(
 pub fn danger_button(
     test_id: &'static str,
     label: impl Fn() -> String + 'static,
-    disabled: impl Fn() -> bool + 'static,
+    disabled: impl Fn() -> bool + Clone + 'static,
     on_press: impl Fn() + 'static,
 ) -> AnyElement {
+    let disabled_op = disabled.clone();
     button()
         .test_id(test_id)
         .disabled(disabled)
@@ -188,6 +193,7 @@ pub fn danger_button(
         .py_3()
         .rounded(px(12.0))
         .bg(move || theme().destructive)
+        .opacity(move || if disabled_op() { 0.42_f32 } else { 1.0_f32 })
         .child(
             text(label)
                 .text_size(px(16.0))
@@ -267,6 +273,35 @@ pub fn text_field(
         el = el.masked(true);
     }
     el.into_element()
+}
+
+/// 带实时回调的移动端输入框（输入即同步草稿，无需额外“应用”按钮）。
+pub fn live_text_field(
+    test_id: &'static str,
+    value: Signal<String>,
+    placeholder: impl Fn() -> String + 'static,
+    on_change: impl Fn(String) + 'static,
+) -> AnyElement {
+    input()
+        .test_id(test_id)
+        .value(move || value.get())
+        .placeholder(placeholder)
+        .placeholder_color(|| color(theme().muted_foreground))
+        .on_change(move |next: &str| {
+            let owned = next.to_owned();
+            value.set(owned.clone());
+            on_change(owned);
+        })
+        .min_h(px(48.0))
+        .px_3()
+        .py_2()
+        .rounded(px(10.0))
+        .bg(move || theme().background)
+        .border(px(1.0))
+        .border_color(move || theme().input)
+        .text_size(px(15.5))
+        .text_color(move || theme().foreground)
+        .into_element()
 }
 
 /// OKLCH 主题对齐的 Material 3 风格开关（52×32dp 轨道 + 动态滑块），

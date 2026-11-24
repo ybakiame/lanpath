@@ -5,6 +5,7 @@ use nsh_core::prelude::*;
 
 use crate::app_state::{MobileState, MobileTab, MoreSection, VpnUiPhase};
 use crate::format::{format_bytes, format_subscription_userinfo, format_uptime};
+use crate::overview_analytics;
 use crate::platform::current_platform;
 use crate::theme::AppLanguage;
 use crate::ui::{
@@ -36,6 +37,7 @@ pub fn overview_page(state: MobileState) -> AnyElement {
                     move || state.active_subscription().is_some(),
                     move || active_subscription_card(state),
                 ))
+                .child(overview_analytics::analytics_section(state))
                 .child(error_detail_card(state)),
         )
         .into_element()
@@ -81,7 +83,15 @@ fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                 )
                 .child(when(
                     move || state.phase.get() == VpnUiPhase::Connected,
-                    || pill(Tone::Success, || t!("overview.status.connected")),
+                    move || {
+                        pill(Tone::Success, move || {
+                            match state.live_mode.get().as_str() {
+                                "global" => t!("proxies.mode.global"),
+                                "direct" => t!("proxies.mode.direct"),
+                                _ => t!("proxies.mode.rule"),
+                            }
+                        })
+                    },
                 ))
                 .child(when(
                     move || state.phase.get() == VpnUiPhase::Unauthorized,
@@ -133,11 +143,12 @@ fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                     )
                     .child(
                         text(move || {
+                            let snap = state.traffic.get();
                             t!(
                                 "overview.live_summary",
-                                count = state.active_conns_count.get(),
-                                up = format_bytes(state.traffic_up.get()),
-                                down = format_bytes(state.traffic_down.get())
+                                count = snap.active_count,
+                                up = format_bytes(snap.active_upload_total),
+                                down = format_bytes(snap.active_download_total)
                             )
                         })
                         .text_size(px(13.0))
@@ -184,11 +195,6 @@ fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                 )
             },
         ))
-        .child(
-            text(|| t!("overview.path_hint"))
-                .text_size(px(12.0))
-                .text_color(move || theme().muted_foreground),
-        )
 }
 
 fn quick_routing_card(state: MobileState) -> impl IntoElement {

@@ -59,6 +59,11 @@ pub fn format_bytes(bytes: u64) -> String {
     }
 }
 
+/// 格式化速率为 `B/s / KB/s / MB/s / GB/s`。
+pub fn format_rate(bps: u64) -> String {
+    format!("{}/s", format_bytes(bps))
+}
+
 /// 将 `subscription-userinfo` 渲染为简洁的流量与到期摘要。
 pub fn format_subscription_userinfo(info: &SubscriptionInfo, zh: bool) -> Option<String> {
     let mut segments = Vec::new();
@@ -121,5 +126,6 @@ mod tests {
         assert_eq!(format_bytes(512), "512 B");
         assert_eq!(format_bytes(1536), "1.50 KB");
         assert_eq!(format_bytes(25 * 1024 * 1024), "25.0 MB");
+        assert_eq!(format_rate(2048), "2.00 KB/s");
     }
 }

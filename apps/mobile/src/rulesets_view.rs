@@ -12,6 +12,7 @@ use nsh_core::prelude::*;
 use uuid::Uuid;
 
 use crate::app_state::MobileState;
+use crate::rulesets_groups::groups_panel;
 use crate::rulesets_market::market_card;
 use crate::runtime::run_async_in;
 use crate::storage::load_config;
@@ -64,10 +65,7 @@ pub fn rulesets_section(app: MobileState) -> AnyElement {
             move || ui.market_open.get(),
             move || market_card(app, ui),
         ))
-        .child(when(
-            move || !ui.groups.get().is_empty(),
-            move || groups_summary_card(ui),
-        ))
+        .child(groups_panel(app, ui))
         .child(when(
             move || ui.items.get().is_empty(),
             || {
@@ -185,29 +183,6 @@ fn add_form_card(app: MobileState, ui: RuleSetsUiState) -> impl IntoElement {
                     || false,
                     move || save_custom_entry(app, ui),
                 ))),
-        )
-}
-
-fn groups_summary_card(ui: RuleSetsUiState) -> impl IntoElement {
-    card()
-        .test_id("mobile-ruleset-groups")
-        .child(
-            text(|| t!("more.rulesets.groups_title"))
-                .text_size(px(15.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(move || theme().foreground),
-        )
-        .child(
-            text(move || {
-                ui.groups
-                    .get()
-                    .iter()
-                    .map(|g| format!("@{} ({})", g.tag, g.member_tags.len()))
-                    .collect::<Vec<_>>()
-                    .join("  ·  ")
-            })
-            .text_size(px(13.5))
-            .text_color(move || theme().muted_foreground),
         )
 }
 
@@ -364,7 +339,17 @@ pub fn append_and_persist(
 fn remove_entry(app: MobileState, ui: RuleSetsUiState, id: &str) {
     let store = RuleSetStore::new(app.data_dir());
     let mut manifest = store.load_manifest().unwrap_or_default();
+    let removed_tag = manifest
+        .items
+        .iter()
+        .find(|e| e.id == id)
+        .map(|e| e.tag.clone());
     manifest.items.retain(|e| e.id != id);
+    if let Some(tag) = removed_tag {
+        for group in &mut manifest.groups {
+            group.member_tags.retain(|m| !m.eq_ignore_ascii_case(&tag));
+        }
+    }
     if let Err(err) = store.save_manifest(&manifest) {
         haptic(Haptic::Notification(HapticNotification::Error));
         show_toast(err.to_string());
@@ -372,6 +357,7 @@ fn remove_entry(app: MobileState, ui: RuleSetsUiState, id: &str) {
     }
     let _ = store.sync_files(&manifest.items);
     ui.items.set(manifest.items);
+    ui.groups.set(manifest.groups);
     haptic(Haptic::Selection);
     show_toast(t!("more.rulesets.toast.deleted"));
 }

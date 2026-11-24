@@ -3,9 +3,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use lanpath_client::{
-    RequestProxyMode, Subscription, SubscriptionInfo, SubscriptionStore, clash_get_connections,
-};
+use lanpath_client::{RequestProxyMode, Subscription, SubscriptionInfo, SubscriptionStore};
 use nsh_core::prelude::*;
 use uuid::Uuid;
 
@@ -13,6 +11,7 @@ use crate::platform::{StartVpnOutcome, current_platform, latest_vpn_permission_e
 use crate::proxies_service;
 use crate::runtime::{register_root_owner, run_async};
 use crate::storage::{ensure_initialized, load_config, save_config};
+use crate::telemetry::{self, TrafficSnapshot};
 use crate::theme::{UiPrefs, apply_prefs, load_prefs, save_prefs};
 use crate::ui::show_toast;
 use crate::vpn_service;
@@ -74,9 +73,7 @@ pub struct MobileState {
     pub request_proxy_mode: Signal<RequestProxyMode>,
     pub github_proxy_prefix: Signal<String>,
     pub uptime_secs: Signal<u64>,
-    pub active_conns_count: Signal<usize>,
-    pub traffic_up: Signal<u64>,
-    pub traffic_down: Signal<u64>,
+    pub traffic: Signal<TrafficSnapshot>,
     pub live_mode: Signal<String>,
     pub live_proxy_summary: Signal<Option<String>>,
     pub busy_vpn: Signal<bool>,
@@ -120,9 +117,7 @@ impl MobileState {
             request_proxy_mode: signal(initial_cfg.request_proxy_mode),
             github_proxy_prefix: signal(initial_cfg.github_proxy_prefix),
             uptime_secs: signal(0),
-            active_conns_count: signal(0),
-            traffic_up: signal(0),
-            traffic_down: signal(0),
+            traffic: signal(TrafficSnapshot::default()),
             live_mode: signal(initial_mode),
             live_proxy_summary: signal(None),
             busy_vpn: signal(false),
@@ -132,8 +127,23 @@ impl MobileState {
             replayed_for_session: signal(false),
         };
 
+        state.refresh_traffic_db();
         state.start_polling();
         state
+    }
+
+    pub fn refresh_traffic_db(&self) {
+        let root = self.data_dir();
+        let state = *self;
+        run_async(
+            async move { telemetry::load_db_stats(&root).await },
+            move |(today, recent_days)| {
+                let mut snap = state.traffic.get();
+                snap.today = today;
+                snap.recent_days = recent_days;
+                state.traffic.set(snap);
+            },
+        );
     }
 
     pub fn data_dir(&self) -> PathBuf {
@@ -368,38 +378,40 @@ impl MobileState {
             }
             let tick = self.poll_ticks.get().wrapping_add(1);
             self.poll_ticks.set(tick);
-            if tick == 1 || tick.is_multiple_of(3) {
+            if tick == 1 || tick.is_multiple_of(2) {
                 let root = self.data_dir();
                 let state = *self;
+                let prev = self.traffic.get();
+                let refresh_db = tick == 1 || tick.is_multiple_of(6);
+                let refresh_proxies = tick == 1 || tick.is_multiple_of(4);
                 run_async(
                     async move {
-                        let cfg = load_config(&root).ok()?;
-                        let conns =
-                            clash_get_connections(cfg.clash_api_port, &cfg.clash_api_secret)
-                                .await
-                                .unwrap_or_default();
-                        let up: u64 = conns.iter().map(|c| c.upload).sum();
-                        let down: u64 = conns.iter().map(|c| c.download).sum();
-                        let live = proxies_service::fetch_live_proxies(&root).await.ok();
-                        let mode = live.as_ref().map(|s| s.mode.clone());
-                        let summary = live.and_then(|s| {
-                            s.groups
-                                .iter()
-                                .find(|g| g.name.eq_ignore_ascii_case("proxy"))
-                                .or_else(|| s.groups.first())
-                                .map(|g| format!("{} → {}", g.name, g.now))
-                        });
-                        Some((conns.len(), up, down, mode, summary))
+                        let next_traffic = telemetry::poll_traffic(&root, &prev, refresh_db).await;
+                        let (mode, summary) = if refresh_proxies {
+                            let live = proxies_service::fetch_live_proxies(&root).await.ok();
+                            let mode = live.as_ref().map(|s| s.mode.clone());
+                            let summary = live.and_then(|s| {
+                                s.groups
+                                    .iter()
+                                    .find(|g| g.name.eq_ignore_ascii_case("proxy"))
+                                    .or_else(|| s.groups.first())
+                                    .map(|g| format!("{} → {}", g.name, g.now))
+                            });
+                            (mode, summary)
+                        } else {
+                            (None, None)
+                        };
+                        (next_traffic, mode, summary, refresh_proxies)
                     },
-                    move |stats| {
-                        if let Some((count, up, down, mode, summary)) = stats {
-                            state.active_conns_count.set(count);
-                            state.traffic_up.set(up);
-                            state.traffic_down.set(down);
+                    move |(next_traffic, mode, summary, updated_proxies)| {
+                        state.traffic.set(next_traffic);
+                        if updated_proxies {
                             if let Some(m) = mode {
                                 state.live_mode.set(m);
                             }
-                            state.live_proxy_summary.set(summary);
+                            if summary.is_some() {
+                                state.live_proxy_summary.set(summary);
+                            }
                         }
                     },
                 );
@@ -422,10 +434,21 @@ impl MobileState {
             if self.connected_since.get().is_some() {
                 self.connected_since.set(None);
                 self.uptime_secs.set(0);
-                self.active_conns_count.set(0);
-                self.traffic_up.set(0);
-                self.traffic_down.set(0);
                 self.live_proxy_summary.set(None);
+                let mut snap = self.traffic.get();
+                snap.up_bps = 0;
+                snap.down_bps = 0;
+                snap.active_count = 0;
+                snap.active_upload_total = 0;
+                snap.active_download_total = 0;
+                self.traffic.set(snap);
+                run_async(
+                    async move {
+                        telemetry::stop_tracker().await;
+                    },
+                    |_| {},
+                );
+                self.refresh_traffic_db();
             }
             if status.last_error.is_some() {
                 if current != VpnUiPhase::Error {
