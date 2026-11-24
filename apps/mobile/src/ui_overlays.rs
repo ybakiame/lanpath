@@ -11,7 +11,9 @@ use nsh_base::{
 use nsh_core::prelude::*;
 use nsh_core::time::now;
 
-use crate::ui_motion::{BASE_MS, INSTANT_MS, duration};
+use crate::ui_motion::{
+    BASE_MS, ICON_CLOSE, INSTANT_MS, PRESS_SCALE_COMPACT, duration, vector_icon,
+};
 
 /// 移动端居中模态弹窗（通过 `nsh_base::dialog` 挂载到顶层弹层，脱离页面文档流，带原生入场动效）。
 pub fn mobile_modal(
@@ -60,35 +62,43 @@ pub fn mobile_modal(
                 .items_center()
                 .justify_between()
                 .gap_2()
-                .px_4()
+                .pl_4()
+                .pr_3()
                 .py_3()
                 .border_b(px(1.0))
-                .border_color(move || theme().border)
+                .border_color(move || theme().border.opacity(0.32_f32))
                 .child(
                     text(move || title())
                         .flex_1()
                         .min_w(px(0.0))
                         .text_size(px(17.0))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(move || theme().foreground),
+                        .text_color(move || theme().foreground)
+                        .truncate(),
                 )
                 .child(
                     button()
                         .test_id(&close_id)
+                        .accessibility_label(|| Some(SharedString::from(t!("common.close"))))
                         .on_press(move || on_close())
-                        .min_h(px(34.0))
-                        .px_3()
-                        .py(px(6.0))
-                        .rounded(px(8.0))
-                        .bg(move || theme().secondary)
+                        .size(px(36.0))
+                        .rounded_full()
                         .items_center()
                         .justify_center()
-                        .child(
-                            text(|| t!("common.close"))
-                                .text_size(px(13.0))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(move || theme().secondary_foreground),
-                        ),
+                        .transition_transform()
+                        .transition_colors()
+                        .duration(move || duration(INSTANT_MS))
+                        .active(|s| {
+                            s.scale(if reduce_motion() {
+                                1.0
+                            } else {
+                                PRESS_SCALE_COMPACT
+                            })
+                            .bg(move || theme().accent.opacity(0.45_f32))
+                        })
+                        .child(vector_icon(ICON_CLOSE, 18.0, move || {
+                            theme().muted_foreground
+                        })),
                 ),
         )
         .child(
@@ -105,7 +115,7 @@ pub fn mobile_modal(
                 .px_4()
                 .py_3()
                 .border_t(px(1.0))
-                .border_color(move || theme().border)
+                .border_color(move || theme().border.opacity(0.32_f32))
                 .child(footer_el),
         );
     }
@@ -275,7 +285,7 @@ pub fn mobile_select(
                                 if is_sel_border() {
                                     theme().primary
                                 } else {
-                                    theme().border
+                                    theme().border.opacity(0.35_f32)
                                 }
                             })
                             .flex_row()

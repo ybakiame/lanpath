@@ -149,6 +149,8 @@ pub fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> AnyEleme
 }
 
 // ── 矢量图标路径常量（统一 1.9px 圆角描边风格） ──
+pub const ICON_CHEVRON_LEFT: &str = "<path d='M15 18l-6-6 6-6'/>";
+pub const ICON_CLOSE: &str = "<path d='M18 6L6 18M6 6l12 12'/>";
 pub const ICON_PLAY: &str = "<polygon points='6 4 20 12 6 20 6 4'/>";
 pub const ICON_STOP: &str = "<rect x='6' y='6' width='12' height='12' rx='2.5'/>";
 pub const ICON_SIGNAL: &str = "<path d='M4 20v-4M9 20v-8M14 20v-12M19 20V4'/>";

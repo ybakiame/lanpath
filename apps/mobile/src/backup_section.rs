@@ -10,6 +10,7 @@ use crate::app_state::MobileState;
 use crate::platform::{PickedBackupFile, current_platform, latest_backup_pick_event};
 use crate::runtime::run_async_in;
 use crate::ui::{card, danger_button, primary_button, secondary_button, show_toast, text_field};
+use crate::ui_overlays::mobile_modal;
 use crate::vpn_service;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,51 +172,41 @@ fn preview_panel(app: MobileState, ui: BackupUiState) -> impl IntoElement {
             .text_size(px(14.0))
             .text_color(move || theme().foreground),
         )
-        .child(when(
-            move || !ui.confirm_restore.get(),
-            move || {
-                danger_button(
-                    "mobile-backup-request-restore",
-                    || t!("more.backup.apply_restore"),
-                    move || ui.import_busy.get(),
-                    move || ui.confirm_restore.set(true),
-                )
-            },
+        .child(danger_button(
+            "mobile-backup-request-restore",
+            || t!("more.backup.apply_restore"),
+            move || ui.import_busy.get(),
+            move || ui.confirm_restore.set(true),
         ))
         .child(when(
             move || ui.confirm_restore.get(),
             move || {
-                view()
-                    .flex_col()
-                    .gap_2()
-                    .child(
-                        text(|| t!("more.backup.restore_confirm_title"))
-                            .text_size(px(15.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(move || theme().destructive),
-                    )
-                    .child(
-                        text(|| t!("more.backup.restore_confirm_body"))
-                            .text_size(px(13.5))
-                            .text_color(move || theme().muted_foreground),
-                    )
-                    .child(
-                        view()
-                            .flex_row()
-                            .gap_2()
-                            .child(view().flex_1().child(secondary_button(
-                                "mobile-backup-restore-cancel",
-                                || t!("common.cancel"),
-                                || false,
-                                move || ui.confirm_restore.set(false),
-                            )))
-                            .child(view().flex_1().child(danger_button(
-                                "mobile-backup-restore-confirm",
-                                || t!("common.confirm"),
-                                move || ui.import_busy.get(),
-                                move || execute_restore(app, ui),
-                            ))),
-                    )
+                let body = text(|| t!("more.backup.restore_confirm_body"))
+                    .text_size(px(14.0))
+                    .text_color(move || theme().muted_foreground);
+                let footer = view()
+                    .flex_row()
+                    .gap_3()
+                    .child(view().flex_1().child(secondary_button(
+                        "mobile-backup-restore-cancel",
+                        || t!("common.cancel"),
+                        || false,
+                        move || ui.confirm_restore.set(false),
+                    )))
+                    .child(view().flex_1().child(danger_button(
+                        "mobile-backup-restore-confirm",
+                        || t!("common.confirm"),
+                        move || ui.import_busy.get(),
+                        move || execute_restore(app, ui),
+                    )))
+                    .into_element();
+                mobile_modal(
+                    "mobile-backup-restore-modal",
+                    || t!("more.backup.restore_confirm_title"),
+                    move || ui.confirm_restore.set(false),
+                    body,
+                    Some(footer),
+                )
             },
         ))
 }

@@ -244,7 +244,7 @@ fn subscription_card(
             if row_sig.get().is_active {
                 theme().primary
             } else {
-                theme().border
+                theme().border.opacity(0.32_f32)
             }
         })
         .child(

@@ -179,10 +179,10 @@ fn outbound_row(
         .flex_col()
         .gap_2()
         .p_3()
-        .rounded(px(10.0))
+        .rounded(px(12.0))
         .bg(move || theme().background)
         .border(px(1.0))
-        .border_color(move || theme().border)
+        .border_color(move || theme().border.opacity(0.32_f32))
         .child(
             view()
                 .flex_row()

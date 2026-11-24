@@ -12,6 +12,7 @@ use crate::ui::{
     Tone, card, danger_button, pill, primary_button, secondary_button, segment_chip, show_toast,
     text_field,
 };
+use crate::ui_overlays::mobile_modal;
 
 #[derive(Clone, Copy)]
 struct GroupEditorState {
@@ -67,11 +68,7 @@ pub fn groups_panel(app: MobileState, ui: RuleSetsUiState) -> AnyElement {
                 )),
         )
         .child(when(
-            move || ed.open.get(),
-            move || group_editor(app, ui, ed),
-        ))
-        .child(when(
-            move || ui.groups.get().is_empty() && !ed.open.get(),
+            move || ui.groups.get().is_empty(),
             || {
                 text(|| t!("more.rulesets.group_empty"))
                     .text_size(px(13.5))
@@ -83,29 +80,17 @@ pub fn groups_panel(app: MobileState, ui: RuleSetsUiState) -> AnyElement {
             |g| format!("{}:{}:{}", g.id, g.tag, g.member_tags.join(",")),
             move |group_sig, _| group_row(app, ui, ed, group_sig),
         ))
+        .child(when(
+            move || ed.open.get(),
+            move || group_editor_modal(app, ui, ed),
+        ))
         .into_element()
 }
 
-fn group_editor(app: MobileState, ui: RuleSetsUiState, ed: GroupEditorState) -> impl IntoElement {
-    view()
-        .test_id("mobile-ruleset-group-editor")
+fn group_editor_modal(app: MobileState, ui: RuleSetsUiState, ed: GroupEditorState) -> AnyElement {
+    let body = view()
         .flex_col()
-        .gap_2()
-        .p_3()
-        .rounded(px(12.0))
-        .bg(move || theme().muted)
-        .child(
-            text(move || {
-                if ed.editing_id.get().is_some() {
-                    t!("more.rulesets.group_edit_title")
-                } else {
-                    t!("more.rulesets.group_add_title")
-                }
-            })
-            .text_size(px(14.5))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(move || theme().foreground),
-        )
+        .gap_3()
         .child(text_field(
             "mobile-ruleset-group-tag",
             ed.draft_tag,
@@ -157,27 +142,44 @@ fn group_editor(app: MobileState, ui: RuleSetsUiState, ed: GroupEditorState) -> 
                     move || toggle_member(ed, &tag_click),
                 )
             },
+        )));
+
+    let footer = view()
+        .flex_row()
+        .gap_3()
+        .child(view().flex_1().child(secondary_button(
+            "mobile-ruleset-group-cancel",
+            || t!("common.cancel"),
+            || false,
+            move || {
+                ed.open.set(false);
+                ed.editing_id.set(None);
+            },
         )))
-        .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(secondary_button(
-                    "mobile-ruleset-group-cancel",
-                    || t!("common.cancel"),
-                    || false,
-                    move || {
-                        ed.open.set(false);
-                        ed.editing_id.set(None);
-                    },
-                )))
-                .child(view().flex_1().child(primary_button(
-                    "mobile-ruleset-group-save",
-                    || t!("common.save"),
-                    || false,
-                    move || save_group(app, ui, ed),
-                ))),
-        )
+        .child(view().flex_1().child(primary_button(
+            "mobile-ruleset-group-save",
+            || t!("common.save"),
+            || false,
+            move || save_group(app, ui, ed),
+        )))
+        .into_element();
+
+    mobile_modal(
+        "mobile-ruleset-group-editor",
+        move || {
+            if ed.editing_id.get().is_some() {
+                t!("more.rulesets.group_edit_title")
+            } else {
+                t!("more.rulesets.group_add_title")
+            }
+        },
+        move || {
+            ed.open.set(false);
+            ed.editing_id.set(None);
+        },
+        body,
+        Some(footer),
+    )
 }
 
 fn group_row(
@@ -197,7 +199,7 @@ fn group_row(
         .rounded(px(12.0))
         .bg(move || theme().background)
         .border(px(1.0))
-        .border_color(move || theme().border)
+        .border_color(move || theme().border.opacity(0.32_f32))
         .child(
             view()
                 .flex_row()

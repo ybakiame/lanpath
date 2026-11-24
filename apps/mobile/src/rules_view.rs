@@ -97,7 +97,7 @@ pub fn rules_section(app: MobileState) -> AnyElement {
                                 ui.custom_outbounds.set(
                                     crate::rules_form::load_custom_outbound_groups(&app.data_dir()),
                                 );
-                                ui.form_open.set(!ui.form_open.get());
+                                ui.form_open.set(true);
                             },
                         )),
                 )

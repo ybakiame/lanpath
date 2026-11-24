@@ -3,7 +3,9 @@
 use nsh_base::{button, input, switch as base_switch, theme};
 use nsh_core::prelude::*;
 
-use crate::ui_motion::{FAST_MS, PRESS_SCALE, duration};
+use crate::ui_motion::{
+    FAST_MS, ICON_CHEVRON_LEFT, INSTANT_MS, PRESS_SCALE, PRESS_SCALE_COMPACT, duration, vector_icon,
+};
 pub use crate::ui_overlays::{show_toast, toast_host};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,6 +15,84 @@ pub enum Tone {
     Warning,
     Danger,
     Primary,
+}
+
+/// 二级页面统一顶部导航栏：左侧无底色纯返回图标按钮 + 居中标题 + 右侧对称占位/操作区。
+pub fn subpage_header(
+    back_test_id: &'static str,
+    title: impl Fn() -> String + 'static,
+    trailing: Option<AnyElement>,
+    on_back: impl Fn() + 'static,
+) -> AnyElement {
+    let mut right_slot = view()
+        .min_w(px(64.0))
+        .flex_none()
+        .flex_row()
+        .items_center()
+        .justify_end();
+    if let Some(el) = trailing {
+        right_slot = right_slot.child(el);
+    }
+
+    view()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .min_h(px(56.0))
+        .px_3()
+        .py(px(6.0))
+        .border_b(px(1.0))
+        .border_color(move || theme().border.opacity(0.28_f32))
+        .child(
+            view()
+                .min_w(px(64.0))
+                .flex_none()
+                .flex_row()
+                .items_center()
+                .justify_start()
+                .child(
+                    button()
+                        .test_id(back_test_id)
+                        .accessibility_label(|| Some(SharedString::from(t!("more.back"))))
+                        .on_press(on_back)
+                        .size(px(44.0))
+                        .rounded_full()
+                        .items_center()
+                        .justify_center()
+                        .transition_transform()
+                        .transition_colors()
+                        .duration(move || duration(INSTANT_MS))
+                        .active(|s| {
+                            s.scale(if reduce_motion() {
+                                1.0
+                            } else {
+                                PRESS_SCALE_COMPACT
+                            })
+                            .bg(move || theme().accent.opacity(0.45_f32))
+                        })
+                        .child(vector_icon(ICON_CHEVRON_LEFT, 24.0, move || {
+                            theme().foreground
+                        })),
+                ),
+        )
+        .child(
+            view()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex_row()
+                .items_center()
+                .justify_center()
+                .px_2()
+                .child(
+                    text(title)
+                        .text_size(px(18.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(move || theme().foreground)
+                        .truncate(),
+                ),
+        )
+        .child(right_slot)
+        .into_element()
 }
 
 /// 移动端卡片容器（柔和层级表面 + 极细边界，消除厚重线框感）。

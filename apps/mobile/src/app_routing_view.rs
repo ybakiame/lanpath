@@ -16,6 +16,7 @@ use crate::ui::{
     Tone, card, mobile_switch, pill, primary_button, secondary_button, segment_chip, show_toast,
     text_field,
 };
+use crate::ui_overlays::mobile_modal;
 
 #[derive(Clone, Copy)]
 struct AppRoutingUiState {
@@ -221,43 +222,50 @@ fn header_card(app: MobileState, ui: AppRoutingUiState) -> impl IntoElement {
                     "mobile-app-routing-manual-toggle",
                     || t!("more.app_routing.manual_add"),
                     || false,
-                    move || ui.manual_open.set(!ui.manual_open.get()),
+                    move || {
+                        ui.manual_pkg.set(String::new());
+                        ui.manual_open.set(true);
+                    },
                 ))),
         )
 }
 
-fn manual_add_card(app: MobileState, ui: AppRoutingUiState) -> impl IntoElement {
-    card()
-        .test_id("mobile-app-routing-manual")
-        .child(text_field(
-            "mobile-app-routing-manual-pkg",
-            ui.manual_pkg,
-            || t!("more.app_routing.manual_placeholder"),
-            false,
-        ))
-        .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(primary_button(
-                    "mobile-app-routing-manual-proxy",
-                    || t!("more.rules.action_proxy"),
-                    || false,
-                    move || apply_manual(app, ui, AppChoice::Proxy),
-                )))
-                .child(view().flex_1().child(secondary_button(
-                    "mobile-app-routing-manual-direct",
-                    || t!("more.rules.action_direct"),
-                    || false,
-                    move || apply_manual(app, ui, AppChoice::Direct),
-                )))
-                .child(view().flex_1().child(secondary_button(
-                    "mobile-app-routing-manual-reject",
-                    || t!("more.rules.action_reject"),
-                    || false,
-                    move || apply_manual(app, ui, AppChoice::Reject),
-                ))),
-        )
+fn manual_add_card(app: MobileState, ui: AppRoutingUiState) -> AnyElement {
+    let body = text_field(
+        "mobile-app-routing-manual-pkg",
+        ui.manual_pkg,
+        || t!("more.app_routing.manual_placeholder"),
+        false,
+    );
+    let footer = view()
+        .flex_row()
+        .gap_2()
+        .child(view().flex_1().child(primary_button(
+            "mobile-app-routing-manual-proxy",
+            || t!("more.rules.action_proxy"),
+            || false,
+            move || apply_manual(app, ui, AppChoice::Proxy),
+        )))
+        .child(view().flex_1().child(secondary_button(
+            "mobile-app-routing-manual-direct",
+            || t!("more.rules.action_direct"),
+            || false,
+            move || apply_manual(app, ui, AppChoice::Direct),
+        )))
+        .child(view().flex_1().child(secondary_button(
+            "mobile-app-routing-manual-reject",
+            || t!("more.rules.action_reject"),
+            || false,
+            move || apply_manual(app, ui, AppChoice::Reject),
+        )))
+        .into_element();
+    mobile_modal(
+        "mobile-app-routing-manual",
+        || t!("more.app_routing.manual_add"),
+        move || ui.manual_open.set(false),
+        body,
+        Some(footer),
+    )
 }
 
 fn app_row_card(

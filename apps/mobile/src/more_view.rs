@@ -17,7 +17,7 @@ use crate::rules_view::rules_section;
 use crate::rulesets_view::rulesets_section;
 use crate::settings_section::settings_section;
 use crate::subscriptions_view::subscriptions_section;
-use crate::ui::{card, primary_button, secondary_button, segment_chip, show_toast};
+use crate::ui::{card, primary_button, secondary_button, segment_chip, show_toast, subpage_header};
 use crate::ui_motion::{
     ICON_ACTIVITY, ICON_APPS, ICON_ARCHIVE, ICON_CHECK_CIRCLE, ICON_CODE, ICON_PALETTE, ICON_RULES,
     ICON_SHIELD, INSTANT_MS, duration, icon_badge,
@@ -258,36 +258,17 @@ fn subpage_shell(
         .flex_1()
         .flex_col()
         .min_h(px(0.0))
-        .child(
-            view()
-                .flex_row()
-                .items_center()
-                .gap_3()
-                .px_4()
-                .pt_3()
-                .pb_3()
-                .border_b(px(1.0))
-                .border_color(move || theme().border)
-                .child(secondary_button(
-                    "mobile-more-back",
-                    || format!("‹ {}", t!("more.back")),
-                    || false,
-                    move || app.close_subpage(),
-                ))
-                .child(
-                    text(move || {
-                        app.more_section
-                            .get()
-                            .map(section_title)
-                            .unwrap_or_else(|| t!("more.title"))
-                    })
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .text_size(px(19.0))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(move || theme().foreground),
-                ),
-        )
+        .child(subpage_header(
+            "mobile-more-back",
+            move || {
+                app.more_section
+                    .get()
+                    .map(section_title)
+                    .unwrap_or_else(|| t!("more.title"))
+            },
+            None,
+            move || app.close_subpage(),
+        ))
         .child(
             scroll().flex_1().min_h(px(0.0)).child(
                 view()
@@ -414,10 +395,10 @@ fn logs_section(
         .child(
             view()
                 .p_3()
-                .rounded(px(10.0))
+                .rounded(px(12.0))
                 .bg(move || theme().background)
                 .border(px(1.0))
-                .border_color(move || theme().border)
+                .border_color(move || theme().border.opacity(0.32_f32))
                 .child(
                     text(move || match log_tab.get() {
                         LogPreviewTab::LibboxLog => {

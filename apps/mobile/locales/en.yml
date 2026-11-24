@@ -206,6 +206,7 @@ more:
     title: "Managed Rule Sets"
     hint: "Download and cache sing-box rule sets (.srs / .json) for custom rules or route.json."
     add: "Add Rule Set"
+    edit: "Edit Rule Set"
     market: "Market"
     market_title: "Featured Rule Sets (meta-rules-dat)"
     update_all: "Update All"
@@ -243,6 +244,7 @@ more:
     toast:
       invalid_url: "Enter a valid http(s) rule-set URL"
       added: "Added %{tag}, downloading…"
+      saved: "Saved rule set %{tag}"
       deleted: "Rule set deleted"
       updated_one: "Updated %{tag}"
       up_to_date: "%{tag} is already up to date"
@@ -311,6 +313,7 @@ more:
     outbounds_presets_hint: "Tap a region to create a URLTest group and add it to proxy (counts show current subscription hits)."
     outbounds_groups_title: "Outbound Groups"
     outbounds_add_group: "New Group"
+    outbounds_edit_group: "Edit Group"
     outbounds_tag_placeholder: "Group tag (e.g. Streaming / AI)"
     outbounds_include_nodes: "Include Subscription Nodes ($nodes)"
     outbounds_filter_include: "Include regex (e.g. HK|Hong Kong)"

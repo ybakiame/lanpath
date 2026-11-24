@@ -213,6 +213,10 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
         Duration::from_secs(5),
     )
     .unwrap();
+    app.press("id:mobile-overwrite-route-rule-add-toggle")
+        .unwrap();
+    app.wait_for("id:mobile-overwrite-route-rule-modal")
+        .unwrap();
     app.press("id:mobile-overwrite-route-picker").unwrap();
     app.wait_for("id:mobile-overwrite-route-picker-modal")
         .unwrap();
@@ -222,6 +226,12 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
         .unwrap();
     app.wait_for_gone(
         "id:mobile-overwrite-route-picker-modal",
+        Duration::from_secs(5),
+    )
+    .unwrap();
+    app.press("id:mobile-overwrite-route-rule-cancel").unwrap();
+    app.wait_for_gone(
+        "id:mobile-overwrite-route-rule-modal",
         Duration::from_secs(5),
     )
     .unwrap();
@@ -238,8 +248,24 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-overwrite-back").unwrap();
     app.wait_for("id:mobile-bottom-nav").unwrap();
 
-    // 5. 更多页分组入口进入日志子页并导出 libbox 日志，返回列表后进入设置切换英文验证实时生效。
+    // 4.7 规则集页的新增/编辑、规则集市场与新建分组均采用统一弹窗，二级页顶部纯返回图标可正常返回。
     app.press("id:mobile-nav-more").unwrap();
+    app.press("id:mobile-more-tab-rulesets").unwrap();
+    app.wait_for("id:mobile-ruleset-add-toggle").unwrap();
+    app.press("id:mobile-ruleset-add-toggle").unwrap();
+    app.wait_for("id:mobile-ruleset-form").unwrap();
+    app.press("id:mobile-ruleset-cancel").unwrap();
+    app.wait_for_gone("id:mobile-ruleset-form", Duration::from_secs(5))
+        .unwrap();
+    app.press("id:mobile-ruleset-group-add").unwrap();
+    app.wait_for("id:mobile-ruleset-group-editor").unwrap();
+    app.press("id:mobile-ruleset-group-cancel").unwrap();
+    app.wait_for_gone("id:mobile-ruleset-group-editor", Duration::from_secs(5))
+        .unwrap();
+    app.press("id:mobile-more-back").unwrap();
+    app.wait_for("id:mobile-bottom-nav").unwrap();
+
+    // 5. 更多页分组入口进入日志子页并导出 libbox 日志，返回列表后进入设置切换英文验证实时生效。
     app.press("id:mobile-more-tab-logs").unwrap();
     app.wait_for("text:/libbox ready/").unwrap();
     app.press("id:mobile-logs-export").unwrap();

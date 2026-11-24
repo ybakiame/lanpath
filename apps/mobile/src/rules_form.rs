@@ -12,11 +12,13 @@ use uuid::Uuid;
 use crate::app_state::MobileState;
 use crate::rules_view::{DraftAction, DraftMatch, RulesUiState};
 use crate::ruleset_picker::ruleset_picker_field;
-use crate::ui::{card, primary_button, secondary_button, segment_chip, show_toast, text_field};
+use crate::ui::{primary_button, secondary_button, segment_chip, show_toast, text_field};
+use crate::ui_overlays::mobile_modal;
 
-pub fn add_rule_form(app: MobileState, ui: RulesUiState) -> impl IntoElement {
-    card()
-        .test_id("mobile-rule-form")
+pub fn add_rule_form(app: MobileState, ui: RulesUiState) -> AnyElement {
+    let body = view()
+        .flex_col()
+        .gap_3()
         .child(
             text(|| t!("more.rules.match_label"))
                 .text_size(px(13.5))
@@ -149,24 +151,32 @@ pub fn add_rule_form(app: MobileState, ui: RulesUiState) -> impl IntoElement {
                     },
                 ))
             },
-        ))
-        .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(secondary_button(
-                    "mobile-rule-cancel",
-                    || t!("common.cancel"),
-                    || false,
-                    move || ui.form_open.set(false),
-                )))
-                .child(view().flex_1().child(primary_button(
-                    "mobile-rule-save",
-                    || t!("common.save"),
-                    || false,
-                    move || add_rule(app, ui),
-                ))),
-        )
+        ));
+
+    let footer = view()
+        .flex_row()
+        .gap_3()
+        .child(view().flex_1().child(secondary_button(
+            "mobile-rule-cancel",
+            || t!("common.cancel"),
+            || false,
+            move || ui.form_open.set(false),
+        )))
+        .child(view().flex_1().child(primary_button(
+            "mobile-rule-save",
+            || t!("common.save"),
+            || false,
+            move || add_rule(app, ui),
+        )))
+        .into_element();
+
+    mobile_modal(
+        "mobile-rule-form",
+        || t!("more.rules.add"),
+        move || ui.form_open.set(false),
+        body,
+        Some(footer),
+    )
 }
 
 pub fn load_custom_outbound_groups(root: &std::path::Path) -> Vec<String> {

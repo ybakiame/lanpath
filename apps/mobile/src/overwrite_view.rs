@@ -5,6 +5,7 @@
 use lanpath_client::singbox_overwrite::{SingboxOverwriteStore, SingboxSliceKind};
 use nsh_base::{button, input as base_input, theme};
 use nsh_core::prelude::*;
+use serde_json::{Map, Value};
 
 use crate::app_state::MobileState;
 pub use crate::overwrite_data::{
@@ -13,9 +14,12 @@ pub use crate::overwrite_data::{
     reset_current, save_current, toggle_row,
 };
 use crate::overwrite_dns::dns_form;
-use crate::overwrite_forms::{experimental_form, log_form, route_form};
+use crate::overwrite_forms::{log_form, route_form};
 use crate::overwrite_outbounds::outbounds_form;
-use crate::ui::{Tone, card, danger_button, pill, primary_button, secondary_button, segment_chip};
+use crate::ui::{
+    Tone, card, danger_button, live_text_field, pill, primary_button, secondary_button,
+    segment_chip, subpage_header,
+};
 use crate::ui_motion::{
     ICON_ARROWS, ICON_DATABASE, ICON_FILE_TEXT, ICON_GLOBE, ICON_MAP, INSTANT_MS, duration,
     icon_badge,
@@ -202,67 +206,48 @@ fn category_card(
 }
 
 fn slice_detail_shell(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
+    let unsaved_badge = when(
+        move || ui.editor_text.get() != ui.saved_text.get(),
+        || pill(Tone::Warning, || t!("more.overwrite.unsaved")),
+    )
+    .into_element();
+
     view()
         .flex_1()
         .flex_col()
         .min_h(px(0.0))
+        .child(subpage_header(
+            "mobile-overwrite-back",
+            move || slice_card_title(ui.selected.get()),
+            Some(unsaved_badge),
+            move || app.close_overwrite_slice(),
+        ))
         .child(
             view()
-                .flex_col()
+                .flex_row()
                 .gap_2()
                 .px_4()
-                .pt_3()
-                .pb_3()
+                .py_2()
                 .border_b(px(1.0))
-                .border_color(move || theme().border.opacity(0.4_f32))
-                .child(
-                    view()
-                        .flex_row()
-                        .items_center()
-                        .gap_3()
-                        .child(secondary_button(
-                            "mobile-overwrite-back",
-                            || format!("‹ {}", t!("more.back")),
-                            || false,
-                            move || app.close_overwrite_slice(),
-                        ))
-                        .child(
-                            text(move || slice_card_title(ui.selected.get()))
-                                .flex_1()
-                                .min_w(px(0.0))
-                                .text_size(px(19.0))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(move || theme().foreground)
-                                .truncate(),
-                        )
-                        .child(when(
-                            move || ui.editor_text.get() != ui.saved_text.get(),
-                            || pill(Tone::Warning, || t!("more.overwrite.unsaved")),
-                        )),
-                )
-                .child(
-                    view()
-                        .flex_row()
-                        .gap_2()
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-overwrite-mode-form",
-                            move || ui.edit_mode.get() == EditMode::Form,
-                            || t!("more.overwrite.mode_form"),
-                            move || {
-                                ui.edit_mode.set(EditMode::Form);
-                                haptic(Haptic::Selection);
-                            },
-                        )))
-                        .child(view().flex_1().child(segment_chip(
-                            "mobile-overwrite-mode-json",
-                            move || ui.edit_mode.get() == EditMode::Json,
-                            || t!("more.overwrite.mode_json"),
-                            move || {
-                                ui.edit_mode.set(EditMode::Json);
-                                haptic(Haptic::Selection);
-                            },
-                        ))),
-                ),
+                .border_color(move || theme().border.opacity(0.28_f32))
+                .child(view().flex_1().child(segment_chip(
+                    "mobile-overwrite-mode-form",
+                    move || ui.edit_mode.get() == EditMode::Form,
+                    || t!("more.overwrite.mode_form"),
+                    move || {
+                        ui.edit_mode.set(EditMode::Form);
+                        haptic(Haptic::Selection);
+                    },
+                )))
+                .child(view().flex_1().child(segment_chip(
+                    "mobile-overwrite-mode-json",
+                    move || ui.edit_mode.get() == EditMode::Json,
+                    || t!("more.overwrite.mode_json"),
+                    move || {
+                        ui.edit_mode.set(EditMode::Json);
+                        haptic(Haptic::Selection);
+                    },
+                ))),
         )
         .child(
             scroll().flex_1().min_h(px(0.0)).child(
@@ -398,4 +383,97 @@ fn slice_card_desc(kind: SingboxSliceKind) -> String {
         SingboxSliceKind::Log => t!("more.overwrite.cat_log_desc"),
         SingboxSliceKind::Experimental => t!("more.overwrite.cat_exp_desc"),
     }
+}
+
+fn experimental_form(ui: OverwriteUiState) -> AnyElement {
+    let path_sig = signal(read_str(ui, "/experimental/cache_file/path", ""));
+    let id_sig = signal(read_str(ui, "/experimental/cache_file/cache_id", ""));
+    effect(move || {
+        if ui.selected.get() == SingboxSliceKind::Experimental {
+            let p = read_str(ui, "/experimental/cache_file/path", "");
+            if path_sig.get_untracked() != p {
+                path_sig.set(p);
+            }
+            let id = read_str(ui, "/experimental/cache_file/cache_id", "");
+            if id_sig.get_untracked() != id {
+                id_sig.set(id);
+            }
+        }
+    });
+
+    card()
+        .test_id("mobile-overwrite-exp-form")
+        .child(
+            text(|| t!("more.overwrite.exp_clash_hint"))
+                .text_size(px(13.0))
+                .text_color(move || theme().muted_foreground),
+        )
+        .child(toggle_row(
+            "mobile-overwrite-exp-cache",
+            || t!("more.overwrite.exp_cache_enabled"),
+            move || read_bool(ui, "/experimental/cache_file/enabled", false),
+            move |v| {
+                mutate_cache_file(ui, |m| {
+                    m.insert("enabled".into(), Value::Bool(v));
+                })
+            },
+        ))
+        .child(live_text_field(
+            "mobile-overwrite-exp-path",
+            path_sig,
+            || "runtime/db/cache.db".into(),
+            move |val| {
+                mutate_cache_file(ui, |m| {
+                    m.insert("path".into(), Value::String(val));
+                });
+            },
+        ))
+        .child(live_text_field(
+            "mobile-overwrite-exp-id",
+            id_sig,
+            || "cache_id".into(),
+            move |val| {
+                mutate_cache_file(ui, |m| {
+                    if val.trim().is_empty() {
+                        m.remove("cache_id");
+                    } else {
+                        m.insert("cache_id".into(), Value::String(val));
+                    }
+                });
+            },
+        ))
+        .child(toggle_row(
+            "mobile-overwrite-exp-fakeip",
+            || t!("more.overwrite.exp_store_fakeip"),
+            move || read_bool(ui, "/experimental/cache_file/store_fakeip", false),
+            move |v| {
+                mutate_cache_file(ui, |m| {
+                    m.insert("store_fakeip".into(), Value::Bool(v));
+                })
+            },
+        ))
+        .child(toggle_row(
+            "mobile-overwrite-exp-rdrc",
+            || t!("more.overwrite.exp_store_rdrc"),
+            move || read_bool(ui, "/experimental/cache_file/store_rdrc", false),
+            move |v| {
+                mutate_cache_file(ui, |m| {
+                    m.insert("store_rdrc".into(), Value::Bool(v));
+                })
+            },
+        ))
+        .into_element()
+}
+
+fn mutate_cache_file(ui: OverwriteUiState, f: impl FnOnce(&mut Map<String, Value>)) {
+    mutate_section(ui, SingboxSliceKind::Experimental, |s| {
+        if let Some(exp) = s.as_object_mut() {
+            let cf = exp
+                .entry("cache_file")
+                .or_insert_with(|| Value::Object(Map::new()));
+            if let Some(map) = cf.as_object_mut() {
+                f(map);
+            }
+        }
+    });
 }

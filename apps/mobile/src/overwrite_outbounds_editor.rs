@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 
 use crate::overwrite_view::{OverwriteUiState, mutate_section, toggle_row};
 use crate::ui::{primary_button, secondary_button, segment_chip, show_toast, text_field};
+use crate::ui_overlays::mobile_modal;
 
 #[derive(Clone, Copy)]
 pub struct GroupDraft {
@@ -119,7 +120,7 @@ pub fn group_editor_panel(
     draft: GroupDraft,
     items: impl Fn() -> Vec<Value> + Copy + 'static,
     cached_nodes: Signal<Vec<String>>,
-) -> impl IntoElement {
+) -> AnyElement {
     let candidate_members = move || {
         let mut tags = vec!["direct".to_owned()];
         let self_tag = draft.tag.get().trim().to_owned();
@@ -134,13 +135,9 @@ pub fn group_editor_panel(
         tags
     };
 
-    view()
-        .test_id("mobile-overwrite-outbound-editor")
+    let body = view()
         .flex_col()
-        .gap_2()
-        .p_3()
-        .rounded(px(12.0))
-        .bg(move || theme().muted)
+        .gap_3()
         .child(text_field(
             "mobile-overwrite-ob-tag",
             draft.tag,
@@ -263,24 +260,38 @@ pub fn group_editor_panel(
                     move || toggle_member(draft, &t_clk),
                 )
             },
+        )));
+
+    let footer = view()
+        .flex_row()
+        .gap_3()
+        .child(view().flex_1().child(secondary_button(
+            "mobile-overwrite-ob-cancel",
+            || t!("common.cancel"),
+            || false,
+            move || draft.open.set(false),
         )))
-        .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(secondary_button(
-                    "mobile-overwrite-ob-cancel",
-                    || t!("common.cancel"),
-                    || false,
-                    move || draft.open.set(false),
-                )))
-                .child(view().flex_1().child(primary_button(
-                    "mobile-overwrite-ob-save",
-                    || t!("common.save"),
-                    || false,
-                    move || save_group(ui, draft),
-                ))),
-        )
+        .child(view().flex_1().child(primary_button(
+            "mobile-overwrite-ob-save",
+            || t!("common.save"),
+            || false,
+            move || save_group(ui, draft),
+        )))
+        .into_element();
+
+    mobile_modal(
+        "mobile-overwrite-outbound-editor",
+        move || {
+            if draft.editing_index.get().is_some() {
+                t!("more.overwrite.outbounds_edit_group")
+            } else {
+                t!("more.overwrite.outbounds_add_group")
+            }
+        },
+        move || draft.open.set(false),
+        body,
+        Some(footer),
+    )
 }
 
 fn toggle_member(draft: GroupDraft, tag: &str) {

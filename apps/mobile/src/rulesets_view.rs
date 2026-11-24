@@ -3,23 +3,18 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use lanpath_client::rulesets::{
-    MarketMirror, RuleSetEntry, RuleSetFormat, RuleSetGroup, RuleSetRemoteState, RuleSetSource,
-    RuleSetStore, RuleSetUpdateStatus, update_all, update_one, validate_entries,
-    validate_rule_set_tag,
+    MarketMirror, RuleSetEntry, RuleSetFormat, RuleSetGroup, RuleSetSource, RuleSetStore,
+    RuleSetUpdateStatus, update_all, update_one, validate_entries,
 };
 use nsh_base::theme;
 use nsh_core::prelude::*;
-use uuid::Uuid;
 
 use crate::app_state::MobileState;
 use crate::rulesets_groups::groups_panel;
-use crate::rulesets_market::market_card;
+use crate::rulesets_market::{market_card, ruleset_form_modal};
 use crate::runtime::run_async_in;
 use crate::storage::load_config;
-use crate::ui::{
-    Tone, card, danger_button, pill, primary_button, secondary_button, segment_chip, show_toast,
-    text_field,
-};
+use crate::ui::{Tone, card, danger_button, pill, primary_button, secondary_button, show_toast};
 
 #[derive(Clone, Copy)]
 pub struct RuleSetsUiState {
@@ -27,6 +22,7 @@ pub struct RuleSetsUiState {
     pub items: Signal<Vec<RuleSetEntry>>,
     pub groups: Signal<Vec<RuleSetGroup>>,
     pub add_open: Signal<bool>,
+    pub editing_id: Signal<Option<String>>,
     pub market_open: Signal<bool>,
     pub mirror: Signal<MarketMirror>,
     pub draft_tag: Signal<String>,
@@ -44,6 +40,7 @@ pub fn rulesets_section(app: MobileState) -> AnyElement {
         items: signal(manifest.items),
         groups: signal(manifest.groups),
         add_open: signal(false),
+        editing_id: signal(None),
         market_open: signal(false),
         mirror: signal(MarketMirror::JsDelivr),
         draft_tag: signal(String::new()),
@@ -57,14 +54,6 @@ pub fn rulesets_section(app: MobileState) -> AnyElement {
         .flex_col()
         .gap_4()
         .child(header_card(app, ui))
-        .child(when(
-            move || ui.add_open.get(),
-            move || add_form_card(app, ui),
-        ))
-        .child(when(
-            move || ui.market_open.get(),
-            move || market_card(app, ui),
-        ))
         .child(groups_panel(app, ui))
         .child(when(
             move || ui.items.get().is_empty(),
@@ -78,8 +67,16 @@ pub fn rulesets_section(app: MobileState) -> AnyElement {
         ))
         .child(each(
             ui.items,
-            |entry| entry.id.clone(),
+            |entry| format!("{}:{}", entry.id, entry.tag),
             move |entry_sig, _| entry_card(app, ui, entry_sig),
+        ))
+        .child(when(
+            move || ui.add_open.get(),
+            move || ruleset_form_modal(app, ui),
+        ))
+        .child(when(
+            move || ui.market_open.get(),
+            move || market_card(app, ui),
         ))
         .into_element()
 }
@@ -108,7 +105,11 @@ fn header_card(app: MobileState, ui: RuleSetsUiState) -> impl IntoElement {
                     || false,
                     move || {
                         ui.market_open.set(false);
-                        ui.add_open.set(!ui.add_open.get());
+                        ui.editing_id.set(None);
+                        ui.draft_tag.set(String::new());
+                        ui.draft_url.set(String::new());
+                        ui.draft_format.set(RuleSetFormat::Binary);
+                        ui.add_open.set(true);
                     },
                 )))
                 .child(view().flex_1().child(secondary_button(
@@ -117,7 +118,7 @@ fn header_card(app: MobileState, ui: RuleSetsUiState) -> impl IntoElement {
                     || false,
                     move || {
                         ui.add_open.set(false);
-                        ui.market_open.set(!ui.market_open.get());
+                        ui.market_open.set(true);
                     },
                 ))),
         )
@@ -135,57 +136,6 @@ fn header_card(app: MobileState, ui: RuleSetsUiState) -> impl IntoElement {
         ))
 }
 
-fn add_form_card(app: MobileState, ui: RuleSetsUiState) -> impl IntoElement {
-    card()
-        .test_id("mobile-ruleset-form")
-        .child(text_field(
-            "mobile-ruleset-tag",
-            ui.draft_tag,
-            || t!("more.rulesets.tag_placeholder"),
-            false,
-        ))
-        .child(text_field(
-            "mobile-ruleset-url",
-            ui.draft_url,
-            || t!("more.rulesets.url_placeholder"),
-            false,
-        ))
-        .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(segment_chip(
-                    "mobile-ruleset-fmt-srs",
-                    move || ui.draft_format.get() == RuleSetFormat::Binary,
-                    || "Binary (.srs)".into(),
-                    move || ui.draft_format.set(RuleSetFormat::Binary),
-                )))
-                .child(view().flex_1().child(segment_chip(
-                    "mobile-ruleset-fmt-json",
-                    move || ui.draft_format.get() == RuleSetFormat::Source,
-                    || "Source (.json)".into(),
-                    move || ui.draft_format.set(RuleSetFormat::Source),
-                ))),
-        )
-        .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(secondary_button(
-                    "mobile-ruleset-cancel",
-                    || t!("common.cancel"),
-                    || false,
-                    move || ui.add_open.set(false),
-                )))
-                .child(view().flex_1().child(primary_button(
-                    "mobile-ruleset-save",
-                    || t!("common.save"),
-                    || false,
-                    move || save_custom_entry(app, ui),
-                ))),
-        )
-}
-
 fn entry_card(
     app: MobileState,
     ui: RuleSetsUiState,
@@ -194,6 +144,7 @@ fn entry_card(
     let initial = entry_sig.get();
     let id_upd = initial.id.clone();
     let id_upd_busy = initial.id.clone();
+    let edit_entry = initial.clone();
     let id_del = initial.id;
     let is_remote = matches!(initial.source, RuleSetSource::Remote { .. });
     let data_dir = app.data_dir();
@@ -267,6 +218,27 @@ fn entry_card(
                         ))
                     },
                 ))
+                .child(when(
+                    move || is_remote,
+                    move || {
+                        let entry = edit_entry.clone();
+                        secondary_button(
+                            "mobile-ruleset-edit",
+                            || t!("subscriptions.edit"),
+                            move || ui.busy.get(),
+                            move || {
+                                if let RuleSetSource::Remote { url, format } = &entry.source {
+                                    ui.editing_id.set(Some(entry.id.clone()));
+                                    ui.draft_tag.set(entry.tag.clone());
+                                    ui.draft_url.set(url.clone());
+                                    ui.draft_format.set(*format);
+                                    ui.market_open.set(false);
+                                    ui.add_open.set(true);
+                                }
+                            },
+                        )
+                    },
+                ))
                 .child(danger_button(
                     "mobile-ruleset-delete",
                     || t!("common.delete"),
@@ -274,34 +246,6 @@ fn entry_card(
                     move || remove_entry(app, ui, &id_del),
                 )),
         )
-}
-
-fn save_custom_entry(app: MobileState, ui: RuleSetsUiState) {
-    let tag = ui.draft_tag.get().trim().to_owned();
-    let url = ui.draft_url.get().trim().to_owned();
-    if let Err(err) = validate_rule_set_tag(&tag) {
-        haptic(Haptic::Notification(HapticNotification::Warning));
-        show_toast(err.to_string());
-        return;
-    }
-    if !(url.starts_with("http://") || url.starts_with("https://")) {
-        haptic(Haptic::Notification(HapticNotification::Warning));
-        show_toast(t!("more.rulesets.toast.invalid_url"));
-        return;
-    }
-    let entry = RuleSetEntry {
-        id: Uuid::new_v4().to_string(),
-        tag: tag.clone(),
-        name: tag,
-        category: "custom".into(),
-        source: RuleSetSource::Remote {
-            url,
-            format: ui.draft_format.get(),
-        },
-        remote_state: RuleSetRemoteState::default(),
-        created_at: unix_now(),
-    };
-    append_and_persist(app, ui, entry, true);
 }
 
 pub fn append_and_persist(
@@ -362,7 +306,7 @@ fn remove_entry(app: MobileState, ui: RuleSetsUiState, id: &str) {
     show_toast(t!("more.rulesets.toast.deleted"));
 }
 
-fn run_update_one(app: MobileState, ui: RuleSetsUiState, id: String) {
+pub fn run_update_one(app: MobileState, ui: RuleSetsUiState, id: String) {
     if ui.busy.get() || ui.updating_id.get().is_some() {
         return;
     }
