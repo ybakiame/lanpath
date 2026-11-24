@@ -249,23 +249,41 @@ fn export_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
                     || t!("more.backup.generate_password"),
                     move || ui.export_busy.get(),
                     move || {
-                        ui.export_password.set(generate_strong_password());
+                        let pw = generate_strong_password();
+                        set_clipboard(pw.clone());
+                        ui.export_password.set(pw);
+                        haptic(Haptic::Selection);
                         show_toast(t!("more.backup.toast.password_generated"));
                     },
                 )))
-                .child(view().flex_1().child(primary_button(
-                    "mobile-backup-export",
+                .child(when(
+                    move || !ui.export_password.get().trim().is_empty(),
                     move || {
-                        if ui.export_busy.get() {
-                            t!("common.loading")
-                        } else {
-                            t!("more.backup.export_btn")
-                        }
+                        secondary_button(
+                            "mobile-backup-copy-password",
+                            || t!("more.backup.copy_password"),
+                            move || ui.export_busy.get(),
+                            move || {
+                                set_clipboard(ui.export_password.get());
+                                haptic(Haptic::Selection);
+                                show_toast(t!("more.backup.toast.password_copied"));
+                            },
+                        )
                     },
-                    move || ui.export_busy.get(),
-                    move || export_backup(app, ui),
-                ))),
+                )),
         )
+        .child(primary_button(
+            "mobile-backup-export",
+            move || {
+                if ui.export_busy.get() {
+                    t!("common.loading")
+                } else {
+                    t!("more.backup.export_btn")
+                }
+            },
+            move || ui.export_busy.get(),
+            move || export_backup(app, ui),
+        ))
 }
 
 fn decrypt_backup_preview(app: MobileState, ui: BackupUiState) {

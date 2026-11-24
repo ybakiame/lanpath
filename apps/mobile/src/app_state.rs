@@ -10,6 +10,7 @@ use nsh_core::prelude::*;
 use uuid::Uuid;
 
 use crate::platform::{StartVpnOutcome, current_platform, latest_vpn_permission_event};
+use crate::proxies_service;
 use crate::runtime::{register_root_owner, run_async};
 use crate::storage::{ensure_initialized, load_config, save_config};
 use crate::theme::{UiPrefs, apply_prefs, load_prefs, save_prefs};
@@ -60,7 +61,7 @@ pub struct SubscriptionRow {
 #[derive(Clone, Copy)]
 pub struct MobileState {
     pub tab: Signal<MobileTab>,
-    pub more_section: Signal<MoreSection>,
+    pub more_section: Signal<Option<MoreSection>>,
     pub phase: Signal<VpnUiPhase>,
     pub last_error: Signal<Option<String>>,
     pub core_version: Signal<String>,
@@ -76,6 +77,8 @@ pub struct MobileState {
     pub active_conns_count: Signal<usize>,
     pub traffic_up: Signal<u64>,
     pub traffic_down: Signal<u64>,
+    pub live_mode: Signal<String>,
+    pub live_proxy_summary: Signal<Option<String>>,
     pub busy_vpn: Signal<bool>,
     connected_since: Signal<Option<Instant>>,
     poll_ticks: Signal<u64>,
@@ -91,6 +94,7 @@ impl MobileState {
         let initial_prefs = load_prefs(&root);
         apply_prefs(&initial_prefs);
         let initial_cfg = load_config(&root).unwrap_or_default();
+        let initial_mode = initial_cfg.normalized_rule_mode().to_owned();
 
         let initial_status = current_platform().vpn_status();
         let initial_phase = if initial_status.running {
@@ -103,7 +107,7 @@ impl MobileState {
 
         let state = Self {
             tab: signal(MobileTab::Overview),
-            more_section: signal(MoreSection::Backup),
+            more_section: signal(None),
             phase: signal(initial_phase),
             last_error: signal(initial_status.last_error),
             core_version: signal(initial_status.core_version),
@@ -119,6 +123,8 @@ impl MobileState {
             active_conns_count: signal(0),
             traffic_up: signal(0),
             traffic_down: signal(0),
+            live_mode: signal(initial_mode),
+            live_proxy_summary: signal(None),
             busy_vpn: signal(false),
             connected_since: signal(initial_status.running.then(Instant::now)),
             poll_ticks: signal(0),
@@ -184,6 +190,31 @@ impl MobileState {
             |cfg| cfg.dns_fakeip_enabled = enabled,
             || self.dns_fakeip_enabled.set(enabled),
             || t!("more.appearance.toast.network_saved"),
+        );
+    }
+
+    pub fn open_more(&self, section: MoreSection) {
+        self.more_section.set(Some(section));
+        self.tab.set(MobileTab::More);
+        haptic(Haptic::Selection);
+    }
+
+    pub fn switch_live_mode(&self, mode: &'static str) {
+        let root = self.data_dir();
+        let state = *self;
+        run_async(
+            async move { proxies_service::set_rule_mode(&root, mode).await },
+            move |res| match res {
+                Ok(normalized) => {
+                    state.live_mode.set(normalized.clone());
+                    haptic(Haptic::Selection);
+                    show_toast(t!("proxies.toast.mode_changed", mode = normalized));
+                }
+                Err(err) => {
+                    haptic(Haptic::Notification(HapticNotification::Error));
+                    show_toast(err.to_string());
+                }
+            },
         );
     }
 
@@ -346,16 +377,29 @@ impl MobileState {
                         let conns =
                             clash_get_connections(cfg.clash_api_port, &cfg.clash_api_secret)
                                 .await
-                                .ok()?;
+                                .unwrap_or_default();
                         let up: u64 = conns.iter().map(|c| c.upload).sum();
                         let down: u64 = conns.iter().map(|c| c.download).sum();
-                        Some((conns.len(), up, down))
+                        let live = proxies_service::fetch_live_proxies(&root).await.ok();
+                        let mode = live.as_ref().map(|s| s.mode.clone());
+                        let summary = live.and_then(|s| {
+                            s.groups
+                                .iter()
+                                .find(|g| g.name.eq_ignore_ascii_case("proxy"))
+                                .or_else(|| s.groups.first())
+                                .map(|g| format!("{} → {}", g.name, g.now))
+                        });
+                        Some((conns.len(), up, down, mode, summary))
                     },
                     move |stats| {
-                        if let Some((count, up, down)) = stats {
+                        if let Some((count, up, down, mode, summary)) = stats {
                             state.active_conns_count.set(count);
                             state.traffic_up.set(up);
                             state.traffic_down.set(down);
+                            if let Some(m) = mode {
+                                state.live_mode.set(m);
+                            }
+                            state.live_proxy_summary.set(summary);
                         }
                     },
                 );
@@ -381,6 +425,7 @@ impl MobileState {
                 self.active_conns_count.set(0);
                 self.traffic_up.set(0);
                 self.traffic_down.set(0);
+                self.live_proxy_summary.set(None);
             }
             if status.last_error.is_some() {
                 if current != VpnUiPhase::Error {

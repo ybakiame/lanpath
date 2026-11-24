@@ -1,13 +1,15 @@
-//! 概览页：真实 VPN 状态主卡、大尺寸启停按钮、通知授权提示、当前订阅与错误详情。
+//! 概览页：清晰的一键连接主卡、实时模式与当前节点快捷控制、新手快速引导与错误详情。
 
-use nsh_base::theme;
+use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 
 use crate::app_state::{MobileState, MobileTab, MoreSection, VpnUiPhase};
 use crate::format::{format_bytes, format_subscription_userinfo, format_uptime};
 use crate::platform::current_platform;
 use crate::theme::AppLanguage;
-use crate::ui::{Tone, card, danger_button, pill, primary_button, secondary_button, show_toast};
+use crate::ui::{
+    Tone, card, danger_button, pill, primary_button, secondary_button, segment_chip, show_toast,
+};
 
 pub fn overview_page(state: MobileState) -> AnyElement {
     scroll()
@@ -18,11 +20,22 @@ pub fn overview_page(state: MobileState) -> AnyElement {
                 .flex_col()
                 .gap_4()
                 .p_4()
-                .pb(px(24.0))
+                .pb(px(28.0))
                 .child(header_bar(state))
                 .child(vpn_hero_card(state))
+                .child(when(
+                    move || state.phase.get() == VpnUiPhase::Connected,
+                    move || quick_routing_card(state),
+                ))
                 .child(notification_card(state))
-                .child(active_subscription_card(state))
+                .child(when(
+                    move || state.active_subscription().is_none(),
+                    move || quick_start_card(state),
+                ))
+                .child(when(
+                    move || state.active_subscription().is_some(),
+                    move || active_subscription_card(state),
+                ))
                 .child(error_detail_card(state)),
         )
         .into_element()
@@ -40,9 +53,14 @@ fn header_bar(state: MobileState) -> impl IntoElement {
                 .font_weight(FontWeight::BOLD)
                 .text_color(move || theme().foreground),
         )
-        .child(pill(Tone::Neutral, move || {
-            t!("overview.core_badge", version = state.core_version.get())
-        }))
+        .child(
+            button()
+                .test_id("mobile-overview-core-badge")
+                .on_press(move || state.open_more(MoreSection::Diagnostics))
+                .child(pill(Tone::Neutral, move || {
+                    t!("overview.core_badge", version = state.core_version.get())
+                })),
+        )
 }
 
 fn vpn_hero_card(state: MobileState) -> impl IntoElement {
@@ -57,8 +75,8 @@ fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                 .child(
                     text(move || status_title(state.phase.get()))
                         .test_id("mobile-vpn-status-title")
-                        .text_size(px(20.0))
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(21.0))
+                        .font_weight(FontWeight::BOLD)
                         .text_color(move || theme().foreground),
                 )
                 .child(when(
@@ -77,11 +95,6 @@ fn vpn_hero_card(state: MobileState) -> impl IntoElement {
         .child(
             text(move || status_subtitle(state.phase.get()))
                 .text_size(px(14.5))
-                .text_color(move || theme().muted_foreground),
-        )
-        .child(
-            text(|| t!("overview.path_hint"))
-                .text_size(px(12.5))
                 .text_color(move || theme().muted_foreground),
         )
         .child(when(
@@ -107,7 +120,7 @@ fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                                         duration = format_uptime(state.uptime_secs.get(), zh)
                                     )
                                 })
-                                .text_size(px(13.5))
+                                .text_size(px(14.0))
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(move || theme().foreground),
                             )
@@ -115,11 +128,7 @@ fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                                 "mobile-overview-open-conns",
                                 || t!("overview.view_connections"),
                                 || false,
-                                move || {
-                                    state.more_section.set(MoreSection::Connections);
-                                    state.tab.set(MobileTab::More);
-                                    haptic(Haptic::Selection);
-                                },
+                                move || state.open_more(MoreSection::Connections),
                             )),
                     )
                     .child(
@@ -175,6 +184,114 @@ fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                 )
             },
         ))
+        .child(
+            text(|| t!("overview.path_hint"))
+                .text_size(px(12.0))
+                .text_color(move || theme().muted_foreground),
+        )
+}
+
+fn quick_routing_card(state: MobileState) -> impl IntoElement {
+    card()
+        .test_id("mobile-overview-quick-routing")
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .child(
+                    view()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            text(|| t!("overview.current_outbound"))
+                                .text_size(px(12.5))
+                                .text_color(move || theme().muted_foreground),
+                        )
+                        .child(
+                            text(move || {
+                                state
+                                    .live_proxy_summary
+                                    .get()
+                                    .unwrap_or_else(|| "—".to_owned())
+                            })
+                            .text_size(px(15.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(move || theme().foreground),
+                        ),
+                )
+                .child(secondary_button(
+                    "mobile-overview-switch-node",
+                    || t!("overview.switch_node"),
+                    || false,
+                    move || {
+                        state.tab.set(MobileTab::Proxies);
+                        haptic(Haptic::Selection);
+                    },
+                )),
+        )
+        .child(
+            view()
+                .flex_row()
+                .gap_2()
+                .child(view().flex_1().child(segment_chip(
+                    "mobile-overview-mode-rule",
+                    move || state.live_mode.get() == "rule",
+                    || t!("proxies.mode.rule"),
+                    move || state.switch_live_mode("rule"),
+                )))
+                .child(view().flex_1().child(segment_chip(
+                    "mobile-overview-mode-global",
+                    move || state.live_mode.get() == "global",
+                    || t!("proxies.mode.global"),
+                    move || state.switch_live_mode("global"),
+                )))
+                .child(view().flex_1().child(segment_chip(
+                    "mobile-overview-mode-direct",
+                    move || state.live_mode.get() == "direct",
+                    || t!("proxies.mode.direct"),
+                    move || state.switch_live_mode("direct"),
+                ))),
+        )
+}
+
+fn quick_start_card(state: MobileState) -> impl IntoElement {
+    card()
+        .test_id("mobile-quick-start-card")
+        .child(
+            text(|| t!("overview.quick_start.title"))
+                .text_size(px(17.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(move || theme().foreground),
+        )
+        .child(
+            text(|| t!("overview.quick_start.hint"))
+                .text_size(px(14.0))
+                .text_color(move || theme().muted_foreground),
+        )
+        .child(
+            view()
+                .flex_row()
+                .gap_2()
+                .child(view().flex_1().child(primary_button(
+                    "mobile-quick-add-sub",
+                    || t!("overview.quick_start.add_sub"),
+                    || false,
+                    move || {
+                        state.tab.set(MobileTab::Subscriptions);
+                        haptic(Haptic::Selection);
+                    },
+                )))
+                .child(view().flex_1().child(secondary_button(
+                    "mobile-quick-import-backup",
+                    || t!("overview.quick_start.import_backup"),
+                    || false,
+                    move || state.open_more(MoreSection::Backup),
+                ))),
+        )
 }
 
 fn notification_card(state: MobileState) -> impl IntoElement {
@@ -222,22 +339,17 @@ fn active_subscription_card(state: MobileState) -> impl IntoElement {
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(move || theme().foreground),
                 )
-                .child(when(
-                    move || state.active_subscription().is_some(),
-                    move || {
-                        pill(Tone::Primary, move || {
-                            let count = state.active_subscription().map_or(0, |sub| sub.node_count);
-                            t!("overview.active_sub.nodes", count = count)
-                        })
-                    },
-                )),
+                .child(pill(Tone::Primary, move || {
+                    let count = state.active_subscription().map_or(0, |sub| sub.node_count);
+                    t!("overview.active_sub.nodes", count = count)
+                })),
         )
         .child(
             text(move || {
                 state
                     .active_subscription()
                     .map(|s| s.name)
-                    .unwrap_or_else(|| t!("overview.active_sub.none"))
+                    .unwrap_or_default()
             })
             .text_size(px(16.0))
             .font_weight(FontWeight::MEDIUM)
@@ -263,19 +375,14 @@ fn active_subscription_card(state: MobileState) -> impl IntoElement {
                 .text_color(move || theme().muted_foreground)
             },
         ))
-        .child(when(
-            move || state.active_subscription().is_none(),
-            || {
-                text(|| t!("overview.active_sub.none_hint"))
-                    .text_size(px(13.5))
-                    .text_color(move || theme().muted_foreground)
-            },
-        ))
         .child(secondary_button(
             "mobile-manage-subs",
             || t!("overview.active_sub.manage"),
             || false,
-            move || state.tab.set(MobileTab::Subscriptions),
+            move || {
+                state.tab.set(MobileTab::Subscriptions);
+                haptic(Haptic::Selection);
+            },
         ))
 }
 
@@ -301,10 +408,7 @@ fn error_detail_card(state: MobileState) -> impl IntoElement {
                     "mobile-open-logs-from-error",
                     || t!("overview.error_card.view_logs"),
                     || false,
-                    move || {
-                        state.more_section.set(MoreSection::Logs);
-                        state.tab.set(MobileTab::More);
-                    },
+                    move || state.open_more(MoreSection::Logs),
                 ))
         },
     )

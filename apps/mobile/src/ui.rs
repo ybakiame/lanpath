@@ -69,6 +69,48 @@ pub fn pill(tone: Tone, label: impl Fn() -> String + 'static) -> AnyElement {
         .into_element()
 }
 
+/// 按延迟区间着色的节点延迟徽章（<150ms 绿 / ≤450ms 琥珀 / >450ms 或超时红 / 未测灰）。
+pub fn delay_pill(delay: impl Fn() -> Option<Option<u16>> + Clone + 'static) -> AnyElement {
+    let d_bg = delay.clone();
+    let d_fg = delay.clone();
+    let bg = move || match d_bg() {
+        Some(Some(ms)) if ms < 150 => theme().color("success").unwrap_or(theme().primary),
+        Some(Some(ms)) if ms <= 450 => theme().color("warning").unwrap_or(theme().secondary),
+        Some(_) => theme().destructive,
+        None => theme().secondary,
+    };
+    let fg = move || match d_fg() {
+        Some(Some(ms)) if ms < 150 => theme()
+            .color("success-foreground")
+            .unwrap_or(theme().primary_foreground),
+        Some(Some(ms)) if ms <= 450 => theme()
+            .color("warning-foreground")
+            .unwrap_or(theme().foreground),
+        Some(_) => theme()
+            .color("destructive-foreground")
+            .unwrap_or(theme().primary_foreground),
+        None => theme().secondary_foreground,
+    };
+    view()
+        .flex_row()
+        .items_center()
+        .px(px(10.0))
+        .py(px(4.0))
+        .rounded_full()
+        .bg(bg)
+        .child(
+            text(move || match delay() {
+                Some(Some(ms)) => format!("{ms} ms"),
+                Some(None) => t!("proxies.timeout"),
+                None => "—".into(),
+            })
+            .text_size(px(12.5))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(fg),
+        )
+        .into_element()
+}
+
 /// 主按钮（最小高度 48dp，适合移动端主操作）。
 pub fn primary_button(
     test_id: &'static str,

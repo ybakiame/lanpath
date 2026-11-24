@@ -105,7 +105,7 @@ fn form_card(app: MobileState, page: SubsPageState) -> impl IntoElement {
         .child(
             text(move || {
                 if page.editing_id.get().is_some() {
-                    t!("subscriptions.edit")
+                    t!("subscriptions.edit_title")
                 } else {
                     t!("subscriptions.add")
                 }
@@ -114,16 +114,22 @@ fn form_card(app: MobileState, page: SubsPageState) -> impl IntoElement {
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(move || theme().foreground),
         )
-        .child(text_field(
-            "mobile-sub-name",
-            page.name_input,
-            || t!("subscriptions.name_placeholder"),
-            false,
+        .child(secondary_button(
+            "mobile-sub-paste-clipboard",
+            || t!("subscriptions.paste_clipboard"),
+            || false,
+            move || paste_url_from_clipboard(page),
         ))
         .child(text_field(
             "mobile-sub-url",
             page.url_input,
             || t!("subscriptions.url_placeholder"),
+            false,
+        ))
+        .child(text_field(
+            "mobile-sub-name",
+            page.name_input,
+            || t!("subscriptions.name_placeholder"),
             false,
         ))
         .child(
@@ -143,6 +149,39 @@ fn form_card(app: MobileState, page: SubsPageState) -> impl IntoElement {
                     move || save_subscription(app, page),
                 ))),
         )
+}
+
+fn paste_url_from_clipboard(page: SubsPageState) {
+    spawn(async move {
+        let clip = clipboard_string().await;
+        let trimmed = clip.trim().to_owned();
+        if trimmed.is_empty() {
+            haptic(Haptic::Notification(HapticNotification::Warning));
+            show_toast(t!("subscriptions.toast.clipboard_empty"));
+            return;
+        }
+        page.url_input.set(trimmed.clone());
+        if page.name_input.get().trim().is_empty()
+            && let Some(host) = infer_name_from_url(&trimmed)
+        {
+            page.name_input.set(host);
+        }
+        haptic(Haptic::Selection);
+        show_toast(t!("subscriptions.toast.pasted"));
+    });
+}
+
+fn infer_name_from_url(url: &str) -> Option<String> {
+    let without_scheme = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
+    let host_port = without_scheme.split(['/', '?', '#']).next()?;
+    let host = host_port.split(':').next()?.trim();
+    if host.is_empty() {
+        None
+    } else {
+        Some(host.to_owned())
+    }
 }
 
 fn delete_confirm_card(app: MobileState, page: SubsPageState) -> impl IntoElement {
@@ -300,12 +339,18 @@ fn subscription_card(
 }
 
 fn save_subscription(app: MobileState, page: SubsPageState) {
-    let name = page.name_input.get().trim().to_owned();
     let url = page.url_input.get().trim().to_owned();
-    if name.is_empty() || !(url.starts_with("http://") || url.starts_with("https://")) {
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        haptic(Haptic::Notification(HapticNotification::Warning));
         show_toast(t!("subscriptions.toast.invalid_input"));
         return;
     }
+    let raw_name = page.name_input.get().trim().to_owned();
+    let name = if raw_name.is_empty() {
+        infer_name_from_url(&url).unwrap_or_else(|| "Subscription".to_owned())
+    } else {
+        raw_name
+    };
     let root = app.data_dir();
     let store = SubscriptionStore::new(root.clone());
     if let Some(editing) = page.editing_id.get() {

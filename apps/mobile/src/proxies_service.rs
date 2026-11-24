@@ -1,5 +1,6 @@
 //! 移动端运行时策略与节点业务：经本机 Clash API 实时查询策略组、热切换节点与测速。
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use lanpath_client::core_config::push_clash_mode;
@@ -81,6 +82,49 @@ pub async fn test_group_delay(root: &Path, group: &str) -> LanpathResult<Vec<Del
     clash_test_group(cfg.clash_api_port, &cfg.clash_api_secret, group).await
 }
 
+pub fn filter_and_sort_members(
+    groups: &[GroupView],
+    group_name: &str,
+    keyword: &str,
+    sort_by_delay: bool,
+    delays: &HashMap<String, Option<u16>>,
+) -> Vec<(String, String, bool)> {
+    let kw = keyword.trim().to_ascii_lowercase();
+    let mut list = groups
+        .iter()
+        .find(|g| g.name == group_name)
+        .map(|g| {
+            g.members
+                .iter()
+                .filter(|name| kw.is_empty() || name.to_ascii_lowercase().contains(&kw))
+                .map(|name| (group_name.to_owned(), name.clone(), name == &g.now))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    if sort_by_delay {
+        list.sort_by_key(|(_, name, _)| match delays.get(name) {
+            Some(Some(ms)) => (0u8, *ms),
+            Some(None) => (2u8, u16::MAX),
+            None => (1u8, u16::MAX),
+        });
+    }
+    list
+}
+
+pub fn find_fastest_member(
+    groups: &[GroupView],
+    group_name: &str,
+    delays: &HashMap<String, Option<u16>>,
+) -> Option<String> {
+    groups.iter().find(|g| g.name == group_name).and_then(|g| {
+        g.members
+            .iter()
+            .filter_map(|member| delays.get(member).and_then(|d| *d).map(|ms| (ms, member)))
+            .min_by_key(|(ms, _)| *ms)
+            .map(|(_, member)| member.clone())
+    })
+}
+
 fn sort_groups(groups: &mut [GroupView]) {
     fn rank(name: &str) -> (u8, String) {
         let lower = name.to_ascii_lowercase();
@@ -94,4 +138,37 @@ fn sort_groups(groups: &mut [GroupView]) {
         (bucket, lower)
     }
     groups.sort_by_key(|g| rank(&g.name));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fastest_and_delay_sort_prioritize_lowest_reachable_latency() {
+        let groups = vec![GroupView {
+            name: "proxy".to_owned(),
+            group_type: "Selector".to_owned(),
+            now: "slow".to_owned(),
+            members: vec![
+                "untested".to_owned(),
+                "timeout".to_owned(),
+                "slow".to_owned(),
+                "fast".to_owned(),
+            ],
+        }];
+        let delays = HashMap::from([
+            ("timeout".to_owned(), None),
+            ("slow".to_owned(), Some(320)),
+            ("fast".to_owned(), Some(68)),
+        ]);
+
+        assert_eq!(
+            find_fastest_member(&groups, "proxy", &delays).as_deref(),
+            Some("fast")
+        );
+        let sorted = filter_and_sort_members(&groups, "proxy", "", true, &delays);
+        let names: Vec<&str> = sorted.iter().map(|(_, n, _)| n.as_str()).collect();
+        assert_eq!(names, vec!["fast", "slow", "untested", "timeout"]);
+    }
 }

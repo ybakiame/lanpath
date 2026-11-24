@@ -1,9 +1,10 @@
-//! 更多页：规则管理、实时连接监控、加密备份、运行日志与配置预览、外观与网络设置。
+//! 更多页：面向日常用户的分组功能入口列表（常用 / 分流 / 诊断与高级），
+//! 点击任意项进入对应子页，顶部提供返回条，并响应 Android 返回手势。
 
 use std::fs;
 use std::path::Path;
 
-use nsh_base::theme;
+use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 
 use crate::app_state::{MobileState, MoreSection};
@@ -33,99 +34,207 @@ pub fn more_page(app: MobileState) -> AnyElement {
         .flex_1()
         .flex_col()
         .min_h(px(0.0))
+        .child(when(
+            move || app.more_section.get().is_none(),
+            move || menu_hub(app, logs_text, config_text),
+        ))
+        .child(when(
+            move || app.more_section.get().is_some(),
+            move || subpage_shell(app, backup, logs_text, config_text, log_tab),
+        ))
+        .into_element()
+}
+
+fn menu_hub(
+    app: MobileState,
+    logs_text: Signal<String>,
+    config_text: Signal<String>,
+) -> impl IntoElement {
+    scroll().flex_1().min_h(px(0.0)).child(
+        view()
+            .flex_col()
+            .gap_4()
+            .p_4()
+            .pb(px(28.0))
+            .child(
+                text(|| t!("more.title"))
+                    .text_size(px(24.0))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(move || theme().foreground),
+            )
+            .child(menu_group(
+                || t!("more.group_common"),
+                vec![
+                    menu_row(
+                        "mobile-more-tab-appearance",
+                        || t!("more.tabs.appearance"),
+                        || t!("more.menu.appearance_desc"),
+                        move || open_section(app, MoreSection::Appearance),
+                    ),
+                    menu_row(
+                        "mobile-more-tab-backup",
+                        || t!("more.tabs.backup"),
+                        || t!("more.menu.backup_desc"),
+                        move || open_section(app, MoreSection::Backup),
+                    ),
+                    menu_row(
+                        "mobile-more-tab-connections",
+                        || t!("more.tabs.connections"),
+                        || t!("more.menu.connections_desc"),
+                        move || open_section(app, MoreSection::Connections),
+                    ),
+                ],
+            ))
+            .child(menu_group(
+                || t!("more.group_routing"),
+                vec![
+                    menu_row(
+                        "mobile-more-tab-rules",
+                        || t!("more.tabs.rules"),
+                        || t!("more.menu.rules_desc"),
+                        move || open_section(app, MoreSection::Rules),
+                    ),
+                    menu_row(
+                        "mobile-more-tab-rulesets",
+                        || t!("more.tabs.rulesets"),
+                        || t!("more.menu.rulesets_desc"),
+                        move || open_section(app, MoreSection::RuleSets),
+                    ),
+                ],
+            ))
+            .child(menu_group(
+                || t!("more.group_advanced"),
+                vec![
+                    menu_row(
+                        "mobile-more-tab-diagnostics",
+                        || t!("more.tabs.diagnostics"),
+                        || t!("more.menu.diagnostics_desc"),
+                        move || open_section(app, MoreSection::Diagnostics),
+                    ),
+                    menu_row(
+                        "mobile-more-tab-logs",
+                        || t!("more.tabs.logs"),
+                        || t!("more.menu.logs_desc"),
+                        move || {
+                            logs_text.set(read_libbox_log_tail(&app.data_dir()));
+                            config_text.set(read_last_start_config(&app.data_dir()));
+                            open_section(app, MoreSection::Logs);
+                        },
+                    ),
+                    menu_row(
+                        "mobile-more-tab-overwrite",
+                        || t!("more.tabs.overwrite"),
+                        || t!("more.menu.overwrite_desc"),
+                        move || open_section(app, MoreSection::Overwrite),
+                    ),
+                ],
+            )),
+    )
+}
+
+fn open_section(app: MobileState, section: MoreSection) {
+    app.more_section.set(Some(section));
+    haptic(Haptic::Selection);
+}
+
+fn menu_group(title: impl Fn() -> String + 'static, rows: Vec<AnyElement>) -> impl IntoElement {
+    view()
+        .flex_col()
+        .gap_2()
+        .child(
+            text(title)
+                .px_1()
+                .text_size(px(13.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(move || theme().muted_foreground),
+        )
+        .child(card().gap_2().children(rows))
+}
+
+fn menu_row(
+    test_id: &'static str,
+    title: impl Fn() -> String + 'static,
+    subtitle: impl Fn() -> String + 'static,
+    on_press: impl Fn() + 'static,
+) -> AnyElement {
+    button()
+        .test_id(test_id)
+        .on_press(on_press)
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .gap_3()
+        .min_h(px(56.0))
+        .px_2()
+        .py_2()
+        .rounded(px(10.0))
+        .bg(move || theme().background)
         .child(
             view()
+                .flex_1()
+                .min_w(px(0.0))
                 .flex_col()
-                .gap_3()
-                .px_4()
-                .pt_4()
-                .pb_2()
+                .gap_1()
                 .child(
-                    text(|| t!("more.title"))
-                        .text_size(px(22.0))
-                        .font_weight(FontWeight::BOLD)
+                    text(title)
+                        .text_size(px(16.0))
+                        .font_weight(FontWeight::MEDIUM)
                         .text_color(move || theme().foreground),
                 )
                 .child(
-                    scroll().horizontal().child(
-                        view()
-                            .flex_row()
-                            .gap_2()
-                            .child(segment_chip(
-                                "mobile-more-tab-rules",
-                                move || app.more_section.get() == MoreSection::Rules,
-                                || t!("more.tabs.rules"),
-                                move || {
-                                    app.more_section.set(MoreSection::Rules);
-                                    haptic(Haptic::Selection);
-                                },
-                            ))
-                            .child(segment_chip(
-                                "mobile-more-tab-rulesets",
-                                move || app.more_section.get() == MoreSection::RuleSets,
-                                || t!("more.tabs.rulesets"),
-                                move || {
-                                    app.more_section.set(MoreSection::RuleSets);
-                                    haptic(Haptic::Selection);
-                                },
-                            ))
-                            .child(segment_chip(
-                                "mobile-more-tab-connections",
-                                move || app.more_section.get() == MoreSection::Connections,
-                                || t!("more.tabs.connections"),
-                                move || {
-                                    app.more_section.set(MoreSection::Connections);
-                                    haptic(Haptic::Selection);
-                                },
-                            ))
-                            .child(segment_chip(
-                                "mobile-more-tab-overwrite",
-                                move || app.more_section.get() == MoreSection::Overwrite,
-                                || t!("more.tabs.overwrite"),
-                                move || {
-                                    app.more_section.set(MoreSection::Overwrite);
-                                    haptic(Haptic::Selection);
-                                },
-                            ))
-                            .child(segment_chip(
-                                "mobile-more-tab-diagnostics",
-                                move || app.more_section.get() == MoreSection::Diagnostics,
-                                || t!("more.tabs.diagnostics"),
-                                move || {
-                                    app.more_section.set(MoreSection::Diagnostics);
-                                    haptic(Haptic::Selection);
-                                },
-                            ))
-                            .child(segment_chip(
-                                "mobile-more-tab-backup",
-                                move || app.more_section.get() == MoreSection::Backup,
-                                || t!("more.tabs.backup"),
-                                move || {
-                                    app.more_section.set(MoreSection::Backup);
-                                    haptic(Haptic::Selection);
-                                },
-                            ))
-                            .child(segment_chip(
-                                "mobile-more-tab-logs",
-                                move || app.more_section.get() == MoreSection::Logs,
-                                || t!("more.tabs.logs"),
-                                move || {
-                                    logs_text.set(read_libbox_log_tail(&app.data_dir()));
-                                    config_text.set(read_last_start_config(&app.data_dir()));
-                                    app.more_section.set(MoreSection::Logs);
-                                    haptic(Haptic::Selection);
-                                },
-                            ))
-                            .child(segment_chip(
-                                "mobile-more-tab-appearance",
-                                move || app.more_section.get() == MoreSection::Appearance,
-                                || t!("more.tabs.appearance"),
-                                move || {
-                                    app.more_section.set(MoreSection::Appearance);
-                                    haptic(Haptic::Selection);
-                                },
-                            )),
-                    ),
+                    text(subtitle)
+                        .text_size(px(12.5))
+                        .text_color(move || theme().muted_foreground),
+                ),
+        )
+        .child(
+            text(|| "›".to_owned())
+                .text_size(px(22.0))
+                .text_color(move || theme().muted_foreground),
+        )
+        .into_element()
+}
+
+fn subpage_shell(
+    app: MobileState,
+    backup: BackupUiState,
+    logs_text: Signal<String>,
+    config_text: Signal<String>,
+    log_tab: Signal<LogPreviewTab>,
+) -> impl IntoElement {
+    view()
+        .flex_1()
+        .flex_col()
+        .min_h(px(0.0))
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .gap_3()
+                .px_4()
+                .pt_3()
+                .pb_2()
+                .child(secondary_button(
+                    "mobile-more-back",
+                    || format!("‹ {}", t!("more.back")),
+                    || false,
+                    move || {
+                        app.more_section.set(None);
+                        haptic(Haptic::Selection);
+                    },
+                ))
+                .child(
+                    text(move || {
+                        app.more_section
+                            .get()
+                            .map(section_title)
+                            .unwrap_or_else(|| t!("more.title"))
+                    })
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .text_size(px(19.0))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(move || theme().foreground),
                 ),
         )
         .child(
@@ -134,42 +243,54 @@ pub fn more_page(app: MobileState) -> AnyElement {
                     .flex_col()
                     .gap_4()
                     .p_4()
-                    .pb(px(24.0))
+                    .pb(px(28.0))
                     .child(when(
-                        move || app.more_section.get() == MoreSection::Rules,
+                        move || app.more_section.get() == Some(MoreSection::Rules),
                         move || rules_section(app),
                     ))
                     .child(when(
-                        move || app.more_section.get() == MoreSection::RuleSets,
+                        move || app.more_section.get() == Some(MoreSection::RuleSets),
                         move || rulesets_section(app),
                     ))
                     .child(when(
-                        move || app.more_section.get() == MoreSection::Connections,
+                        move || app.more_section.get() == Some(MoreSection::Connections),
                         move || connections_section(app),
                     ))
                     .child(when(
-                        move || app.more_section.get() == MoreSection::Overwrite,
+                        move || app.more_section.get() == Some(MoreSection::Overwrite),
                         move || overwrite_section(app),
                     ))
                     .child(when(
-                        move || app.more_section.get() == MoreSection::Diagnostics,
+                        move || app.more_section.get() == Some(MoreSection::Diagnostics),
                         move || diagnostics_section(app),
                     ))
                     .child(when(
-                        move || app.more_section.get() == MoreSection::Backup,
+                        move || app.more_section.get() == Some(MoreSection::Backup),
                         move || backup_section(app, backup),
                     ))
                     .child(when(
-                        move || app.more_section.get() == MoreSection::Logs,
+                        move || app.more_section.get() == Some(MoreSection::Logs),
                         move || logs_section(app, logs_text, config_text, log_tab),
                     ))
                     .child(when(
-                        move || app.more_section.get() == MoreSection::Appearance,
+                        move || app.more_section.get() == Some(MoreSection::Appearance),
                         move || settings_section(app),
                     )),
             ),
         )
-        .into_element()
+}
+
+fn section_title(section: MoreSection) -> String {
+    match section {
+        MoreSection::Rules => t!("more.tabs.rules"),
+        MoreSection::RuleSets => t!("more.tabs.rulesets"),
+        MoreSection::Connections => t!("more.tabs.connections"),
+        MoreSection::Overwrite => t!("more.tabs.overwrite"),
+        MoreSection::Diagnostics => t!("more.tabs.diagnostics"),
+        MoreSection::Backup => t!("more.tabs.backup"),
+        MoreSection::Logs => t!("more.tabs.logs"),
+        MoreSection::Appearance => t!("more.tabs.appearance"),
+    }
 }
 
 fn logs_section(
@@ -180,12 +301,6 @@ fn logs_section(
 ) -> impl IntoElement {
     card()
         .test_id("mobile-logs-card")
-        .child(
-            text(|| t!("more.logs.title"))
-                .text_size(px(17.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(move || theme().foreground),
-        )
         .child(
             text(|| t!("more.logs.hint"))
                 .text_size(px(14.0))

@@ -44,7 +44,11 @@ pub fn root() -> Root {
 pub fn App() -> impl IntoElement {
     let state = MobileState::init();
     on_back_press(move || {
-        if state.tab.get() != MobileTab::Overview {
+        if state.tab.get() == MobileTab::More && state.more_section.get().is_some() {
+            state.more_section.set(None);
+            haptic(Haptic::Selection);
+            true
+        } else if state.tab.get() != MobileTab::Overview {
             state.tab.set(MobileTab::Overview);
             haptic(Haptic::Selection);
             true
@@ -154,7 +158,13 @@ fn nav_item(
         .test_id(test_id)
         .on_press(move || {
             if state.tab.get() != target {
+                if target == MobileTab::More {
+                    state.more_section.set(None);
+                }
                 state.tab.set(target);
+                haptic(Haptic::Selection);
+            } else if target == MobileTab::More && state.more_section.get().is_some() {
+                state.more_section.set(None);
                 haptic(Haptic::Selection);
             }
         })
