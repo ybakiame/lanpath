@@ -151,56 +151,51 @@ fn category_card(
             app.open_overwrite_slice(kind);
         })
         .w_full()
-        .p_5()
-        .rounded(px(22.0))
+        .p(px(14.0))
+        .rounded(px(18.0))
         .bg(move || theme().card)
         .border(px(1.0))
-        .border_color(move || theme().border.opacity(0.32_f32))
+        .border_color(move || theme().border.opacity(0.30_f32))
         .transition_colors()
         .duration(move || duration(INSTANT_MS))
         .active(|s| s.bg(move || theme().accent.opacity(0.5_f32)))
-        .flex_col()
+        .flex_row()
+        .items_center()
+        .justify_between()
         .gap_3()
+        .child(icon_badge(icon, false))
         .child(
             view()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(icon_badge(icon, false))
-                .child(when(is_custom, || {
-                    pill(Tone::Primary, || t!("more.overwrite.customized"))
-                })),
-        )
-        .child(
-            view()
-                .flex_row()
-                .items_end()
-                .justify_between()
-                .gap_3()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex_col()
+                .gap(px(2.0))
                 .child(
                     view()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .flex_col()
-                        .gap_1()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
                         .child(
                             text(move || slice_card_title(kind))
-                                .text_size(px(17.5))
+                                .text_size(px(15.5))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(move || theme().foreground),
                         )
-                        .child(
-                            text(move || slice_card_desc(kind))
-                                .text_size(px(13.5))
-                                .text_color(move || theme().muted_foreground),
-                        ),
+                        .child(when(is_custom, || {
+                            pill(Tone::Primary, || t!("more.overwrite.customized"))
+                        })),
                 )
                 .child(
-                    text("›")
-                        .text_size(px(22.0))
-                        .text_color(move || theme().muted_foreground),
+                    text(move || slice_card_desc(kind))
+                        .text_size(px(12.5))
+                        .text_color(move || theme().muted_foreground)
+                        .truncate(),
                 ),
+        )
+        .child(
+            text("›")
+                .text_size(px(20.0))
+                .text_color(move || theme().muted_foreground),
         )
         .into_element()
 }

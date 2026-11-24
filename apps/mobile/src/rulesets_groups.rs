@@ -9,9 +9,9 @@ use uuid::Uuid;
 use crate::app_state::MobileState;
 use crate::rulesets_view::{RuleSetsUiState, unix_now};
 use crate::ui::{
-    Tone, card, danger_button, pill, primary_button, secondary_button, segment_chip, show_toast,
-    text_field,
+    Tone, card, pill, primary_button, secondary_button, segment_chip, show_toast, text_field,
 };
+use crate::ui_compact::compact_action;
 use crate::ui_overlays::mobile_modal;
 
 #[derive(Clone, Copy)]
@@ -60,8 +60,9 @@ pub fn groups_panel(app: MobileState, ui: RuleSetsUiState) -> AnyElement {
                                 .text_color(move || theme().muted_foreground),
                         ),
                 )
-                .child(primary_button(
+                .child(compact_action(
                     "mobile-ruleset-group-add",
+                    Tone::Primary,
                     || t!("more.rulesets.group_add"),
                     || false,
                     move || open_new(ed),
@@ -231,15 +232,17 @@ fn group_row(
         .child(
             view()
                 .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(secondary_button(
+                .gap(px(6.0))
+                .child(view().flex_1().child(compact_action(
                     "mobile-ruleset-group-edit",
+                    Tone::Neutral,
                     || t!("subscriptions.edit"),
                     || false,
                     move || open_edit(ed, &group_edit),
                 )))
-                .child(danger_button(
+                .child(compact_action(
                     "mobile-ruleset-group-delete",
+                    Tone::Danger,
                     || t!("common.delete"),
                     || false,
                     move || delete_group(app, ui, &id_del),

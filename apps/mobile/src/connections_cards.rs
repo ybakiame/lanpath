@@ -12,7 +12,8 @@ use crate::format::format_bytes;
 use crate::runtime::run_async_in;
 use crate::storage::load_config;
 use crate::telemetry;
-use crate::ui::{Tone, card, danger_button, pill, secondary_button, show_toast};
+use crate::ui::{Tone, card, pill, show_toast};
+use crate::ui_compact::compact_action;
 
 pub fn connection_card(
     app: MobileState,
@@ -26,6 +27,8 @@ pub fn connection_card(
     let c_reject = c;
 
     card()
+        .p(px(12.0))
+        .gap(px(8.0))
         .child(
             view()
                 .flex_row()
@@ -43,51 +46,72 @@ pub fn connection_card(
                     })
                     .flex_1()
                     .min_w(px(0.0))
-                    .text_size(px(15.0))
+                    .text_size(px(14.0))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(move || theme().foreground),
+                    .text_color(move || theme().foreground)
+                    .truncate(),
                 )
                 .child(pill(Tone::Neutral, move || {
                     conn_sig.get().network.to_ascii_uppercase()
                 })),
         )
         .child(
-            text(move || {
-                let cur = conn_sig.get();
-                let rule_part = if cur.rule_payload.is_empty() {
-                    cur.rule
-                } else {
-                    format!("{}({})", cur.rule, cur.rule_payload)
-                };
-                format!(
-                    "{} · {} · ↑{} ↓{}",
-                    cur.chain,
-                    rule_part,
-                    format_bytes(cur.upload),
-                    format_bytes(cur.download)
+            view()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .child(
+                    text(move || {
+                        let cur = conn_sig.get();
+                        let rule_part = if cur.rule_payload.is_empty() {
+                            cur.rule
+                        } else {
+                            format!("{}({})", cur.rule, cur.rule_payload)
+                        };
+                        format!("{} · {}", cur.chain, rule_part)
+                    })
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .text_size(px(12.0))
+                    .text_color(move || theme().muted_foreground)
+                    .truncate(),
                 )
-            })
-            .text_size(px(12.5))
-            .text_color(move || theme().muted_foreground),
+                .child(
+                    text(move || {
+                        let cur = conn_sig.get();
+                        format!(
+                            "↑{} ↓{}",
+                            format_bytes(cur.upload),
+                            format_bytes(cur.download)
+                        )
+                    })
+                    .text_size(px(11.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(move || theme().muted_foreground),
+                ),
         )
         .child(
             view()
                 .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(secondary_button(
+                .gap(px(6.0))
+                .child(view().flex_1().child(compact_action(
                     "mobile-conn-quick-direct",
+                    Tone::Neutral,
                     || t!("more.rules.action_direct"),
                     || false,
                     move || run_quick_rule(app, &c_direct, RuleAction::Direct),
                 )))
-                .child(view().flex_1().child(secondary_button(
+                .child(view().flex_1().child(compact_action(
                     "mobile-conn-quick-proxy",
+                    Tone::Neutral,
                     || t!("more.rules.action_proxy"),
                     || false,
                     move || run_quick_rule(app, &c_proxy, RuleAction::Proxy),
                 )))
-                .child(view().flex_1().child(secondary_button(
+                .child(view().flex_1().child(compact_action(
                     "mobile-conn-quick-reject",
+                    Tone::Neutral,
                     || t!("more.rules.action_reject"),
                     || false,
                     move || run_quick_rule(app, &c_reject, RuleAction::Reject),
@@ -96,8 +120,9 @@ pub fn connection_card(
                     move || ui.tab.get() == ConnTab::Active,
                     move || {
                         let id = id_close.clone();
-                        danger_button(
+                        compact_action(
                             "mobile-conn-close",
+                            Tone::Danger,
                             || t!("more.connections.close_one"),
                             || false,
                             move || close_one(app, ui, id.clone()),

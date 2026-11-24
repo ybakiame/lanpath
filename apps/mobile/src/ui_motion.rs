@@ -119,7 +119,7 @@ fn compiled_hero_aura() -> Option<Shader> {
         .clone()
 }
 
-/// 挂载在概览 Hero 卡片底层的 WGSL 氛围光效；headless 或不支持着色器时安全退化为空层。
+/// 挂载在概览主卡底层的静态氛围光效（移动端保持暂停态避免持续 120fps 着色器与滚动抢占 GPU）。
 pub fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> AnyElement {
     let Some(program) = compiled_hero_aura() else {
         return view().into_element();
@@ -140,7 +140,7 @@ pub fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> AnyEleme
         .uniform("params", move || {
             [if running() { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0]
         })
-        .paused(move || !running() || reduce_motion())
+        .paused(|| true)
         .absolute()
         .inset(px(0.0))
         .pointer_events(PointerEvents::None)
@@ -151,6 +151,19 @@ pub fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> AnyEleme
 // ── 矢量图标路径常量（统一 1.9px 圆角描边风格） ──
 pub const ICON_CHEVRON_LEFT: &str = "<path d='M15 18l-6-6 6-6'/>";
 pub const ICON_CLOSE: &str = "<path d='M18 6L6 18M6 6l12 12'/>";
+pub const ICON_SEARCH: &str = "<circle cx='11' cy='11' r='7'/><path d='M21 21l-4.35-4.35'/>";
+pub const ICON_TRASH: &str = "<polyline points='3 6 5 6 21 6'/><path d='M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2'/>";
+pub const ICON_SORT: &str = "<path d='M3 6h14M3 12h10M3 18h6M17 10v10M14 17l3 3 3-3'/>";
+pub const ICON_REFRESH: &str =
+    "<path d='M21 12a9 9 0 1 1-2.64-6.36'/><polyline points='21 3 21 9 15 9'/>";
+pub const ICON_BOLT: &str = "<polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/>";
+pub const ICON_PAUSE: &str = "<rect x='6' y='5' width='4' height='14' rx='1'/><rect x='14' y='5' width='4' height='14' rx='1'/>";
+pub const ICON_POWER: &str = "<path d='M12 2v10M18.36 6.64a9 9 0 1 1-12.73 0'/>";
+pub const ICON_SHARE: &str =
+    "<path d='M12 3v12M8 7l4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4'/>";
+pub const ICON_SWAP: &str = "<path d='M7 16V4M7 4L3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4'/>";
+pub const ICON_SPARK: &str =
+    "<path d='M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z'/>";
 pub const ICON_PLAY: &str = "<polygon points='6 4 20 12 6 20 6 4'/>";
 pub const ICON_STOP: &str = "<rect x='6' y='6' width='12' height='12' rx='2.5'/>";
 pub const ICON_SIGNAL: &str = "<path d='M4 20v-4M9 20v-8M14 20v-12M19 20V4'/>";

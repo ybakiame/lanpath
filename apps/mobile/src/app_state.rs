@@ -403,16 +403,20 @@ impl MobileState {
                 haptic(Haptic::Notification(HapticNotification::Success));
             }
             if let Some(since) = self.connected_since.get() {
-                self.uptime_secs.set(since.elapsed().as_secs());
+                let elapsed = since.elapsed().as_secs();
+                if self.uptime_secs.get() != elapsed {
+                    self.uptime_secs.set(elapsed);
+                }
             }
             let tick = self.poll_ticks.get().wrapping_add(1);
             self.poll_ticks.set(tick);
-            if tick == 1 || tick.is_multiple_of(2) {
+            let on_overview = self.tab.get() == MobileTab::Overview;
+            if on_overview && (tick == 1 || tick.is_multiple_of(3)) {
                 let root = self.data_dir();
                 let state = *self;
                 let prev = self.traffic.get();
-                let refresh_db = tick == 1 || tick.is_multiple_of(6);
-                let refresh_proxies = tick == 1 || tick.is_multiple_of(4);
+                let refresh_db = tick == 1 || tick.is_multiple_of(12);
+                let refresh_proxies = tick == 1 || tick.is_multiple_of(6);
                 run_async(
                     async move {
                         let next_traffic = telemetry::poll_traffic(&root, &prev, refresh_db).await;
@@ -433,12 +437,16 @@ impl MobileState {
                         (next_traffic, mode, summary, refresh_proxies)
                     },
                     move |(next_traffic, mode, summary, updated_proxies)| {
-                        state.traffic.set(next_traffic);
+                        if state.traffic.get() != next_traffic {
+                            state.traffic.set(next_traffic);
+                        }
                         if updated_proxies {
-                            if let Some(m) = mode {
+                            if let Some(m) = mode
+                                && state.live_mode.get() != m
+                            {
                                 state.live_mode.set(m);
                             }
-                            if summary.is_some() {
+                            if summary.is_some() && state.live_proxy_summary.get() != summary {
                                 state.live_proxy_summary.set(summary);
                             }
                         }

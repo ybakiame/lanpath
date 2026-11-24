@@ -40,6 +40,7 @@ mod subscriptions_view;
 mod telemetry;
 pub mod theme;
 mod ui;
+mod ui_compact;
 mod ui_motion;
 mod ui_overlays;
 pub mod vpn_service;

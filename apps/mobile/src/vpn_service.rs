@@ -10,8 +10,8 @@ use lanpath_client::singbox_overwrite::{
 };
 use lanpath_client::{
     CachedSubscriptionContent, ClientConfig, EffectiveOverrides, PanelFeatures, RemoteFetchContext,
-    SubscriptionStore, apply_panel_features, clash_select_proxy, compose_singbox_config,
-    fetch_subscription_for_config,
+    RequestProxyMode, SubscriptionStore, apply_panel_features, clash_select_proxy,
+    compose_singbox_config, fetch_subscription_for_config,
 };
 use lanpath_common::{LanpathError, LanpathResult};
 use serde_json::Value;
@@ -81,21 +81,36 @@ pub async fn compose_active_singbox_config(root: &Path) -> LanpathResult<Compose
     {
         let _ = lanpath_client::rulesets::expand_rule_set_groups(&mut value, &manifest.groups);
         if !manifest.items.is_empty() {
-            let requests = RemoteFetchContext::cache_only();
-            let _ = lanpath_client::rulesets::prepare_referenced_missing(
+            let requests = if cfg.request_proxy_mode == RequestProxyMode::Core {
+                RemoteFetchContext::cache_only()
+            } else {
+                RemoteFetchContext::stopped(cfg.clone())
+                    .unwrap_or_else(|_| RemoteFetchContext::cache_only())
+            };
+            let (changed, _warnings) = lanpath_client::rulesets::prepare_referenced_missing(
                 root,
                 &value,
                 &mut manifest.items,
                 &requests,
             )
             .await;
-            let _ = lanpath_client::rulesets::apply_managed_rule_sets(
+            if changed {
+                let _ = ruleset_store.save_manifest(&manifest);
+            }
+            let missing_tags = lanpath_client::rulesets::apply_managed_rule_sets(
                 root,
                 &mut value,
                 &manifest.items,
             );
+            if !missing_tags.is_empty() {
+                return Err(LanpathError::Client(format!(
+                    "规则集尚未下载到本地缓存：{}。请先在「规则集」页更新后再启动 VPN",
+                    missing_tags.join(", ")
+                )));
+            }
         }
     }
+    resolve_local_rule_set_paths(root, &mut value);
     strip_dashboard_downloads(&mut value);
 
     let config_json = serde_json::to_string_pretty(&value)?;
@@ -175,6 +190,36 @@ fn mobile_panel_features(
         data_dir: root.join("runtime/db").to_string_lossy().into_owned(),
         dns_mode,
         github_proxy_prefix: cfg.github_proxy_prefix.clone(),
+    }
+}
+
+/// 将 `route.rule_set` 中 `type = "local"` 的相对路径解析为基于 `<data_root>` 的绝对路径，
+/// 避免 Android `libbox` 的 `workingPath`（外置目录）与 Rust `filesDir` 不一致导致找不到 `.srs/.json`。
+fn resolve_local_rule_set_paths(root: &Path, value: &mut Value) {
+    let Some(arr) = value
+        .pointer_mut("/route/rule_set")
+        .and_then(Value::as_array_mut)
+    else {
+        return;
+    };
+    for item in arr {
+        let Some(obj) = item.as_object_mut() else {
+            continue;
+        };
+        if obj.get("type").and_then(Value::as_str) != Some("local") {
+            continue;
+        }
+        let Some(raw_path) = obj.get("path").and_then(Value::as_str) else {
+            continue;
+        };
+        let p = Path::new(raw_path);
+        if !p.is_absolute() {
+            let abs = root.join(p);
+            obj.insert(
+                "path".into(),
+                Value::String(abs.to_string_lossy().into_owned()),
+            );
+        }
     }
 }
 
@@ -347,6 +392,86 @@ mod tests {
             })
         }));
         let rule_sets = parsed["route"]["rule_set"].as_array().unwrap();
-        assert!(rule_sets.iter().any(|rs| rs["tag"] == "geosite-cn"));
+        let entry = rule_sets
+            .iter()
+            .find(|rs| rs["tag"] == "geosite-cn")
+            .expect("geosite-cn rule_set must be injected");
+        let path_str = entry["path"].as_str().unwrap();
+        let resolved = Path::new(path_str);
+        assert!(
+            resolved.is_absolute(),
+            "local rule_set path must be absolute for Android libbox, got {path_str}"
+        );
+        assert!(
+            resolved.is_file(),
+            "resolved rule_set backing file must exist on disk: {path_str}"
+        );
+    }
+
+    #[tokio::test]
+    async fn uncached_referenced_remote_ruleset_returns_clear_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        ensure_initialized(root).unwrap();
+
+        let store = SubscriptionStore::new(root.to_path_buf());
+        let sub = store
+            .add("缺失缓存测试", "https://example.com/sub", true, None)
+            .unwrap();
+        store
+            .write_cached_content(
+                sub.id,
+                &CachedSubscriptionContent {
+                    format: SubFormat::ClashYaml,
+                    singbox_nodes: vec![serde_json::json!({
+                        "type": "socks",
+                        "tag": "HK-01",
+                        "server": "198.51.100.1",
+                        "server_port": 1080
+                    })],
+                },
+            )
+            .unwrap();
+        let mut cfg = load_config(root).unwrap();
+        cfg.active_subscription_id = Some(sub.id);
+        cfg.request_proxy_mode = RequestProxyMode::Core;
+        cfg.save().unwrap();
+
+        let rs_store = lanpath_client::rulesets::RuleSetStore::new(root.to_path_buf());
+        let mut manifest = lanpath_client::rulesets::RuleSetManifest::default();
+        manifest.items.push(lanpath_client::rulesets::RuleSetEntry {
+            id: "rs-uncached".into(),
+            tag: "geosite-missing".into(),
+            name: "Missing".into(),
+            category: "custom".into(),
+            source: lanpath_client::rulesets::RuleSetSource::Remote {
+                url: "https://example.com/missing.srs".into(),
+                format: lanpath_client::rulesets::RuleSetFormat::Binary,
+            },
+            remote_state: Default::default(),
+            created_at: 1,
+        });
+        rs_store.save_manifest(&manifest).unwrap();
+
+        lanpath_client::rules::persist_rules(
+            root,
+            &[lanpath_client::rules::LocalRule {
+                id: "r-missing".into(),
+                name: String::new(),
+                enabled: true,
+                match_type: lanpath_client::rules::RuleMatchType::RuleSet,
+                target: "geosite-missing".into(),
+                action: lanpath_client::rules::RuleAction::Proxy,
+                advanced: Default::default(),
+                note: String::new(),
+                created_at: 1,
+                sort_order: 0,
+                builtin: false,
+            }],
+        )
+        .unwrap();
+
+        let err = compose_active_singbox_config(root).await.unwrap_err();
+        assert!(err.to_string().contains("geosite-missing"));
     }
 }

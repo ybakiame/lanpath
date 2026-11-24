@@ -13,9 +13,10 @@ use crate::app_state::MobileState;
 use crate::platform::{InstalledApp, current_platform};
 use crate::runtime::run_async_in;
 use crate::ui::{
-    Tone, card, mobile_switch, pill, primary_button, secondary_button, segment_chip, show_toast,
-    text_field,
+    Tone, card, mobile_switch, pill, primary_button, secondary_button, show_toast, text_field,
 };
+use crate::ui_compact::{compact_action, compact_chip, empty_state};
+use crate::ui_motion::ICON_APPS;
 use crate::ui_overlays::mobile_modal;
 
 #[derive(Clone, Copy)]
@@ -83,10 +84,11 @@ pub fn app_routing_section(app: MobileState) -> AnyElement {
         .child(when(
             move || !ui.loading.get() && !ui.apps.get().is_empty() && visible_apps().is_empty(),
             || {
-                card().test_id("mobile-app-routing-empty").child(
-                    text(|| t!("more.app_routing.empty"))
-                        .text_size(px(14.0))
-                        .text_color(move || theme().muted_foreground),
+                empty_state(
+                    "mobile-app-routing-empty",
+                    ICON_APPS,
+                    || t!("more.app_routing.empty"),
+                    None,
                 )
             },
         ))
@@ -171,14 +173,14 @@ fn header_card(app: MobileState, ui: AppRoutingUiState) -> impl IntoElement {
         .child(
             view()
                 .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(segment_chip(
+                .gap(px(6.0))
+                .child(view().flex_1().child(compact_chip(
                     "mobile-app-routing-filter-all",
                     move || !ui.only_configured.get(),
                     || t!("more.app_routing.filter_all"),
                     move || ui.only_configured.set(false),
                 )))
-                .child(view().flex_1().child(segment_chip(
+                .child(view().flex_1().child(compact_chip(
                     "mobile-app-routing-filter-configured",
                     move || ui.only_configured.get(),
                     || t!("more.app_routing.filter_configured"),
@@ -195,7 +197,7 @@ fn header_card(app: MobileState, ui: AppRoutingUiState) -> impl IntoElement {
                     text(|| t!("more.app_routing.show_system"))
                         .flex_1()
                         .min_w(px(0.0))
-                        .text_size(px(14.0))
+                        .text_size(px(13.5))
                         .text_color(move || theme().foreground),
                 )
                 .child(mobile_switch(
@@ -208,9 +210,10 @@ fn header_card(app: MobileState, ui: AppRoutingUiState) -> impl IntoElement {
         .child(
             view()
                 .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(secondary_button(
+                .gap(px(6.0))
+                .child(view().flex_1().child(compact_action(
                     "mobile-app-routing-refresh",
+                    Tone::Neutral,
                     || t!("common.refresh"),
                     move || ui.loading.get(),
                     move || {
@@ -218,8 +221,9 @@ fn header_card(app: MobileState, ui: AppRoutingUiState) -> impl IntoElement {
                         load_installed_apps(ui);
                     },
                 )))
-                .child(view().flex_1().child(secondary_button(
+                .child(view().flex_1().child(compact_action(
                     "mobile-app-routing-manual-toggle",
+                    Tone::Primary,
                     || t!("more.app_routing.manual_add"),
                     || false,
                     move || {
@@ -325,26 +329,26 @@ fn app_row_card(
         .child(
             view()
                 .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(segment_chip(
+                .gap(px(6.0))
+                .child(view().flex_1().child(compact_chip(
                     "mobile-app-choice-default",
                     move || current_choice(ui, &pkg_sel_def) == AppChoice::Default,
                     || t!("more.app_routing.choice_default"),
                     move || set_app_choice(app, ui, &pkg_def, "", AppChoice::Default),
                 )))
-                .child(view().flex_1().child(segment_chip(
+                .child(view().flex_1().child(compact_chip(
                     "mobile-app-choice-proxy",
                     move || current_choice(ui, &pkg_sel_proxy) == AppChoice::Proxy,
                     || t!("more.rules.action_proxy"),
                     move || set_app_choice(app, ui, &pkg_proxy, &lbl_proxy, AppChoice::Proxy),
                 )))
-                .child(view().flex_1().child(segment_chip(
+                .child(view().flex_1().child(compact_chip(
                     "mobile-app-choice-direct",
                     move || current_choice(ui, &pkg_sel_direct) == AppChoice::Direct,
                     || t!("more.rules.action_direct"),
                     move || set_app_choice(app, ui, &pkg_direct, &lbl_direct, AppChoice::Direct),
                 )))
-                .child(view().flex_1().child(segment_chip(
+                .child(view().flex_1().child(compact_chip(
                     "mobile-app-choice-reject",
                     move || current_choice(ui, &pkg_sel_reject) == AppChoice::Reject,
                     || t!("more.rules.action_reject"),

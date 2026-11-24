@@ -1,58 +1,33 @@
-//! 概览页今日代理/直连比例环形图卡片（原生 NSH `Canvas` 矢量绘制）。
+//! 概览页今日代理/直连比例环形图卡片（原生 NSH `Canvas` 矢量绘制 + `Memo` 隔离更新）。
 
+use lanpath_client::TodaySummary;
 use nsh_base::theme;
 use nsh_core::canvas::LineCap;
 use nsh_core::prelude::*;
 
 use crate::format::format_bytes;
-use crate::telemetry::TrafficSnapshot;
 use crate::ui::card;
 
-pub fn proxy_ratio_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
+pub fn proxy_ratio_card(today_memo: Memo<TodaySummary>) -> AnyElement {
     card()
         .test_id("mobile-overview-ratio-card")
         .child(
             view()
                 .flex_row()
                 .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    text(|| t!("overview.analytics.ratio_title"))
-                        .text_size(px(16.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(move || theme().foreground),
-                )
-                .child(
-                    text(move || {
-                        let d = traffic.get().today.date;
-                        if d.is_empty() {
-                            t!("overview.analytics.today")
-                        } else {
-                            d
-                        }
-                    })
-                    .text_size(px(12.0))
-                    .text_color(move || theme().muted_foreground),
-                ),
-        )
-        .child(
-            view()
-                .flex_row()
-                .items_center()
                 .gap_4()
-                .child(proxy_ratio_canvas(traffic))
+                .child(proxy_ratio_canvas(today_memo))
                 .child(
                     view()
                         .flex_1()
                         .min_w(px(0.0))
                         .flex_col()
-                        .gap_2()
+                        .gap(px(6.0))
                         .child(ratio_stat_row(
                             move || theme().primary,
                             || t!("overview.analytics.proxied"),
                             move || {
-                                let s = traffic.get().today;
+                                let s = today_memo.get();
                                 let bytes = s
                                     .proxied_upload_bytes
                                     .saturating_add(s.proxied_download_bytes)
@@ -68,7 +43,7 @@ pub fn proxy_ratio_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                             },
                             || t!("overview.analytics.direct"),
                             move || {
-                                let s = traffic.get().today;
+                                let s = today_memo.get();
                                 let total =
                                     s.upload_bytes.saturating_add(s.download_bytes).max(0) as u64;
                                 let proxied = s
@@ -81,23 +56,21 @@ pub fn proxy_ratio_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                         .child(ratio_stat_row(
                             move || theme().muted_foreground,
                             || t!("overview.analytics.today_conns"),
-                            move || traffic.get().today.connection_count.to_string(),
-                        ))
-                        .child(ratio_stat_row(
-                            move || theme().muted_foreground,
-                            || t!("overview.analytics.today_targets"),
-                            move || traffic.get().today.target_count.to_string(),
+                            move || {
+                                let s = today_memo.get();
+                                format!("{} / {}", s.connection_count, s.target_count)
+                            },
                         )),
                 ),
         )
         .into_element()
 }
 
-fn proxy_ratio_canvas(traffic: Signal<TrafficSnapshot>) -> AnyElement {
-    const SIZE: f32 = 114.0;
+fn proxy_ratio_canvas(today_memo: Memo<TodaySummary>) -> AnyElement {
+    const SIZE: f32 = 88.0;
     const CENTER: f32 = SIZE / 2.0;
-    const RADIUS: f32 = 42.0;
-    const STROKE: f32 = 11.0;
+    const RADIUS: f32 = 34.0;
+    const STROKE: f32 = 9.0;
 
     view()
         .test_id("mobile-overview-ratio-canvas")
@@ -106,7 +79,7 @@ fn proxy_ratio_canvas(traffic: Signal<TrafficSnapshot>) -> AnyElement {
         .flex_none()
         .child(
             canvas(move || {
-                let today = traffic.get().today;
+                let today = today_memo.get();
                 let total = today
                     .upload_bytes
                     .saturating_add(today.download_bytes)
@@ -184,7 +157,7 @@ fn proxy_ratio_canvas(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                 .justify_center()
                 .child(
                     text(move || {
-                        let today = traffic.get().today;
+                        let today = today_memo.get();
                         let total = today
                             .upload_bytes
                             .saturating_add(today.download_bytes)
@@ -196,13 +169,13 @@ fn proxy_ratio_canvas(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                         let pct = proxied.saturating_mul(100).checked_div(total).unwrap_or(0);
                         format!("{pct}%")
                     })
-                    .text_size(px(18.0))
+                    .text_size(px(15.5))
                     .font_weight(FontWeight::BOLD)
                     .text_color(move || theme().foreground),
                 )
                 .child(
                     text(|| t!("overview.analytics.proxied_short"))
-                        .text_size(px(11.0))
+                        .text_size(px(10.0))
                         .text_color(move || theme().muted_foreground),
                 ),
         )
@@ -216,11 +189,11 @@ pub fn legend_dot(
     view()
         .flex_row()
         .items_center()
-        .gap_1()
-        .child(view().size(px(8.0)).rounded_full().bg(dot_color))
+        .gap(px(6.0))
+        .child(view().size(px(7.0)).rounded_full().bg(dot_color))
         .child(
             text(label)
-                .text_size(px(12.0))
+                .text_size(px(12.5))
                 .text_color(move || theme().muted_foreground),
         )
         .into_element()

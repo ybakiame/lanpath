@@ -7,11 +7,13 @@
 use std::sync::OnceLock;
 
 use nsh_base::theme;
-use nsh_core::canvas::LineCap;
 use nsh_core::prelude::*;
 use nsh_core::shader::Shader;
 
-use crate::app_state::TrafficSnapshot;
+use lanpath_client::stats::TodaySummary;
+use nsh_core::canvas::{LineCap, LineJoin};
+
+use crate::app_state::TrafficPoint;
 use crate::ui;
 
 /// 概览主卡微光流动氛围着色器（48 字节 16 字节对齐 Uniforms）。
@@ -87,8 +89,102 @@ pub(super) fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> A
         .into_element()
 }
 
-/// 原生 `Canvas` 代理 vs 直连比例环形仪表，居中显示代理占比。
-pub(super) fn proxy_ratio_canvas(traffic: Signal<TrafficSnapshot>) -> AnyElement {
+/// 轻量单通道原生 `Canvas` 实时流量折线面积图：
+/// 避免 `Plot` 多层布局与三次样条重算带来的掉帧，响应窗口宽度变化并在单次绘制内完成。
+pub(super) fn realtime_traffic_canvas(history: Memo<Vec<TrafficPoint>>, height: f32) -> AnyElement {
+    view()
+        .w_full()
+        .h(px(height))
+        .overflow_hidden()
+        .child(
+            canvas(move || {
+                let pts = history.get();
+                let win_w = window().width.0;
+                let w = if win_w < 1040.0 {
+                    (win_w - 300.0).max(240.0)
+                } else {
+                    ((win_w - 340.0) * 0.5).max(240.0)
+                };
+                let h = height;
+                let pad_y = 6.0_f32;
+                let usable_h = (h - pad_y * 2.0).max(12.0);
+                let max_val = pts
+                    .iter()
+                    .fold(0.0_f64, |acc, p| acc.max(p.down_bps).max(p.up_bps));
+                let scale_max = (max_val * 1.15).max(1024.0);
+
+                let t = theme();
+                let grid_c = color(t.border.opacity(0.35_f32));
+                let down_stroke = color(t.primary);
+                let down_fill = color(t.primary.opacity(0.16_f32));
+                let up_base = t.color("success").unwrap_or(t.accent_foreground);
+                let up_stroke = color(up_base);
+                let up_fill = color(up_base.opacity(0.12_f32));
+
+                let mut p = Painter::new();
+                for frac in [0.25_f32, 0.5_f32, 0.75_f32] {
+                    let y = pad_y + usable_h * frac;
+                    p = p
+                        .begin_path()
+                        .move_to(0.0_f32, y)
+                        .line_to(w, y)
+                        .line_width(1.0_f32)
+                        .stroke_color(grid_c)
+                        .stroke();
+                }
+
+                if pts.len() < 2 {
+                    return p;
+                }
+                let step_x = w / (pts.len() - 1) as f32;
+                let map_y = |v: f64| -> f32 {
+                    let norm = (v / scale_max).clamp(0.0, 1.0) as f32;
+                    pad_y + usable_h * (1.0 - norm)
+                };
+
+                // Download area + stroke
+                p = p.begin_path().move_to(0.0_f32, h);
+                for (i, pt) in pts.iter().enumerate() {
+                    p = p.line_to(i as f32 * step_x, map_y(pt.down_bps));
+                }
+                p = p.line_to(w, h).close_path().fill_color(down_fill).fill();
+
+                p = p.begin_path().move_to(0.0_f32, map_y(pts[0].down_bps));
+                for (i, pt) in pts.iter().enumerate().skip(1) {
+                    p = p.line_to(i as f32 * step_x, map_y(pt.down_bps));
+                }
+                p = p
+                    .line_width(2.0_f32)
+                    .line_cap(LineCap::Round)
+                    .line_join(LineJoin::Round)
+                    .stroke_color(down_stroke)
+                    .stroke();
+
+                // Upload area + stroke
+                p = p.begin_path().move_to(0.0_f32, h);
+                for (i, pt) in pts.iter().enumerate() {
+                    p = p.line_to(i as f32 * step_x, map_y(pt.up_bps));
+                }
+                p = p.line_to(w, h).close_path().fill_color(up_fill).fill();
+
+                p = p.begin_path().move_to(0.0_f32, map_y(pts[0].up_bps));
+                for (i, pt) in pts.iter().enumerate().skip(1) {
+                    p = p.line_to(i as f32 * step_x, map_y(pt.up_bps));
+                }
+                p.line_width(1.6_f32)
+                    .line_cap(LineCap::Round)
+                    .line_join(LineJoin::Round)
+                    .stroke_color(up_stroke)
+                    .stroke()
+            })
+            .w_full()
+            .h(px(height)),
+        )
+        .into_element()
+}
+
+/// 原生 `Canvas` 代理 vs 直连比例环形仪表，居中显示代理占比（仅在 `today` 变化时重绘）。
+pub(super) fn proxy_ratio_canvas(today_memo: Memo<TodaySummary>) -> AnyElement {
     const SIZE: f32 = 132.0;
     const CENTER: f32 = SIZE / 2.0;
     const RADIUS: f32 = 48.0;
@@ -101,7 +197,7 @@ pub(super) fn proxy_ratio_canvas(traffic: Signal<TrafficSnapshot>) -> AnyElement
         .flex_none()
         .child(
             canvas(move || {
-                let today = traffic.get().today;
+                let today = today_memo.get();
                 let total = today
                     .upload_bytes
                     .saturating_add(today.download_bytes)
@@ -179,7 +275,7 @@ pub(super) fn proxy_ratio_canvas(traffic: Signal<TrafficSnapshot>) -> AnyElement
                 .justify_center()
                 .child(
                     text(move || {
-                        let today = traffic.get().today;
+                        let today = today_memo.get();
                         let total = today
                             .upload_bytes
                             .saturating_add(today.download_bytes)

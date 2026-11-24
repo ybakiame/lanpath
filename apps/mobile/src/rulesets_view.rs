@@ -14,7 +14,9 @@ use crate::rulesets_groups::groups_panel;
 use crate::rulesets_market::{market_card, ruleset_form_modal};
 use crate::runtime::run_async_in;
 use crate::storage::load_config;
-use crate::ui::{Tone, card, danger_button, pill, primary_button, secondary_button, show_toast};
+use crate::ui::{Tone, card, pill, show_toast};
+use crate::ui_compact::{compact_action, empty_state};
+use crate::ui_motion::ICON_SHIELD;
 
 #[derive(Clone, Copy)]
 pub struct RuleSetsUiState {
@@ -58,10 +60,11 @@ pub fn rulesets_section(app: MobileState) -> AnyElement {
         .child(when(
             move || ui.items.get().is_empty(),
             || {
-                card().test_id("mobile-rulesets-empty").child(
-                    text(|| t!("more.rulesets.empty"))
-                        .text_size(px(14.0))
-                        .text_color(move || theme().muted_foreground),
+                empty_state(
+                    "mobile-rulesets-empty",
+                    ICON_SHIELD,
+                    || t!("more.rulesets.empty"),
+                    None,
                 )
             },
         ))
@@ -85,22 +88,17 @@ fn header_card(app: MobileState, ui: RuleSetsUiState) -> impl IntoElement {
     card()
         .test_id("mobile-rulesets-header")
         .child(
-            text(|| t!("more.rulesets.title"))
-                .text_size(px(17.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(move || theme().foreground),
-        )
-        .child(
             text(|| t!("more.rulesets.hint"))
-                .text_size(px(13.5))
+                .text_size(px(12.5))
                 .text_color(move || theme().muted_foreground),
         )
         .child(
             view()
                 .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(primary_button(
+                .gap(px(6.0))
+                .child(view().flex_1().child(compact_action(
                     "mobile-ruleset-add-toggle",
+                    Tone::Primary,
                     || t!("more.rulesets.add"),
                     || false,
                     move || {
@@ -112,28 +110,30 @@ fn header_card(app: MobileState, ui: RuleSetsUiState) -> impl IntoElement {
                         ui.add_open.set(true);
                     },
                 )))
-                .child(view().flex_1().child(secondary_button(
+                .child(view().flex_1().child(compact_action(
                     "mobile-ruleset-market-toggle",
+                    Tone::Neutral,
                     || t!("more.rulesets.market"),
                     || false,
                     move || {
                         ui.add_open.set(false);
                         ui.market_open.set(true);
                     },
-                ))),
+                )))
+                .child(compact_action(
+                    "mobile-ruleset-update-all",
+                    Tone::Neutral,
+                    move || {
+                        if ui.busy.get() {
+                            t!("common.loading")
+                        } else {
+                            t!("more.rulesets.update_all")
+                        }
+                    },
+                    move || ui.busy.get() || ui.items.get().is_empty(),
+                    move || run_update_all(app, ui),
+                )),
         )
-        .child(secondary_button(
-            "mobile-ruleset-update-all",
-            move || {
-                if ui.busy.get() {
-                    t!("common.loading")
-                } else {
-                    t!("more.rulesets.update_all")
-                }
-            },
-            move || ui.busy.get() || ui.items.get().is_empty(),
-            move || run_update_all(app, ui),
-        ))
 }
 
 fn entry_card(
@@ -198,14 +198,15 @@ fn entry_card(
         .child(
             view()
                 .flex_row()
-                .gap_2()
+                .gap(px(6.0))
                 .child(when(
                     move || is_remote,
                     move || {
                         let id_a = id_upd.clone();
                         let id_b = id_upd_busy.clone();
-                        view().flex_1().child(secondary_button(
+                        view().flex_1().child(compact_action(
                             "mobile-ruleset-update-one",
+                            Tone::Neutral,
                             move || {
                                 if ui.updating_id.get().as_deref() == Some(id_b.as_str()) {
                                     t!("common.loading")
@@ -222,8 +223,9 @@ fn entry_card(
                     move || is_remote,
                     move || {
                         let entry = edit_entry.clone();
-                        secondary_button(
+                        compact_action(
                             "mobile-ruleset-edit",
+                            Tone::Neutral,
                             || t!("subscriptions.edit"),
                             move || ui.busy.get(),
                             move || {
@@ -239,8 +241,9 @@ fn entry_card(
                         )
                     },
                 ))
-                .child(danger_button(
+                .child(compact_action(
                     "mobile-ruleset-delete",
+                    Tone::Danger,
                     || t!("common.delete"),
                     move || ui.busy.get(),
                     move || remove_entry(app, ui, &id_del),

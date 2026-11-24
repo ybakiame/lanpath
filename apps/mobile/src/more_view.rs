@@ -17,10 +17,11 @@ use crate::rules_view::rules_section;
 use crate::rulesets_view::rulesets_section;
 use crate::settings_section::settings_section;
 use crate::subscriptions_view::subscriptions_section;
-use crate::ui::{card, primary_button, secondary_button, segment_chip, show_toast, subpage_header};
+use crate::ui::{card, show_toast, subpage_header};
+use crate::ui_compact::{compact_chip, icon_button};
 use crate::ui_motion::{
-    ICON_ACTIVITY, ICON_APPS, ICON_ARCHIVE, ICON_CHECK_CIRCLE, ICON_CODE, ICON_PALETTE, ICON_RULES,
-    ICON_SHIELD, INSTANT_MS, duration, icon_badge,
+    ICON_ACTIVITY, ICON_APPS, ICON_ARCHIVE, ICON_CHECK_CIRCLE, ICON_CODE, ICON_PALETTE,
+    ICON_REFRESH, ICON_RULES, ICON_SHARE, ICON_SHIELD, INSTANT_MS, duration, icon_badge,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -214,9 +215,9 @@ fn menu_row(
         .items_center()
         .justify_between()
         .gap_3()
-        .min_h(px(64.0))
+        .min_h(px(58.0))
         .px_4()
-        .py_3()
+        .py(px(10.0))
         .transition_colors()
         .duration(move || duration(INSTANT_MS))
         .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
@@ -336,91 +337,93 @@ fn logs_section(
     config_text: Signal<String>,
     log_tab: Signal<LogPreviewTab>,
 ) -> impl IntoElement {
-    card()
+    view()
         .test_id("mobile-logs-card")
-        .child(
-            text(|| t!("more.logs.hint"))
-                .text_size(px(14.0))
-                .text_color(move || theme().muted_foreground),
-        )
+        .flex_col()
+        .gap(px(10.0))
         .child(
             view()
                 .flex_row()
+                .items_center()
+                .justify_between()
                 .gap_2()
-                .child(view().flex_1().child(segment_chip(
-                    "mobile-logs-view-libbox",
-                    move || log_tab.get() == LogPreviewTab::LibboxLog,
-                    || t!("more.logs.tab_log"),
-                    move || log_tab.set(LogPreviewTab::LibboxLog),
-                )))
-                .child(view().flex_1().child(segment_chip(
-                    "mobile-logs-view-config",
-                    move || log_tab.get() == LogPreviewTab::ComposedConfig,
-                    || t!("more.logs.tab_config"),
-                    move || {
-                        config_text.set(read_last_start_config(&app.data_dir()));
-                        log_tab.set(LogPreviewTab::ComposedConfig);
-                    },
-                ))),
-        )
-        .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(secondary_button(
-                    "mobile-logs-refresh",
-                    || t!("common.refresh"),
-                    || false,
-                    move || {
-                        logs_text.set(read_libbox_log_tail(&app.data_dir()));
-                        config_text.set(read_last_start_config(&app.data_dir()));
-                    },
-                )))
-                .child(view().flex_1().child(primary_button(
-                    "mobile-logs-export",
-                    || t!("more.logs.export"),
-                    || false,
-                    || match current_platform().export_logs() {
-                        Ok(path) => {
-                            haptic(Haptic::Notification(HapticNotification::Success));
-                            show_toast(t!("more.logs.toast.exported", path = path));
-                        }
-                        Err(err) => {
-                            haptic(Haptic::Notification(HapticNotification::Error));
-                            show_toast(err.to_string());
-                        }
-                    },
-                ))),
-        )
-        .child(
-            view()
-                .p_3()
-                .rounded(px(12.0))
-                .bg(move || theme().background)
-                .border(px(1.0))
-                .border_color(move || theme().border.opacity(0.32_f32))
                 .child(
-                    text(move || match log_tab.get() {
-                        LogPreviewTab::LibboxLog => {
-                            let content = logs_text.get();
-                            if content.is_empty() {
-                                t!("more.logs.empty")
-                            } else {
-                                content
-                            }
-                        }
-                        LogPreviewTab::ComposedConfig => {
-                            let content = config_text.get();
-                            if content.is_empty() {
-                                t!("more.logs.config_empty")
-                            } else {
-                                content
-                            }
-                        }
-                    })
-                    .text_size(px(12.0))
-                    .text_color(move || theme().foreground),
+                    view()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(6.0))
+                        .child(compact_chip(
+                            "mobile-logs-view-libbox",
+                            move || log_tab.get() == LogPreviewTab::LibboxLog,
+                            || t!("more.logs.tab_log"),
+                            move || log_tab.set(LogPreviewTab::LibboxLog),
+                        ))
+                        .child(compact_chip(
+                            "mobile-logs-view-config",
+                            move || log_tab.get() == LogPreviewTab::ComposedConfig,
+                            || t!("more.logs.tab_config"),
+                            move || {
+                                config_text.set(read_last_start_config(&app.data_dir()));
+                                log_tab.set(LogPreviewTab::ComposedConfig);
+                            },
+                        )),
+                )
+                .child(
+                    view()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(2.0))
+                        .child(icon_button(
+                            "mobile-logs-refresh",
+                            ICON_REFRESH,
+                            || t!("common.refresh"),
+                            || false,
+                            move || {
+                                logs_text.set(read_libbox_log_tail(&app.data_dir()));
+                                config_text.set(read_last_start_config(&app.data_dir()));
+                            },
+                        ))
+                        .child(icon_button(
+                            "mobile-logs-export",
+                            ICON_SHARE,
+                            || t!("more.logs.export"),
+                            || false,
+                            || match current_platform().export_logs() {
+                                Ok(path) => {
+                                    haptic(Haptic::Notification(HapticNotification::Success));
+                                    show_toast(t!("more.logs.toast.exported", path = path));
+                                }
+                                Err(err) => {
+                                    haptic(Haptic::Notification(HapticNotification::Error));
+                                    show_toast(err.to_string());
+                                }
+                            },
+                        )),
                 ),
+        )
+        .child(
+            card().p_3().child(
+                text(move || match log_tab.get() {
+                    LogPreviewTab::LibboxLog => {
+                        let content = logs_text.get();
+                        if content.is_empty() {
+                            t!("more.logs.empty")
+                        } else {
+                            content
+                        }
+                    }
+                    LogPreviewTab::ComposedConfig => {
+                        let content = config_text.get();
+                        if content.is_empty() {
+                            t!("more.logs.config_empty")
+                        } else {
+                            content
+                        }
+                    }
+                })
+                .text_size(px(12.0))
+                .text_color(move || theme().foreground),
+            ),
         )
 }
 

@@ -1,9 +1,8 @@
 //! 概览页数据可视化面板：使用 NSH 原生 `Plot` 与 `Canvas` 展示实时流量曲线、
 //! 代理/直连比例环形图、近 7 日流量柱状图以及高频快捷入口。
 
-use nsh_base::plot::{BandScale, BarCornerRadii, Curve, Scale, area, bar, grid, line, plot};
+use lanpath_client::stats::{DailyTotalRow, TodaySummary};
 use nsh_base::theme;
-use nsh_core::element::{RowAccessor, Rows};
 use nsh_core::prelude::*;
 
 use super::{shortcuts, visuals};
@@ -16,6 +15,8 @@ use crate::ui::layout::{SurfaceLevel, section_title, surface};
 
 pub(super) fn dashboard(state: AppState, page: Signal<Page>) -> AnyElement {
     let traffic = state.traffic;
+    let today_memo = computed(move || traffic.get().today);
+    let days_memo = computed(move || traffic.get().recent_days);
     view()
         .flex_col()
         .gap_5()
@@ -30,7 +31,7 @@ pub(super) fn dashboard(state: AppState, page: Signal<Page>) -> AnyElement {
                     }
                 })
                 .child(realtime_traffic_card(traffic, page))
-                .child(proxy_ratio_card(traffic)),
+                .child(proxy_ratio_card(today_memo)),
         )
         .child(
             view()
@@ -42,13 +43,14 @@ pub(super) fn dashboard(state: AppState, page: Signal<Page>) -> AnyElement {
                         s.flex_row()
                     }
                 })
-                .child(daily_usage_card(traffic))
+                .child(daily_usage_card(days_memo))
                 .child(shortcuts::quick_shortcuts_card(page)),
         )
         .into_element()
 }
 
 fn realtime_traffic_card(traffic: Signal<TrafficSnapshot>, page: Signal<Page>) -> AnyElement {
+    let history_memo = computed(move || traffic.get().history);
     surface(SurfaceLevel::Card)
         .test_id("overview-traffic-chart")
         .p_5()
@@ -90,76 +92,7 @@ fn realtime_traffic_card(traffic: Signal<TrafficSnapshot>, page: Signal<Page>) -
                         .on_press(move || page.set(Page::Connections)),
                 ),
         )
-        .child(
-            view().h(px(152.0)).w_full().child(
-                plot()
-                    .w_full()
-                    .h_full()
-                    .interactive(false)
-                    .data(move || {
-                        let history = traffic.get().history;
-                        let n = history.len().max(2);
-                        let downs: Vec<f64> = history.iter().map(|p| p.down_bps).collect();
-                        let ups: Vec<f64> = history.iter().map(|p| p.up_bps).collect();
-                        Rows::from_columns(n, [("down".into(), downs), ("up".into(), ups)])
-                    })
-                    .x_scale(Some(Scale::Point { reverse: false }))
-                    .y_scale(move || {
-                        let max_val = traffic
-                            .get()
-                            .history
-                            .iter()
-                            .fold(0.0_f64, |acc, p| acc.max(p.down_bps).max(p.up_bps));
-                        Some(Scale::Linear {
-                            domain: Some([0.0, (max_val * 1.15).max(1024.0)]),
-                            reverse: false,
-                        })
-                    })
-                    .child(
-                        grid()
-                            .ticks(Some(3))
-                            .stroke_color(move || theme().border.opacity(0.6))
-                            .stroke_width(px(1.0)),
-                    )
-                    .child(
-                        area()
-                            .y1(Some(RowAccessor::from("down")))
-                            .curve(Curve::Natural)
-                            .fill_color(move || theme().primary.opacity(0.16))
-                            .stroke_none(),
-                    )
-                    .child(
-                        line()
-                            .y(Some(RowAccessor::from("down")))
-                            .curve(Curve::Natural)
-                            .stroke_color(move || theme().primary)
-                            .stroke_width(px(2.0)),
-                    )
-                    .child(
-                        area()
-                            .y1(Some(RowAccessor::from("up")))
-                            .curve(Curve::Natural)
-                            .fill_color(move || {
-                                theme()
-                                    .color("success")
-                                    .unwrap_or(theme().accent_foreground)
-                                    .opacity(0.14)
-                            })
-                            .stroke_none(),
-                    )
-                    .child(
-                        line()
-                            .y(Some(RowAccessor::from("up")))
-                            .curve(Curve::Natural)
-                            .stroke_color(move || {
-                                theme()
-                                    .color("success")
-                                    .unwrap_or(theme().accent_foreground)
-                            })
-                            .stroke_width(px(1.75)),
-                    ),
-            ),
-        )
+        .child(visuals::realtime_traffic_canvas(history_memo, 148.0))
         .child(
             view()
                 .flex_row()
@@ -200,7 +133,7 @@ fn realtime_traffic_card(traffic: Signal<TrafficSnapshot>, page: Signal<Page>) -
         .into_element()
 }
 
-fn proxy_ratio_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
+fn proxy_ratio_card(today_memo: Memo<TodaySummary>) -> AnyElement {
     surface(SurfaceLevel::Card)
         .test_id("overview-ratio-card")
         .p_5()
@@ -217,7 +150,7 @@ fn proxy_ratio_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                 .child(section_title(|| t!("overview.analytics.ratio_title")))
                 .child(
                     text(move || {
-                        let d = traffic.get().today.date;
+                        let d = today_memo.get().date;
                         if d.is_empty() {
                             t!("overview.analytics.today")
                         } else {
@@ -234,7 +167,7 @@ fn proxy_ratio_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                 .flex_wrap()
                 .items_center()
                 .gap_5()
-                .child(visuals::proxy_ratio_canvas(traffic))
+                .child(visuals::proxy_ratio_canvas(today_memo))
                 .child(
                     view()
                         .flex_1()
@@ -245,7 +178,7 @@ fn proxy_ratio_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                             move || theme().primary,
                             || t!("overview.analytics.proxied"),
                             move || {
-                                let t_sum = traffic.get().today;
+                                let t_sum = today_memo.get();
                                 let bytes = t_sum
                                     .proxied_upload_bytes
                                     .saturating_add(t_sum.proxied_download_bytes)
@@ -261,7 +194,7 @@ fn proxy_ratio_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                             },
                             || t!("overview.analytics.direct"),
                             move || {
-                                let t_sum = traffic.get().today;
+                                let t_sum = today_memo.get();
                                 let total = t_sum
                                     .upload_bytes
                                     .saturating_add(t_sum.download_bytes)
@@ -276,27 +209,43 @@ fn proxy_ratio_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                         .child(ratio_stat_row(
                             move || theme().muted_foreground,
                             || t!("overview.analytics.today_conns"),
-                            move || traffic.get().today.connection_count.to_string(),
+                            move || today_memo.get().connection_count.to_string(),
                         ))
                         .child(ratio_stat_row(
                             move || theme().muted_foreground,
                             || t!("overview.analytics.today_targets"),
-                            move || traffic.get().today.target_count.to_string(),
+                            move || today_memo.get().target_count.to_string(),
                         )),
                 ),
         )
         .into_element()
 }
 
-fn daily_usage_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
-    let mut band = BandScale::default();
-    band.padding_inner = Percentage(0.32);
-    band.padding_outer = Percentage(0.14);
-    let band_scale = Scale::Band(band);
-
-    let mut top_radii = BarCornerRadii::default();
-    top_radii.top_left = px(4.0);
-    top_radii.top_right = px(4.0);
+fn daily_usage_card(days_memo: Memo<Vec<DailyTotalRow>>) -> AnyElement {
+    const BAR_AREA_H: f32 = 128.0;
+    let normalized = move || {
+        let days = days_memo.get();
+        if days.is_empty() {
+            return (1..=7)
+                .map(|i| (format!("D-{i}"), 0.0_f32, 0.0_f32))
+                .collect::<Vec<_>>();
+        }
+        let max_total = days.iter().fold(1024.0_f64, |acc, d| {
+            let total = d.upload_bytes.saturating_add(d.download_bytes).max(0) as f64;
+            acc.max(total)
+        });
+        days.into_iter()
+            .map(|d| {
+                let label = d.date.get(5..).unwrap_or(&d.date).to_owned();
+                let proxied = d.proxied_bytes.max(0) as f64;
+                let direct = d.direct_bytes.max(0) as f64;
+                let p_h =
+                    ((proxied / max_total) as f32 * (BAR_AREA_H - 8.0)).clamp(0.0, BAR_AREA_H);
+                let d_h = ((direct / max_total) as f32 * (BAR_AREA_H - 8.0)).clamp(0.0, BAR_AREA_H);
+                (label, p_h, d_h)
+            })
+            .collect()
+    };
 
     surface(SurfaceLevel::Card)
         .test_id("overview-daily-chart")
@@ -315,9 +264,8 @@ fn daily_usage_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                 .child(section_title(|| t!("overview.analytics.daily_title")))
                 .child(
                     text(move || {
-                        let sum: u64 = traffic
+                        let sum: u64 = days_memo
                             .get()
-                            .recent_days
                             .iter()
                             .map(|d| d.upload_bytes.saturating_add(d.download_bytes).max(0) as u64)
                             .sum();
@@ -328,94 +276,63 @@ fn daily_usage_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                 ),
         )
         .child(
-            view().h(px(144.0)).w_full().child(
-                plot()
-                    .w_full()
-                    .h_full()
-                    .interactive(false)
-                    .data(move || {
-                        let days = traffic.get().recent_days;
-                        if days.is_empty() {
-                            return Rows::from_columns(
-                                7,
-                                [
-                                    ("proxied".into(), vec![0.0; 7]),
-                                    ("direct".into(), vec![0.0; 7]),
-                                ],
-                            );
-                        }
-                        let proxied: Vec<f64> =
-                            days.iter().map(|d| d.proxied_bytes.max(0) as f64).collect();
-                        let direct: Vec<f64> =
-                            days.iter().map(|d| d.direct_bytes.max(0) as f64).collect();
-                        Rows::from_columns(
-                            days.len(),
-                            [("proxied".into(), proxied), ("direct".into(), direct)],
-                        )
-                    })
-                    .x_scale(Some(band_scale))
-                    .y_scale(move || {
-                        let max_day = traffic.get().recent_days.iter().fold(0.0_f64, |acc, d| {
-                            let total =
-                                d.upload_bytes.saturating_add(d.download_bytes).max(0) as f64;
-                            acc.max(total)
-                        });
-                        Some(Scale::Linear {
-                            domain: Some([0.0, (max_day * 1.15).max(1024.0)]),
-                            reverse: false,
-                        })
-                    })
-                    .child(
-                        grid()
-                            .ticks(Some(3))
-                            .stroke_color(move || theme().border.opacity(0.55))
-                            .stroke_width(px(1.0)),
-                    )
-                    .child(
-                        bar()
-                            .value(Some(RowAccessor::from("proxied")))
-                            .stack(Some("daily".into()))
-                            .corner_radii(top_radii)
-                            .fill_color(move || theme().primary)
-                            .stroke_none(),
-                    )
-                    .child(
-                        bar()
-                            .value(Some(RowAccessor::from("direct")))
-                            .stack(Some("daily".into()))
-                            .corner_radii(top_radii)
-                            .fill_color(move || {
-                                theme()
-                                    .color("success")
-                                    .unwrap_or(theme().secondary_foreground)
-                                    .opacity(0.75)
-                            })
-                            .stroke_none(),
-                    ),
-            ),
-        )
-        .child(
             view()
+                .h(px(BAR_AREA_H + 22.0))
+                .w_full()
                 .flex_row()
-                .items_center()
-                .justify_between()
-                .px_2()
+                .items_end()
+                .gap_2()
+                .pt_2()
+                .border_t(px(1.0))
+                .border_color(move || theme().border.opacity(0.32_f32))
                 .child(each(
-                    move || {
-                        let days = traffic.get().recent_days;
-                        if days.is_empty() {
-                            (1..=7).map(|i| format!("D-{i}")).collect::<Vec<_>>()
-                        } else {
-                            days.into_iter()
-                                .map(|d| d.date.get(5..).unwrap_or(&d.date).to_owned())
-                                .collect()
-                        }
-                    },
-                    |label| label.clone(),
+                    normalized,
+                    |(label, p_h, d_h)| format!("{label}:{:.1}:{:.1}", p_h, d_h),
                     |item, _| {
-                        text(move || item.get())
-                            .text_size(px(11.0))
-                            .text_color(move || theme().muted_foreground)
+                        let (label, p_h, d_h) = item.get_untracked();
+                        let min_vis = |v: f32| if v > 0.5 { v.max(4.0) } else { 0.0 };
+                        let ph = min_vis(p_h);
+                        let dh = min_vis(d_h);
+                        view()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .flex_col()
+                            .items_center()
+                            .justify_end()
+                            .gap_1()
+                            .child(
+                                view()
+                                    .w(px(22.0))
+                                    .h(px(BAR_AREA_H))
+                                    .flex_col()
+                                    .justify_end()
+                                    .items_center()
+                                    .rounded(px(5.0))
+                                    .bg(move || theme().muted.opacity(0.35_f32))
+                                    .overflow_hidden()
+                                    .child(when(
+                                        move || dh > 0.0,
+                                        move || {
+                                            view().w_full().h(px(dh)).bg(move || {
+                                                theme()
+                                                    .color("success")
+                                                    .unwrap_or(theme().secondary_foreground)
+                                                    .opacity(0.78_f32)
+                                            })
+                                        },
+                                    ))
+                                    .child(when(
+                                        move || ph > 0.0,
+                                        move || {
+                                            view().w_full().h(px(ph)).bg(move || theme().primary)
+                                        },
+                                    )),
+                            )
+                            .child(
+                                text(label)
+                                    .text_size(px(11.0))
+                                    .text_color(move || theme().muted_foreground),
+                            )
                     },
                 )),
         )

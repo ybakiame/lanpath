@@ -1,0 +1,208 @@
+//! 移动端高密度交互组件：顶栏纯图标按钮、紧凑筛选胶囊、行内操作胶囊与居中空态视图。
+
+use nsh_base::{button, theme};
+use nsh_core::prelude::*;
+
+use crate::ui::Tone;
+use crate::ui_motion::{FAST_MS, INSTANT_MS, PRESS_SCALE_COMPACT, duration, vector_icon};
+
+/// 40×40dp 无底色圆形图标按钮（供顶栏搜索、清空、排序、刷新、新增等高频操作使用）。
+pub fn icon_button(
+    test_id: &'static str,
+    icon: &'static str,
+    a11y: impl Fn() -> String + 'static,
+    active: impl Fn() -> bool + Clone + 'static,
+    on_press: impl Fn() + 'static,
+) -> AnyElement {
+    let active_bg = active.clone();
+    button()
+        .test_id(test_id)
+        .accessibility_label(move || Some(SharedString::from(a11y())))
+        .on_press(on_press)
+        .size(px(40.0))
+        .flex_none()
+        .rounded_full()
+        .items_center()
+        .justify_center()
+        .bg(move || {
+            if active_bg() {
+                theme().primary.opacity(0.16_f32)
+            } else {
+                theme().background.opacity(0.0_f32)
+            }
+        })
+        .transition_transform()
+        .transition_colors()
+        .duration(move || duration(INSTANT_MS))
+        .active(|s| {
+            s.scale(if reduce_motion() {
+                1.0
+            } else {
+                PRESS_SCALE_COMPACT
+            })
+            .bg(move || theme().accent.opacity(0.45_f32))
+        })
+        .child(vector_icon(icon, 20.0, move || {
+            if active() {
+                theme().primary
+            } else {
+                theme().foreground
+            }
+        }))
+        .into_element()
+}
+
+/// 34dp 紧凑胶囊筛选标签（用于连接过滤条、日志分类条、代理分组横条等高密度场景）。
+pub fn compact_chip(
+    test_id: &'static str,
+    selected: impl Fn() -> bool + Clone + 'static,
+    label: impl Fn() -> String + 'static,
+    on_press: impl Fn() + 'static,
+) -> AnyElement {
+    let sel_bg = selected.clone();
+    let sel_border = selected.clone();
+    button()
+        .test_id(test_id)
+        .on_press(on_press)
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .min_h(px(34.0))
+        .px(px(13.0))
+        .py(px(6.0))
+        .rounded_full()
+        .border(px(1.0))
+        .border_color(move || {
+            if sel_border() {
+                theme().primary.opacity(0.45_f32)
+            } else {
+                theme().border.opacity(0.28_f32)
+            }
+        })
+        .bg(move || {
+            if sel_bg() {
+                theme().primary.opacity(0.18_f32)
+            } else {
+                theme().card
+            }
+        })
+        .transition_colors()
+        .duration(move || duration(FAST_MS))
+        .active(|s| s.bg(move || theme().accent.opacity(0.55_f32)))
+        .child(
+            text(label)
+                .text_size(px(13.0))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(move || {
+                    if selected() {
+                        theme().primary
+                    } else {
+                        theme().muted_foreground
+                    }
+                }),
+        )
+        .into_element()
+}
+
+/// 34dp 紧凑行内操作胶囊按钮（替代列表行内厚重 48dp 大按钮，显著提升单屏可读密度）。
+pub fn compact_action(
+    test_id: &'static str,
+    tone: Tone,
+    label: impl Fn() -> String + 'static,
+    disabled: impl Fn() -> bool + Clone + 'static,
+    on_press: impl Fn() + 'static,
+) -> AnyElement {
+    let disabled_op = disabled.clone();
+    let bg = move || match tone {
+        Tone::Primary => theme().primary,
+        Tone::Danger => theme().destructive.opacity(0.16_f32),
+        Tone::Success => theme()
+            .color("success")
+            .unwrap_or(theme().primary)
+            .opacity(0.16_f32),
+        Tone::Warning => theme()
+            .color("warning")
+            .unwrap_or(theme().secondary)
+            .opacity(0.16_f32),
+        Tone::Neutral => theme().secondary,
+    };
+    let fg = move || match tone {
+        Tone::Primary => theme().primary_foreground,
+        Tone::Danger => theme().destructive,
+        Tone::Success => theme().color("success").unwrap_or(theme().primary),
+        Tone::Warning => theme().color("warning").unwrap_or(theme().foreground),
+        Tone::Neutral => theme().secondary_foreground,
+    };
+    button()
+        .test_id(test_id)
+        .disabled(disabled)
+        .on_press(on_press)
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .min_h(px(34.0))
+        .px(px(11.0))
+        .py(px(5.0))
+        .rounded(px(10.0))
+        .bg(bg)
+        .transition_transform()
+        .transition_colors()
+        .duration(move || duration(INSTANT_MS))
+        .active(|s| {
+            s.scale(if reduce_motion() {
+                1.0
+            } else {
+                PRESS_SCALE_COMPACT
+            })
+            .bg(move || theme().accent.opacity(0.6_f32))
+        })
+        .opacity(move || if disabled_op() { 0.42_f32 } else { 1.0_f32 })
+        .child(
+            text(label)
+                .text_size(px(12.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(fg),
+        )
+        .into_element()
+}
+
+/// 居中极简空态展示：柔和圆形图标徽章 + 标题 + 可选引导说明。
+pub fn empty_state(
+    test_id: &'static str,
+    icon: &'static str,
+    title: impl Fn() -> String + 'static,
+    hint: Option<Box<dyn Fn() -> String>>,
+) -> AnyElement {
+    let mut box_el = view()
+        .test_id(test_id)
+        .w_full()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap_3()
+        .py(px(56.0))
+        .px_6()
+        .child(
+            view()
+                .size(px(64.0))
+                .rounded_full()
+                .items_center()
+                .justify_center()
+                .bg(move || theme().primary.opacity(0.12_f32))
+                .child(vector_icon(icon, 26.0, move || theme().primary)),
+        )
+        .child(
+            text(title)
+                .text_size(px(15.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(move || theme().foreground),
+        );
+    if let Some(hint_fn) = hint {
+        box_el = box_el.child(
+            text(hint_fn)
+                .text_size(px(13.0))
+                .text_color(move || theme().muted_foreground),
+        );
+    }
+    box_el.into_element()
+}

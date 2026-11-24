@@ -15,6 +15,8 @@ use crate::theme::AppLanguage;
 use crate::ui::{
     Tone, card, danger_button, pill, primary_button, secondary_button, show_toast, text_field,
 };
+use crate::ui_compact::{compact_action, empty_state};
+use crate::ui_motion::ICON_FILE_TEXT;
 use crate::ui_overlays::mobile_modal;
 
 #[derive(Clone, Copy)]
@@ -54,8 +56,9 @@ pub fn subscriptions_section(app: MobileState) -> AnyElement {
                     .text_size(px(14.0))
                     .text_color(move || theme().muted_foreground),
                 )
-                .child(primary_button(
+                .child(compact_action(
                     "mobile-sub-add-toggle",
+                    Tone::Primary,
                     || t!("subscriptions.add"),
                     || false,
                     move || {
@@ -69,19 +72,12 @@ pub fn subscriptions_section(app: MobileState) -> AnyElement {
         .child(when(
             move || app.subscriptions.get().is_empty(),
             || {
-                card()
-                    .test_id("mobile-subs-empty")
-                    .child(
-                        text(|| t!("subscriptions.empty"))
-                            .text_size(px(17.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(move || theme().foreground),
-                    )
-                    .child(
-                        text(|| t!("subscriptions.empty_hint"))
-                            .text_size(px(14.0))
-                            .text_color(move || theme().muted_foreground),
-                    )
+                empty_state(
+                    "mobile-subs-empty",
+                    ICON_FILE_TEXT,
+                    || t!("subscriptions.empty"),
+                    Some(Box::new(|| t!("subscriptions.empty_hint"))),
+                )
             },
         ))
         .child(each(
@@ -290,21 +286,23 @@ fn subscription_card(
         .child(
             view()
                 .flex_row()
-                .gap_2()
+                .gap(px(6.0))
                 .child(when(
                     move || !row_sig.get().is_active,
                     move || {
                         let name = name_for_activate.clone();
-                        view().flex_1().child(primary_button(
+                        view().flex_1().child(compact_action(
                             "mobile-sub-activate",
+                            Tone::Primary,
                             || t!("subscriptions.set_active"),
                             || false,
                             move || activate_subscription(app, id, &name),
                         ))
                     },
                 ))
-                .child(view().flex_1().child(secondary_button(
+                .child(view().flex_1().child(compact_action(
                     "mobile-sub-refresh",
+                    Tone::Neutral,
                     move || {
                         if app.refreshing_sub_id.get() == Some(id) {
                             t!("common.loading")
@@ -315,8 +313,9 @@ fn subscription_card(
                     move || app.refreshing_sub_id.get().is_some(),
                     move || refresh_subscription(app, id),
                 )))
-                .child(secondary_button(
+                .child(compact_action(
                     "mobile-sub-edit",
+                    Tone::Neutral,
                     || t!("subscriptions.edit"),
                     || false,
                     move || {
@@ -326,8 +325,9 @@ fn subscription_card(
                         page.form_open.set(true);
                     },
                 ))
-                .child(danger_button(
+                .child(compact_action(
                     "mobile-sub-delete",
+                    Tone::Danger,
                     || t!("common.delete"),
                     || false,
                     move || page.confirm_delete.set(Some((id, name_for_del.clone()))),

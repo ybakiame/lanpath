@@ -7,10 +7,9 @@ use nsh_core::prelude::*;
 
 use crate::app_state::MobileState;
 use crate::rules_form::add_rule_form;
-use crate::ui::{
-    Tone, card, danger_button, mobile_switch, pill, primary_button, secondary_button, show_toast,
-    text_field,
-};
+use crate::ui::{Tone, card, mobile_switch, pill, show_toast, text_field};
+use crate::ui_compact::{compact_action, empty_state};
+use crate::ui_motion::ICON_RULES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DraftMatch {
@@ -72,7 +71,7 @@ pub fn rules_section(app: MobileState) -> AnyElement {
 
     view()
         .flex_col()
-        .gap_4()
+        .gap_3()
         .child(
             card()
                 .test_id("mobile-rules-header")
@@ -83,13 +82,15 @@ pub fn rules_section(app: MobileState) -> AnyElement {
                         .justify_between()
                         .gap_2()
                         .child(
-                            text(|| t!("more.rules.title"))
-                                .text_size(px(17.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(move || theme().foreground),
+                            text(|| t!("more.rules.hint"))
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .text_size(px(12.5))
+                                .text_color(move || theme().muted_foreground),
                         )
-                        .child(primary_button(
+                        .child(compact_action(
                             "mobile-rule-add-toggle",
+                            Tone::Primary,
                             || t!("more.rules.add"),
                             || false,
                             move || {
@@ -100,11 +101,6 @@ pub fn rules_section(app: MobileState) -> AnyElement {
                                 ui.form_open.set(true);
                             },
                         )),
-                )
-                .child(
-                    text(|| t!("more.rules.hint"))
-                        .text_size(px(13.5))
-                        .text_color(move || theme().muted_foreground),
                 )
                 .child(when(
                     move || !ui.items.get().is_empty(),
@@ -125,10 +121,11 @@ pub fn rules_section(app: MobileState) -> AnyElement {
         .child(when(
             move || ui.items.get().is_empty(),
             || {
-                card().test_id("mobile-rules-empty").child(
-                    text(|| t!("more.rules.empty"))
-                        .text_size(px(14.5))
-                        .text_color(move || theme().muted_foreground),
+                empty_state(
+                    "mobile-rules-empty",
+                    ICON_RULES,
+                    || t!("more.rules.empty"),
+                    None,
                 )
             },
         ))
@@ -152,6 +149,8 @@ fn rule_card(
     let id_del = initial.id;
 
     card()
+        .p(px(12.0))
+        .gap(px(8.0))
         .child(
             view()
                 .flex_row()
@@ -162,7 +161,7 @@ fn rule_card(
                     view()
                         .flex_row()
                         .items_center()
-                        .gap_2()
+                        .gap(px(6.0))
                         .child(pill(Tone::Neutral, move || {
                             match_type_label(&row_sig.get().2.match_type)
                         }))
@@ -179,7 +178,7 @@ fn rule_card(
         )
         .child(
             text(move || row_sig.get().2.target)
-                .text_size(px(15.5))
+                .text_size(px(14.5))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(move || theme().foreground),
         )
@@ -191,22 +190,25 @@ fn rule_card(
                 .child(
                     view()
                         .flex_row()
-                        .gap_2()
-                        .child(secondary_button(
+                        .gap(px(6.0))
+                        .child(compact_action(
                             "mobile-rule-move-up",
+                            Tone::Neutral,
                             || "↑".into(),
                             move || idx == 0,
                             move || move_rule(app, ui, &id_up, -1),
                         ))
-                        .child(secondary_button(
+                        .child(compact_action(
                             "mobile-rule-move-down",
+                            Tone::Neutral,
                             || "↓".into(),
                             move || idx + 1 >= total,
                             move || move_rule(app, ui, &id_down, 1),
                         )),
                 )
-                .child(danger_button(
+                .child(compact_action(
                     "mobile-rule-delete",
+                    Tone::Danger,
                     || t!("common.delete"),
                     || false,
                     move || remove_rule(app, ui, &id_del),

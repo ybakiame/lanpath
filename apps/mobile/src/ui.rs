@@ -95,16 +95,16 @@ pub fn subpage_header(
         .into_element()
 }
 
-/// 移动端卡片容器（柔和层级表面 + 极细边界，消除厚重线框感）。
+/// 移动端卡片容器（高密度紧凑内边距 + 柔和层级表面 + 极细边界）。
 pub fn card() -> View {
     view()
         .flex_col()
-        .gap_3()
-        .p_4()
-        .rounded(px(20.0))
+        .gap(px(10.0))
+        .p(px(14.0))
+        .rounded(px(18.0))
         .bg(move || theme().card)
         .border(px(1.0))
-        .border_color(move || theme().border.opacity(0.32_f32))
+        .border_color(move || theme().border.opacity(0.30_f32))
 }
 
 /// 状态胶囊徽章。

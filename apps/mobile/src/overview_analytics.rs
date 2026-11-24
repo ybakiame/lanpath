@@ -1,139 +1,58 @@
-//! 移动端概览页数据可视化面板（对齐桌面端 `overview_view/analytics.rs`）：
-//! 使用 NSH 原生 `Plot` 展示实时流量速率曲线与近 7 日堆叠柱状图，并组合今日比例环形图。
+//! 移动端概览页高密度数据可视化面板：
+//! - 2 列实时遥测卡（活跃连接快览 + 单通道原生 `Canvas` 迷你速率面积折线图）；
+//! - 紧凑型今日代理/直连比例环形卡（`Memo` 隔离，仅在 `today` 变化时重绘）；
+//! - 纯原生 Flex `View` 硬件合成近 7 日堆叠柱状图（彻底消除 `Plot` 滚动掉帧）。
 
-use nsh_base::plot::{BandScale, BarCornerRadii, Curve, Scale, area, bar, grid, line, plot};
-use nsh_base::theme;
-use nsh_core::element::{RowAccessor, Rows};
+use lanpath_client::DailyTotalRow;
+use nsh_base::{button, theme};
+use nsh_core::canvas::{LineCap, LineJoin};
 use nsh_core::prelude::*;
 
-use crate::app_state::{MobileState, MoreSection};
+use crate::app_state::{MobileState, MoreSection, VpnUiPhase};
 use crate::format::{format_bytes, format_rate};
-use crate::overview_ratio::{legend_dot, proxy_ratio_card};
-use crate::telemetry::TrafficSnapshot;
-use crate::ui::{card, secondary_button};
+use crate::overview_ratio::proxy_ratio_card;
+use crate::telemetry::{TrafficPoint, TrafficSnapshot};
+use crate::ui::card;
+use crate::ui_motion::{ICON_ACTIVITY, ICON_SIGNAL, INSTANT_MS, duration, vector_icon};
 
 pub fn analytics_section(state: MobileState) -> AnyElement {
     let traffic = state.traffic;
+    let history_memo = computed(move || traffic.get().history);
+    let today_memo = computed(move || traffic.get().today);
+    let days_memo = computed(move || traffic.get().recent_days);
+
     view()
         .flex_col()
-        .gap_4()
-        .child(realtime_traffic_card(state, traffic))
-        .child(proxy_ratio_card(traffic))
-        .child(daily_usage_card(traffic))
-        .into_element()
-}
-
-fn realtime_traffic_card(state: MobileState, traffic: Signal<TrafficSnapshot>) -> AnyElement {
-    card()
-        .test_id("mobile-overview-traffic-chart")
+        .gap_3()
         .child(
             view()
                 .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    view()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            text(|| t!("overview.analytics.traffic_title"))
-                                .text_size(px(16.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(move || theme().foreground),
-                        )
-                        .child(
-                            text(move || {
-                                let snap = traffic.get();
-                                t!(
-                                    "overview.analytics.traffic_live",
-                                    down = format_rate(snap.down_bps),
-                                    up = format_rate(snap.up_bps)
-                                )
-                            })
-                            .text_size(px(12.5))
-                            .text_color(move || theme().muted_foreground),
-                        ),
-                )
-                .child(secondary_button(
-                    "mobile-overview-analytics-conns",
-                    || t!("overview.view_connections"),
-                    || false,
-                    move || state.open_more(MoreSection::Connections),
-                )),
+                .gap(px(10.0))
+                .child(active_connections_tile(state, traffic))
+                .child(realtime_speed_tile(traffic, history_memo)),
         )
-        .child(
-            view().h(px(136.0)).w_full().child(
-                plot()
-                    .w_full()
-                    .h_full()
-                    .interactive(false)
-                    .data(move || {
-                        let history = traffic.get().history;
-                        let n = history.len().max(2);
-                        let downs: Vec<f64> = history.iter().map(|p| p.down_bps).collect();
-                        let ups: Vec<f64> = history.iter().map(|p| p.up_bps).collect();
-                        Rows::from_columns(n, [("down".into(), downs), ("up".into(), ups)])
-                    })
-                    .x_scale(Some(Scale::Point { reverse: false }))
-                    .y_scale(move || {
-                        let max_val = traffic
-                            .get()
-                            .history
-                            .iter()
-                            .fold(0.0_f64, |acc, p| acc.max(p.down_bps).max(p.up_bps));
-                        Some(Scale::Linear {
-                            domain: Some([0.0, (max_val * 1.15).max(1024.0)]),
-                            reverse: false,
-                        })
-                    })
-                    .child(
-                        grid()
-                            .ticks(Some(3))
-                            .stroke_color(move || theme().border.opacity(0.6))
-                            .stroke_width(px(1.0)),
-                    )
-                    .child(
-                        area()
-                            .y1(Some(RowAccessor::from("down")))
-                            .curve(Curve::Linear)
-                            .fill_color(move || theme().primary.opacity(0.16))
-                            .stroke_none(),
-                    )
-                    .child(
-                        line()
-                            .y(Some(RowAccessor::from("down")))
-                            .curve(Curve::Linear)
-                            .stroke_color(move || theme().primary)
-                            .stroke_width(px(2.0)),
-                    )
-                    .child(
-                        area()
-                            .y1(Some(RowAccessor::from("up")))
-                            .curve(Curve::Linear)
-                            .fill_color(move || {
-                                theme()
-                                    .color("success")
-                                    .unwrap_or(theme().accent_foreground)
-                                    .opacity(0.14)
-                            })
-                            .stroke_none(),
-                    )
-                    .child(
-                        line()
-                            .y(Some(RowAccessor::from("up")))
-                            .curve(Curve::Linear)
-                            .stroke_color(move || {
-                                theme()
-                                    .color("success")
-                                    .unwrap_or(theme().accent_foreground)
-                            })
-                            .stroke_width(px(1.75)),
-                    ),
-            ),
-        )
+        .child(proxy_ratio_card(today_memo))
+        .child(daily_usage_card(days_memo))
+        .into_element()
+}
+
+fn active_connections_tile(state: MobileState, traffic: Signal<TrafficSnapshot>) -> AnyElement {
+    button()
+        .test_id("mobile-overview-analytics-conns")
+        .on_press(move || state.open_more(MoreSection::Connections))
+        .flex_1()
+        .min_w(px(0.0))
+        .p(px(14.0))
+        .rounded(px(18.0))
+        .bg(move || theme().card)
+        .border(px(1.0))
+        .border_color(move || theme().border.opacity(0.30_f32))
+        .transition_colors()
+        .duration(move || duration(INSTANT_MS))
+        .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
+        .flex_col()
+        .justify_between()
+        .gap_2()
         .child(
             view()
                 .flex_row()
@@ -144,43 +63,221 @@ fn realtime_traffic_card(state: MobileState, traffic: Signal<TrafficSnapshot>) -
                     view()
                         .flex_row()
                         .items_center()
-                        .gap_4()
-                        .child(legend_dot(
-                            move || theme().primary,
-                            || t!("overview.analytics.download"),
-                        ))
-                        .child(legend_dot(
-                            move || {
-                                theme()
-                                    .color("success")
-                                    .unwrap_or(theme().accent_foreground)
-                            },
-                            || t!("overview.analytics.upload"),
-                        )),
+                        .gap(px(6.0))
+                        .child(vector_icon(ICON_ACTIVITY, 16.0, move || theme().primary))
+                        .child(
+                            text(|| t!("more.connections.kpi_active"))
+                                .text_size(px(13.0))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(move || theme().muted_foreground),
+                        ),
+                )
+                .child(
+                    text("›")
+                        .text_size(px(16.0))
+                        .text_color(move || theme().muted_foreground),
+                ),
+        )
+        .child(
+            view()
+                .flex_col()
+                .gap(px(2.0))
+                .child(
+                    text(move || traffic.get().active_count.to_string())
+                        .text_size(px(24.0))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(move || theme().foreground),
                 )
                 .child(
                     text(move || {
-                        t!(
-                            "overview.analytics.active_conns_count",
-                            count = traffic.get().active_count
-                        )
+                        let snap = traffic.get();
+                        if state.phase.get() == VpnUiPhase::Connected {
+                            format!(
+                                "↑{} · ↓{}",
+                                format_bytes(snap.active_upload_total),
+                                format_bytes(snap.active_download_total)
+                            )
+                        } else {
+                            t!(
+                                "more.connections.kpi_today_conns",
+                                count = snap.today.connection_count
+                            )
+                        }
                     })
-                    .text_size(px(12.0))
-                    .text_color(move || theme().muted_foreground),
+                    .text_size(px(11.5))
+                    .text_color(move || theme().muted_foreground)
+                    .truncate(),
                 ),
+        )
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .gap(px(5.0))
+                .pt_1()
+                .children((0..10).map(move |idx| {
+                    view().size(px(5.0)).rounded_full().bg(move || {
+                        let active = traffic.get().active_count;
+                        let lit = active.min(10);
+                        if idx < lit {
+                            theme().primary
+                        } else {
+                            theme().muted_foreground.opacity(0.24_f32)
+                        }
+                    })
+                })),
         )
         .into_element()
 }
 
-fn daily_usage_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
-    let mut band = BandScale::default();
-    band.padding_inner = Percentage(0.32);
-    band.padding_outer = Percentage(0.14);
-    let band_scale = Scale::Band(band);
+fn realtime_speed_tile(
+    traffic: Signal<TrafficSnapshot>,
+    history_memo: Memo<Vec<TrafficPoint>>,
+) -> AnyElement {
+    card()
+        .test_id("mobile-overview-traffic-chart")
+        .flex_1()
+        .min_w(px(0.0))
+        .justify_between()
+        .gap_2()
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .gap(px(6.0))
+                .child(vector_icon(ICON_SIGNAL, 16.0, move || theme().primary))
+                .child(
+                    text(|| t!("overview.analytics.traffic_title"))
+                        .text_size(px(13.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(move || theme().muted_foreground)
+                        .truncate(),
+                ),
+        )
+        .child(
+            view()
+                .flex_col()
+                .gap(px(2.0))
+                .child(
+                    text(move || format_rate(traffic.get().down_bps))
+                        .text_size(px(20.0))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(move || theme().foreground)
+                        .truncate(),
+                )
+                .child(
+                    text(move || format!("↑ {}", format_rate(traffic.get().up_bps)))
+                        .text_size(px(11.5))
+                        .text_color(move || theme().muted_foreground)
+                        .truncate(),
+                ),
+        )
+        .child(mini_sparkline_canvas(history_memo))
+        .into_element()
+}
 
-    let mut top_radii = BarCornerRadii::default();
-    top_radii.top_left = px(4.0);
-    top_radii.top_right = px(4.0);
+/// 轻量单通道原生 `Canvas` 迷你速率图：零 `Plot` 布局树与样条开销，滚动无掉帧。
+fn mini_sparkline_canvas(history_memo: Memo<Vec<TrafficPoint>>) -> AnyElement {
+    const H: f32 = 46.0;
+    view()
+        .w_full()
+        .h(px(H))
+        .overflow_hidden()
+        .child(
+            canvas(move || {
+                let pts = history_memo.get();
+                let w = ((window().width.0 - 24.0 - 10.0) * 0.5 - 28.0).max(96.0);
+                let pad_y = 4.0_f32;
+                let usable_h = H - pad_y * 2.0;
+                let max_val = pts
+                    .iter()
+                    .fold(0.0_f64, |acc, p| acc.max(p.down_bps).max(p.up_bps));
+                let scale_max = (max_val * 1.15).max(1024.0);
+
+                let t = theme();
+                let base_line = color(t.border.opacity(0.28_f32));
+                let down_stroke = color(t.primary);
+                let down_fill = color(t.primary.opacity(0.18_f32));
+                let up_stroke = color(t.color("success").unwrap_or(t.accent_foreground));
+
+                let mut p = Painter::new()
+                    .begin_path()
+                    .move_to(0.0_f32, H - 1.0)
+                    .line_to(w, H - 1.0)
+                    .line_width(1.0_f32)
+                    .stroke_color(base_line)
+                    .stroke();
+
+                if pts.len() < 2 {
+                    return p;
+                }
+                let step_x = w / (pts.len() - 1) as f32;
+                let map_y = |v: f64| -> f32 {
+                    let norm = (v / scale_max).clamp(0.0, 1.0) as f32;
+                    pad_y + usable_h * (1.0 - norm)
+                };
+
+                p = p.begin_path().move_to(0.0_f32, H);
+                for (i, pt) in pts.iter().enumerate() {
+                    p = p.line_to(i as f32 * step_x, map_y(pt.down_bps));
+                }
+                p = p.line_to(w, H).close_path().fill_color(down_fill).fill();
+
+                p = p.begin_path().move_to(0.0_f32, map_y(pts[0].down_bps));
+                for (i, pt) in pts.iter().enumerate().skip(1) {
+                    p = p.line_to(i as f32 * step_x, map_y(pt.down_bps));
+                }
+                p = p
+                    .line_width(1.8_f32)
+                    .line_cap(LineCap::Round)
+                    .line_join(LineJoin::Round)
+                    .stroke_color(down_stroke)
+                    .stroke();
+
+                if pts.iter().any(|pt| pt.up_bps > 0.0) {
+                    p = p.begin_path().move_to(0.0_f32, map_y(pts[0].up_bps));
+                    for (i, pt) in pts.iter().enumerate().skip(1) {
+                        p = p.line_to(i as f32 * step_x, map_y(pt.up_bps));
+                    }
+                    p = p
+                        .line_width(1.3_f32)
+                        .line_cap(LineCap::Round)
+                        .line_join(LineJoin::Round)
+                        .stroke_color(up_stroke)
+                        .stroke();
+                }
+                p
+            })
+            .w_full()
+            .h(px(H)),
+        )
+        .into_element()
+}
+
+fn daily_usage_card(days_memo: Memo<Vec<DailyTotalRow>>) -> AnyElement {
+    const BAR_H: f32 = 84.0;
+    let normalized = move || {
+        let days = days_memo.get();
+        if days.is_empty() {
+            return (1..=7)
+                .map(|i| (format!("D-{i}"), 0.0_f32, 0.0_f32))
+                .collect::<Vec<_>>();
+        }
+        let max_total = days.iter().fold(1024.0_f64, |acc, d| {
+            let total = d.upload_bytes.saturating_add(d.download_bytes).max(0) as f64;
+            acc.max(total)
+        });
+        days.into_iter()
+            .map(|d| {
+                let label = d.date.get(5..).unwrap_or(&d.date).to_owned();
+                let proxied = d.proxied_bytes.max(0) as f64;
+                let direct = d.direct_bytes.max(0) as f64;
+                let p_h = ((proxied / max_total) as f32 * (BAR_H - 6.0)).clamp(0.0, BAR_H);
+                let d_h = ((direct / max_total) as f32 * (BAR_H - 6.0)).clamp(0.0, BAR_H);
+                (label, p_h, d_h)
+            })
+            .collect()
+    };
 
     card()
         .test_id("mobile-overview-daily-chart")
@@ -192,113 +289,78 @@ fn daily_usage_card(traffic: Signal<TrafficSnapshot>) -> AnyElement {
                 .gap_2()
                 .child(
                     text(|| t!("overview.analytics.daily_title"))
-                        .text_size(px(16.0))
+                        .text_size(px(14.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(move || theme().foreground),
                 )
                 .child(
                     text(move || {
-                        let sum: u64 = traffic
+                        let sum: u64 = days_memo
                             .get()
-                            .recent_days
                             .iter()
                             .map(|d| d.upload_bytes.saturating_add(d.download_bytes).max(0) as u64)
                             .sum();
                         t!("overview.analytics.daily_total", size = format_bytes(sum))
                     })
-                    .text_size(px(12.5))
+                    .text_size(px(12.0))
                     .text_color(move || theme().muted_foreground),
                 ),
         )
         .child(
-            view().h(px(128.0)).w_full().child(
-                plot()
-                    .w_full()
-                    .h_full()
-                    .interactive(false)
-                    .data(move || {
-                        let days = traffic.get().recent_days;
-                        if days.is_empty() {
-                            return Rows::from_columns(
-                                7,
-                                [
-                                    ("proxied".into(), vec![0.0; 7]),
-                                    ("direct".into(), vec![0.0; 7]),
-                                ],
-                            );
-                        }
-                        let proxied: Vec<f64> =
-                            days.iter().map(|d| d.proxied_bytes.max(0) as f64).collect();
-                        let direct: Vec<f64> =
-                            days.iter().map(|d| d.direct_bytes.max(0) as f64).collect();
-                        Rows::from_columns(
-                            days.len(),
-                            [("proxied".into(), proxied), ("direct".into(), direct)],
-                        )
-                    })
-                    .x_scale(Some(band_scale))
-                    .y_scale(move || {
-                        let max_day = traffic.get().recent_days.iter().fold(0.0_f64, |acc, d| {
-                            let total =
-                                d.upload_bytes.saturating_add(d.download_bytes).max(0) as f64;
-                            acc.max(total)
-                        });
-                        Some(Scale::Linear {
-                            domain: Some([0.0, (max_day * 1.15).max(1024.0)]),
-                            reverse: false,
-                        })
-                    })
-                    .child(
-                        grid()
-                            .ticks(Some(3))
-                            .stroke_color(move || theme().border.opacity(0.55))
-                            .stroke_width(px(1.0)),
-                    )
-                    .child(
-                        bar()
-                            .value(Some(RowAccessor::from("proxied")))
-                            .stack(Some("daily".into()))
-                            .corner_radii(top_radii)
-                            .fill_color(move || theme().primary)
-                            .stroke_none(),
-                    )
-                    .child(
-                        bar()
-                            .value(Some(RowAccessor::from("direct")))
-                            .stack(Some("daily".into()))
-                            .corner_radii(top_radii)
-                            .fill_color(move || {
-                                theme()
-                                    .color("success")
-                                    .unwrap_or(theme().secondary_foreground)
-                                    .opacity(0.75)
-                            })
-                            .stroke_none(),
-                    ),
-            ),
-        )
-        .child(
             view()
+                .h(px(BAR_H + 22.0))
+                .w_full()
                 .flex_row()
-                .items_center()
-                .justify_between()
-                .px_1()
+                .items_end()
+                .gap_2()
+                .pt_1()
                 .child(each(
-                    move || {
-                        let days = traffic.get().recent_days;
-                        if days.is_empty() {
-                            (1..=7).map(|i| format!("D-{i}")).collect::<Vec<_>>()
-                        } else {
-                            days.into_iter()
-                                .map(|d| d.date.get(5..).unwrap_or(&d.date).to_owned())
-                                .collect()
-                        }
-                    },
-                    |label| label.clone(),
+                    normalized,
+                    |(label, p_h, d_h)| format!("{label}:{:.1}:{:.1}", p_h, d_h),
                     |item, _| {
-                        text(move || item.get())
-                            .text_size(px(11.0))
-                            .text_color(move || theme().muted_foreground)
+                        let (label, p_h, d_h) = item.get_untracked();
+                        let vis = |v: f32| if v > 0.5 { v.max(4.0) } else { 0.0 };
+                        let ph = vis(p_h);
+                        let dh = vis(d_h);
+                        view()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .flex_col()
+                            .items_center()
+                            .justify_end()
+                            .gap_1()
+                            .child(
+                                view()
+                                    .w(px(18.0))
+                                    .h(px(BAR_H))
+                                    .flex_col()
+                                    .justify_end()
+                                    .rounded(px(5.0))
+                                    .bg(move || theme().muted.opacity(0.32_f32))
+                                    .overflow_hidden()
+                                    .child(when(
+                                        move || dh > 0.0,
+                                        move || {
+                                            view().w_full().h(px(dh)).bg(move || {
+                                                theme()
+                                                    .color("success")
+                                                    .unwrap_or(theme().secondary_foreground)
+                                                    .opacity(0.78_f32)
+                                            })
+                                        },
+                                    ))
+                                    .child(when(
+                                        move || ph > 0.0,
+                                        move || {
+                                            view().w_full().h(px(ph)).bg(move || theme().primary)
+                                        },
+                                    )),
+                            )
+                            .child(
+                                text(label)
+                                    .text_size(px(10.5))
+                                    .text_color(move || theme().muted_foreground),
+                            )
                     },
                 )),
         )

@@ -1,13 +1,14 @@
-//! 概览页连接主卡（Hero）：WGSL 氛围光效、模式状态指示、大号状态标题、
-//! 实时会话条与全宽胶囊启停按钮。
+//! 概览页高密度核心启停控制卡：静态微光背景、紧凑状态与运行时间、
+//! 全宽胶囊启停按钮及连接后内联规则/全局/直连三态切换。
 
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 
-use crate::app_state::{MobileState, MoreSection, VpnUiPhase};
-use crate::format::{format_bytes, format_uptime};
+use crate::app_state::{MobileState, VpnUiPhase};
+use crate::format::format_uptime;
 use crate::theme::AppLanguage;
-use crate::ui::{Tone, pill, secondary_button};
+use crate::ui::{Tone, pill};
+use crate::ui_compact::compact_chip;
 use crate::ui_motion::{
     FAST_MS, ICON_PLAY, ICON_SIGNAL, ICON_STOP, PRESS_SCALE, duration, hero_aura_shader,
     vector_icon,
@@ -19,22 +20,22 @@ pub fn vpn_hero_card(state: MobileState) -> impl IntoElement {
         .test_id("mobile-vpn-hero")
         .relative()
         .overflow_hidden()
-        .rounded(px(24.0))
+        .rounded(px(20.0))
         .bg(move || theme().card)
         .border(px(1.0))
         .border_color(move || {
             if running() {
-                theme().primary.opacity(0.45_f32)
+                theme().primary.opacity(0.42_f32)
             } else {
-                theme().border.opacity(0.32_f32)
+                theme().border.opacity(0.30_f32)
             }
         })
         .child(hero_aura_shader(running))
         .child(
             view()
                 .flex_col()
-                .gap_4()
-                .p_5()
+                .gap_3()
+                .p(px(16.0))
                 .child(
                     view()
                         .flex_row()
@@ -42,9 +43,36 @@ pub fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                         .justify_between()
                         .gap_2()
                         .child(
-                            text(|| t!("overview.connection_label"))
-                                .text_size(px(13.5))
-                                .text_color(move || theme().muted_foreground),
+                            view()
+                                .flex_1()
+                                .min_w(px(0.0))
+                                .flex_col()
+                                .gap(px(2.0))
+                                .child(
+                                    text(move || status_title(state.phase.get()))
+                                        .test_id("mobile-vpn-status-title")
+                                        .text_size(px(22.0))
+                                        .font_weight(FontWeight::BOLD)
+                                        .text_color(move || theme().foreground),
+                                )
+                                .child(
+                                    text(move || {
+                                        if running() {
+                                            let zh =
+                                                state.prefs.get().language == AppLanguage::ZhCn;
+                                            t!(
+                                                "overview.uptime",
+                                                duration =
+                                                    format_uptime(state.uptime_secs.get(), zh)
+                                            )
+                                        } else {
+                                            status_subtitle(state.phase.get())
+                                        }
+                                    })
+                                    .text_size(px(12.5))
+                                    .text_color(move || theme().muted_foreground)
+                                    .truncate(),
+                                ),
                         )
                         .child(
                             view()
@@ -63,8 +91,18 @@ pub fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                                     view()
                                         .flex_row()
                                         .items_center()
-                                        .gap_1()
-                                        .child(vector_icon(ICON_SIGNAL, 15.0, move || {
+                                        .gap(px(4.0))
+                                        .px(px(9.0))
+                                        .py(px(4.0))
+                                        .rounded_full()
+                                        .bg(move || {
+                                            if running() {
+                                                theme().primary.opacity(0.16_f32)
+                                            } else {
+                                                theme().muted.opacity(0.65_f32)
+                                            }
+                                        })
+                                        .child(vector_icon(ICON_SIGNAL, 13.0, move || {
                                             if running() {
                                                 theme().primary
                                             } else {
@@ -77,7 +115,7 @@ pub fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                                                 "direct" => t!("proxies.mode.direct"),
                                                 _ => t!("proxies.mode.rule"),
                                             })
-                                            .text_size(px(13.5))
+                                            .text_size(px(12.0))
                                             .font_weight(FontWeight::MEDIUM)
                                             .text_color(move || {
                                                 if running() {
@@ -90,76 +128,35 @@ pub fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                                 ),
                         ),
                 )
-                .child(
+                .child(when(running, move || {
                     view()
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            text(move || status_title(state.phase.get()))
-                                .test_id("mobile-vpn-status-title")
-                                .text_size(px(30.0))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(move || theme().foreground),
-                        )
-                        .child(
-                            text(move || status_subtitle(state.phase.get()))
-                                .text_size(px(14.0))
-                                .text_color(move || theme().muted_foreground),
-                        ),
-                )
-                .child(when(running, move || live_session_strip(state)))
+                        .test_id("mobile-overview-quick-routing")
+                        .flex_row()
+                        .gap_2()
+                        .child(view().flex_1().child(compact_chip(
+                            "mobile-overview-mode-rule",
+                            move || state.live_mode.get() == "rule",
+                            || t!("proxies.mode.rule"),
+                            move || state.switch_live_mode("rule"),
+                        )))
+                        .child(view().flex_1().child(compact_chip(
+                            "mobile-overview-mode-global",
+                            move || state.live_mode.get() == "global",
+                            || t!("proxies.mode.global"),
+                            move || state.switch_live_mode("global"),
+                        )))
+                        .child(view().flex_1().child(compact_chip(
+                            "mobile-overview-mode-direct",
+                            move || state.live_mode.get() == "direct",
+                            || t!("proxies.mode.direct"),
+                            move || state.switch_live_mode("direct"),
+                        )))
+                }))
                 .child(when(running, move || hero_cta_button(state, true)))
                 .child(when(
                     move || !running(),
                     move || hero_cta_button(state, false),
                 )),
-        )
-}
-
-fn live_session_strip(state: MobileState) -> impl IntoElement {
-    view()
-        .flex_col()
-        .gap_2()
-        .p_3()
-        .rounded(px(14.0))
-        .bg(move || theme().background.opacity(0.65_f32))
-        .child(
-            view()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    text(move || {
-                        let zh = state.prefs.get().language == AppLanguage::ZhCn;
-                        t!(
-                            "overview.uptime",
-                            duration = format_uptime(state.uptime_secs.get(), zh)
-                        )
-                    })
-                    .text_size(px(13.5))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(move || theme().foreground),
-                )
-                .child(secondary_button(
-                    "mobile-overview-open-conns",
-                    || t!("overview.view_connections"),
-                    || false,
-                    move || state.open_more(MoreSection::Connections),
-                )),
-        )
-        .child(
-            text(move || {
-                let snap = state.traffic.get();
-                t!(
-                    "overview.live_summary",
-                    count = snap.active_count,
-                    up = format_bytes(snap.active_upload_total),
-                    down = format_bytes(snap.active_download_total)
-                )
-            })
-            .text_size(px(12.5))
-            .text_color(move || theme().muted_foreground),
         )
 }
 
@@ -198,9 +195,9 @@ fn hero_cta_button(state: MobileState, is_stop: bool) -> AnyElement {
             }
         })
         .w_full()
-        .min_h(px(54.0))
+        .min_h(px(48.0))
         .px_5()
-        .py_3()
+        .py(px(11.0))
         .rounded_full()
         .flex_row()
         .items_center()
@@ -227,7 +224,7 @@ fn hero_cta_button(state: MobileState, is_stop: bool) -> AnyElement {
                 })
         })
         .opacity(move || if disabled() { 0.45_f32 } else { 1.0_f32 })
-        .child(vector_icon(icon_path, 18.0, fg_color))
+        .child(vector_icon(icon_path, 16.0, fg_color))
         .child(
             text(move || {
                 if is_stop {
@@ -238,7 +235,7 @@ fn hero_cta_button(state: MobileState, is_stop: bool) -> AnyElement {
                     t!("overview.action.connect")
                 }
             })
-            .text_size(px(16.5))
+            .text_size(px(15.5))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(fg_color),
         )
