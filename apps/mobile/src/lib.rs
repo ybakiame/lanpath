@@ -2,6 +2,8 @@
 
 #[cfg(target_os = "android")]
 mod android_jni;
+mod app_routing_logic;
+mod app_routing_view;
 mod app_state;
 mod backup_section;
 mod connections_cards;
@@ -97,7 +99,10 @@ pub fn App() -> impl IntoElement {
                     move || more_view::more_page(state),
                 )),
         )
-        .child(bottom_nav_bar(state))
+        .child(when(
+            move || !(state.tab.get() == MobileTab::More && state.more_section.get().is_some()),
+            move || bottom_nav_bar(state),
+        ))
         .child(ui::toast_host())
 }
 

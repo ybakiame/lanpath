@@ -28,6 +28,7 @@ pub struct ConnectionsUiState {
     pub upload_total: Signal<u64>,
     pub download_total: Signal<u64>,
     pub loading: Signal<bool>,
+    pub initialized: Signal<bool>,
 }
 
 pub fn connections_section(app: MobileState) -> AnyElement {
@@ -43,11 +44,15 @@ pub fn connections_section(app: MobileState) -> AnyElement {
         upload_total: signal(0),
         download_total: signal(0),
         loading: signal(false),
+        initialized: signal(false),
     };
 
-    refresh_snapshot(app, ui);
+    effect(move || {
+        let _phase = app.phase.get();
+        refresh_snapshot(app, ui);
+    });
     set_interval(Duration::from_millis(1200), move || {
-        if !ui.paused.get() {
+        if app.phase.get() == VpnUiPhase::Connected && !ui.paused.get() {
             refresh_snapshot(app, ui);
         }
     });
@@ -72,7 +77,7 @@ pub fn connections_section(app: MobileState) -> AnyElement {
         .child(kpi_grid(app, ui))
         .child(controls_card(app, ui))
         .child(when(
-            move || filtered().is_empty() && !ui.loading.get(),
+            move || ui.initialized.get() && filtered().is_empty(),
             move || {
                 card().test_id("mobile-connections-empty").child(
                     text(move || {

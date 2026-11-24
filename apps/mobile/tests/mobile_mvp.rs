@@ -192,6 +192,10 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-more-back").unwrap();
     app.press("id:mobile-more-tab-appearance").unwrap();
     app.press("id:mobile-lang-en").unwrap();
+    app.wait_for_within("Appearance & Language", Duration::from_secs(5))
+        .unwrap();
+    // 二级页自动收起底部导航栏，返回「更多」列表后恢复显示。
+    app.press("id:mobile-more-back").unwrap();
     app.wait_for_within("Overview", Duration::from_secs(5))
         .unwrap();
 }

@@ -26,6 +26,7 @@ pub enum MobileTab {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoreSection {
+    AppRouting,
     Rules,
     RuleSets,
     Connections,

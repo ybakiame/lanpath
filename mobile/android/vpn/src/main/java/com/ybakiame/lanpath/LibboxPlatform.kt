@@ -5,7 +5,9 @@ import android.net.ConnectivityManager
 import android.net.IpPrefix
 import android.net.NetworkCapabilities
 import android.net.VpnService
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.system.OsConstants
 import android.util.Log
 import com.ybakiame.lanpath.core.libbox.AutoRedirectHandler
@@ -28,6 +30,7 @@ import com.ybakiame.lanpath.core.libbox.TunOptions
 import com.ybakiame.lanpath.core.libbox.WIFIState
 import com.ybakiame.lanpath.core.libbox.Notification as LibboxNotification
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 
 internal class LibboxPlatform(
@@ -157,6 +160,28 @@ internal class LibboxPlatform(
     owner.userId = -1
     owner.userName = ""
     owner.processPath = ""
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      return owner
+    }
+    try {
+      val connectivity = service.getSystemService(ConnectivityManager::class.java) ?: return owner
+      val uid =
+        connectivity.getConnectionOwnerUid(
+          ipProtocol,
+          InetSocketAddress(InetAddress.getByName(sourceAddress), sourcePort),
+          InetSocketAddress(InetAddress.getByName(destinationAddress), destinationPort),
+        )
+      if (uid != Process.INVALID_UID && uid >= 0) {
+        owner.userId = uid
+        val packages = service.packageManager.getPackagesForUid(uid)?.toList().orEmpty()
+        if (packages.isNotEmpty()) {
+          owner.userName = packages.first()
+          owner.setAndroidPackageNames(StringArray(packages.iterator()))
+        }
+      }
+    } catch (e: Exception) {
+      Log.d("LibboxPlatform", "findConnectionOwner failed: ${e.message}")
+    }
     return owner
   }
 

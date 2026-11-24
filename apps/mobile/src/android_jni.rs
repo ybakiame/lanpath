@@ -9,7 +9,7 @@ use jni::{JNIEnv, JavaVM};
 use lanpath_common::{LanpathError, LanpathResult};
 
 use crate::platform::{
-    MobilePlatform, PickedBackupFile, StartVpnOutcome, VpnStatus, install_platform,
+    InstalledApp, MobilePlatform, PickedBackupFile, StartVpnOutcome, VpnStatus, install_platform,
     record_backup_pick_result, record_vpn_permission_result,
 };
 
@@ -244,6 +244,33 @@ impl MobilePlatform for AndroidBridge {
             result
                 .map(|_| ())
                 .map_err(|err| LanpathError::Client(format!("打开文件选择器失败: {err}")))
+        })
+    }
+
+    fn installed_apps(&self) -> LanpathResult<Vec<InstalledApp>> {
+        self.with_env(|env, bridge| {
+            let result = env.call_method(bridge, "listInstalledApps", "()Ljava/lang/String;", &[]);
+            if let Some(exc) = Self::take_java_exception(env) {
+                return Err(LanpathError::Client(exc));
+            }
+            let obj = result
+                .and_then(|v| v.l())
+                .map_err(|err| LanpathError::Client(format!("读取已安装应用列表失败: {err}")))?;
+            let raw = Self::jstring_to_option(env, obj).unwrap_or_else(|| "[]".to_owned());
+            serde_json::from_str::<Vec<InstalledApp>>(&raw)
+                .map_err(|err| LanpathError::Client(format!("解析应用列表失败: {err}")))
+        })
+    }
+
+    fn request_installed_apps_permission(&self) -> LanpathResult<()> {
+        self.with_env(|env, bridge| {
+            let result = env.call_method(bridge, "requestInstalledAppsPermission", "()V", &[]);
+            if let Some(exc) = Self::take_java_exception(env) {
+                return Err(LanpathError::Client(exc));
+            }
+            result
+                .map(|_| ())
+                .map_err(|err| LanpathError::Client(format!("请求应用列表权限失败: {err}")))
         })
     }
 }

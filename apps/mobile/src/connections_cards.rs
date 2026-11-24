@@ -119,6 +119,7 @@ pub fn refresh_snapshot(app: MobileState, ui: ConnectionsUiState) {
         async move { telemetry::connections_snapshot(&root, running).await },
         move |snap| {
             ui.loading.set(false);
+            ui.initialized.set(true);
             ui.active.set(snap.active);
             ui.closed.set(snap.closed);
             ui.upload_total.set(snap.upload_total);

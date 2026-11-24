@@ -4,6 +4,16 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use lanpath_common::{LanpathError, LanpathResult};
+use serde::Deserialize;
+
+/// Android 已安装应用条目（供应用包名分流选择器展示）。
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct InstalledApp {
+    pub package_name: String,
+    pub label: String,
+    #[serde(default)]
+    pub is_system: bool,
+}
 
 /// VPN 服务的真实运行快照（来自 `VpnController.status()` 与 `Libbox.version()`）。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -65,6 +75,16 @@ pub trait MobilePlatform: Send + Sync {
 
     /// 打开系统文件选择器以选取待恢复的 `.age` 备份文件。
     fn request_pick_backup(&self) -> LanpathResult<()>;
+
+    /// 读取设备已安装应用列表（Android 由 `PackageManager` 提供，非 Android 返回空列表）。
+    fn installed_apps(&self) -> LanpathResult<Vec<InstalledApp>> {
+        Ok(Vec::new())
+    }
+
+    /// 请求读取已安装应用列表权限（适配 MIUI / HyperOS 等国产 ROM 动态权限，或打开系统应用权限页）。
+    fn request_installed_apps_permission(&self) -> LanpathResult<()> {
+        Ok(())
+    }
 }
 
 /// 最近一次系统 VPN 授权回调事件（单调序号便于 UI 轮询感知变化）。

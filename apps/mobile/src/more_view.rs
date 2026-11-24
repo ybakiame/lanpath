@@ -7,6 +7,7 @@ use std::path::Path;
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 
+use crate::app_routing_view::app_routing_section;
 use crate::app_state::{MobileState, MoreSection};
 use crate::backup_section::{BackupUiState, backup_section};
 use crate::connections_view::connections_section;
@@ -88,6 +89,12 @@ fn menu_hub(
             .child(menu_group(
                 || t!("more.group_routing"),
                 vec![
+                    menu_row(
+                        "mobile-more-tab-app-routing",
+                        || t!("more.tabs.app_routing"),
+                        || t!("more.menu.app_routing_desc"),
+                        move || open_section(app, MoreSection::AppRouting),
+                    ),
                     menu_row(
                         "mobile-more-tab-rules",
                         || t!("more.tabs.rules"),
@@ -213,7 +220,9 @@ fn subpage_shell(
                 .gap_3()
                 .px_4()
                 .pt_3()
-                .pb_2()
+                .pb_3()
+                .border_b(px(1.0))
+                .border_color(move || theme().border)
                 .child(secondary_button(
                     "mobile-more-back",
                     || format!("‹ {}", t!("more.back")),
@@ -243,7 +252,11 @@ fn subpage_shell(
                     .flex_col()
                     .gap_4()
                     .p_4()
-                    .pb(px(28.0))
+                    .pb(move || px(28.0) + safe_area().bottom)
+                    .child(when(
+                        move || app.more_section.get() == Some(MoreSection::AppRouting),
+                        move || app_routing_section(app),
+                    ))
                     .child(when(
                         move || app.more_section.get() == Some(MoreSection::Rules),
                         move || rules_section(app),
@@ -282,6 +295,7 @@ fn subpage_shell(
 
 fn section_title(section: MoreSection) -> String {
     match section {
+        MoreSection::AppRouting => t!("more.tabs.app_routing"),
         MoreSection::Rules => t!("more.tabs.rules"),
         MoreSection::RuleSets => t!("more.tabs.rulesets"),
         MoreSection::Connections => t!("more.tabs.connections"),

@@ -3,13 +3,17 @@ package com.ybakiame.lanpath
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
+import android.provider.Settings
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
 import java.lang.ref.WeakReference
 
 /**
@@ -21,6 +25,8 @@ class LanpathBridge(activity: MainActivity) {
     const val REQ_VPN_PREPARE = 1001
     const val REQ_NOTIFICATIONS = 1002
     const val REQ_PICK_BACKUP = 1003
+    const val REQ_INSTALLED_APPS = 1004
+    private const val PERM_GET_INSTALLED_APPS = "com.android.permission.GET_INSTALLED_APPS"
     private const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
 
     init {
@@ -102,6 +108,83 @@ class LanpathBridge(activity: MainActivity) {
   fun exportLogs(): String = files.exportLogs()
 
   fun exportBackup(filename: String, bytes: ByteArray): String = files.exportBackup(filename, bytes)
+
+  /** 枚举本机已安装应用（合并 `getInstalledApplications` 与桌面 Launcher Intent，兼容各厂商 ROM）。 */
+  fun listInstalledApps(): String {
+    val pm = appContext.packageManager
+    val selfPkg = appContext.packageName
+    val byPkg = LinkedHashMap<String, ApplicationInfo>()
+    val installed = runCatching {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+      } else {
+        @Suppress("DEPRECATION")
+        pm.getInstalledApplications(0)
+      }
+    }.getOrDefault(emptyList())
+    for (info in installed) {
+      val pkg = info.packageName ?: continue
+      if (pkg != selfPkg) byPkg[pkg] = info
+    }
+    val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val activities = runCatching {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0L))
+      } else {
+        @Suppress("DEPRECATION")
+        pm.queryIntentActivities(launcherIntent, 0)
+      }
+    }.getOrDefault(emptyList())
+    for (ri in activities) {
+      val info = ri.activityInfo?.applicationInfo ?: continue
+      val pkg = info.packageName ?: continue
+      if (pkg != selfPkg) byPkg.putIfAbsent(pkg, info)
+    }
+
+    data class Row(val pkg: String, val label: String, val isSystem: Boolean)
+    val rows = ArrayList<Row>(byPkg.size)
+    for ((pkg, info) in byPkg) {
+      val isSystem = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
+        (info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+      val label = runCatching { pm.getApplicationLabel(info)?.toString()?.trim() }.getOrNull()
+        .orEmpty()
+        .ifEmpty { pkg }
+      rows.add(Row(pkg, label, isSystem))
+    }
+    rows.sortWith(compareBy<Row>({ it.isSystem }, { it.label.lowercase() }, { it.pkg }))
+    val array = JSONArray()
+    for (row in rows) {
+      val item = JSONObject()
+      item.put("package_name", row.pkg)
+      item.put("label", row.label)
+      item.put("is_system", row.isSystem)
+      array.put(item)
+    }
+    return array.toString()
+  }
+
+  /** 请求读取应用列表权限（MIUI / HyperOS / ColorOS 等 ROM 支持动态弹窗，否则跳转系统应用权限页）。 */
+  fun requestInstalledAppsPermission() {
+    val activity = activityRef.get() ?: return
+    val hasOemPerm = runCatching {
+      appContext.packageManager.getPermissionInfo(PERM_GET_INSTALLED_APPS, 0)
+      true
+    }.getOrDefault(false)
+    mainHandler.post {
+      if (hasOemPerm &&
+        ContextCompat.checkSelfPermission(appContext, PERM_GET_INSTALLED_APPS) !=
+          PackageManager.PERMISSION_GRANTED
+      ) {
+        activity.requestPermissions(arrayOf(PERM_GET_INSTALLED_APPS), REQ_INSTALLED_APPS)
+      } else {
+        val intent = Intent(
+          Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+          Uri.fromParts("package", appContext.packageName, null),
+        )
+        activity.startActivity(intent)
+      }
+    }
+  }
 
   fun requestPickBackup() {
     val activity = activityRef.get() ?: error("应用窗口未就绪，无法打开文件选择器")
