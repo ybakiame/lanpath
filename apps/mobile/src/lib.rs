@@ -27,6 +27,7 @@ mod proxies_service;
 mod proxies_view;
 mod rules_form;
 mod rules_view;
+mod ruleset_picker;
 mod rulesets_groups;
 mod rulesets_market;
 mod rulesets_view;
@@ -37,6 +38,7 @@ mod subscriptions_view;
 mod telemetry;
 pub mod theme;
 mod ui;
+mod ui_overlays;
 pub mod vpn_service;
 
 use nsh_base::{button, theme as ui_theme};

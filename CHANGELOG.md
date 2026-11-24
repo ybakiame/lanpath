@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - 新增 Android 纯 Rust NSH 移动端应用（`apps/mobile` + `mobile/android/app`，`com.ybakiame.lanpath`）：极薄 Kotlin 宿主桥接既有 `ProxyVpnService` / `lanpathcore.aar` 与 `MobileFiles`，采用对齐 Lanpath / Ocean / Teal OKLCH 主题配色的 Material 3 风格底部四标签导航与开关控件，结合 Android 原生层级返回键与 `Haptics` 触觉反馈；首页提供新手两步引导、连接后当前出站与规则/全局/直连快捷切换、运行时间（天/时/分/秒），并接入后台连接追踪与本地 SQLite `stats.db`，以 NSH 原生 `Plot` 与 `Canvas` 展示实时流量速率曲线、今日代理/直连比例环形图及近 7 日柱状图；支持订阅剪贴板一键粘贴与按域名自动命名、流量配额与到期显示；支持 sing-box TUN 配置合成、Clash API 策略组与节点检索/延迟区间着色/一键选最快/按延迟排序/热切换与并发测速；「更多」采用分组菜单与沉浸式二级页（进入二级页自动收起底部导航栏并响应系统返回手势），涵盖实时与历史连接监控（2×2 KPI、自动轮询暂停/恢复、活跃/已关闭分页、多维搜索与出站芯片筛选、四维排序、单条/按筛选/全部断开、清空历史与一键加规则）、Android 应用包名分流（枚举本机已安装应用并一键配置默认/代理/直连/拦截，补齐 `LibboxPlatform.findConnectionOwner` 连接归属查询以真实命中 sing-box `package_name` 规则）、自定义分流规则（`rules.toml`，含搜索、优先级上下调整、规则集/`@分组` 快捷点选与 Android 应用包名分流并在合成时先注入规则再展开 `@分组`）、受管规则集/应用内 `@分组` 完整管理与精选规则集市场（jsDelivr / GitHub Raw 镜像切换与条件更新）、5 个 sing-box 覆写切片（`overwrite/sing-box/*.json`）可视化表单与 JSON 源码双模式编辑（含国内外推荐 DNS 预设、地区自动测速分组一键生成与 `$nodes` 正则实时命中预览）、环境与链路 6 项诊断自检、网络请求代理与 IPv6/FakeIP 设置、与桌面端互通的 `.zip.age` 加密备份导入/导出（生成强密码自动复制）、清洗后的 `libbox.log` 与合成配置预览导出，以及 OKLCH 主题与中英切换。
+- 优化桌面端与移动端交互一致性：路由切片（`route.json`）默认兜底出站（`final`）、默认域名解析器（`default_domain_resolver`）以及 DNS 切片（`dns.json`）默认上游与规则目标上游全部升级为下拉选择（自动读取 `outbounds.json` / `dns.json` 标签并保留自定义值）；移动端规则页、路由切片与 DNS 切片统一采用与桌面端一致的「弹出面板 + 单个规则集 / 规则集分组 Tab」规则集选择器（含实时检索、已配置项排除与自定义标签兜底）；移动端订阅新增、编辑与删除确认全部迁移为原生模态弹窗，脱离页面文档流。
 - 将 Go/libbox 绑定目录由 `mobile/lanpath-core` 精简重命名为 `mobile/core`。
 
 ## [0.2.1-rc.3] - 2026-11-23

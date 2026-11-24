@@ -204,6 +204,8 @@ fn route_and_dns_ruleset_pickers_separate_tabs_filter_search_and_exclude_configu
     common::navigate(&mut app, "配置切片");
     app.wait_for("id:overwrite-slice-route").unwrap();
     app.press("id:overwrite-slice-route >> text:路由").unwrap();
+    app.wait_for("id:overwrite-route-final").unwrap();
+    app.wait_for("id:overwrite-route-resolver").unwrap();
     app.wait_for("id:overwrite-route-picker-trigger").unwrap();
 
     // 常态以 Popover 触发按钮收起，不平铺占用页面空间。

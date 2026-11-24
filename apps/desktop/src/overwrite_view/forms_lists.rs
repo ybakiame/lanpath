@@ -15,30 +15,13 @@ use crate::singbox_overwrite::SingboxOverwriteService;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use crate::ui::feedback::show_toast;
 use crate::ui::icon::{Icon, Tone, icon_sized};
-use crate::ui::input::{field, input};
+use crate::ui::input::field;
 use crate::ui::layout::{AlertTone, alert_banner};
 use crate::ui::select::select;
 
 pub(super) fn route_form(state: OverwriteState) -> impl IntoElement {
-    let final_sig = signal(read_str(&state, "/route/final", "final"));
-    let resolver_sig = signal(read_str(
-        &state,
-        "/route/default_domain_resolver/server",
-        "local",
-    ));
-    let sync_state = state.clone();
-    effect(move || {
-        if sync_state.active_slice.get() == SingboxSliceKind::Route {
-            let f = read_str(&sync_state, "/route/final", "");
-            if final_sig.get_untracked() != f {
-                final_sig.set(f);
-            }
-            let r = read_str(&sync_state, "/route/default_domain_resolver/server", "");
-            if resolver_sig.get_untracked() != r {
-                resolver_sig.set(r);
-            }
-        }
-    });
+    let final_read = state.clone();
+    let resolver_read = state.clone();
     let final_write = state.clone();
     let resolver_write = state.clone();
     let auto_read = state.clone();
@@ -56,18 +39,63 @@ pub(super) fn route_form(state: OverwriteState) -> impl IntoElement {
     let rs_items = signal(rs_snapshot.items);
     let selected_rs = signal(String::new());
     let selected_out = signal("direct".to_owned());
+
+    let svc = SingboxOverwriteService::open().ok();
+    let base_outbound_tags: Vec<String> = svc
+        .as_ref()
+        .map(SingboxOverwriteService::load_outbound_tags)
+        .unwrap_or_default();
+    let base_dns_tags: Vec<String> = svc
+        .as_ref()
+        .map(SingboxOverwriteService::load_dns_server_tags)
+        .unwrap_or_else(|| vec!["local".into(), "proxy".into()]);
+
     let mut outbound_options: Vec<SelectItem> = vec![
         SelectItem::new("direct", t!("rules.direct")),
         SelectItem::new("proxy", t!("rules.proxy")),
         SelectItem::new("reject", t!("rules.reject")),
     ];
-    if let Ok(svc) = SingboxOverwriteService::open() {
-        for tag in svc.load_outbound_tags() {
-            if !matches!(tag.as_str(), "direct" | "proxy" | "reject" | "block") {
-                outbound_options.push(SelectItem::new(tag.clone(), tag));
-            }
+    for tag in &base_outbound_tags {
+        if !matches!(tag.as_str(), "direct" | "proxy" | "reject" | "block") {
+            outbound_options.push(SelectItem::new(tag.clone(), tag.clone()));
         }
     }
+
+    let final_memo = computed(move || read_str(&final_read, "/route/final", "final"));
+    let resolver_memo =
+        computed(move || read_str(&resolver_read, "/route/default_domain_resolver/server", ""));
+
+    let final_tags_source = base_outbound_tags;
+    let final_options_memo = computed(move || {
+        let mut tags = vec!["final".to_owned(), "proxy".to_owned(), "direct".to_owned()];
+        for tag in &final_tags_source {
+            if !matches!(tag.as_str(), "reject" | "block")
+                && !tags.iter().any(|existing| existing == tag)
+            {
+                tags.push(tag.clone());
+            }
+        }
+        let current = final_memo.get();
+        if !current.is_empty() && !tags.iter().any(|existing| existing == &current) {
+            tags.push(current);
+        }
+        vec![tags]
+    });
+
+    let resolver_options_memo = computed(move || {
+        let mut tags = vec![String::new()];
+        for tag in &base_dns_tags {
+            if !tags.iter().any(|existing| existing == tag) {
+                tags.push(tag.clone());
+            }
+        }
+        let current = resolver_memo.get();
+        if !current.is_empty() && !tags.iter().any(|existing| existing == &current) {
+            tags.push(current);
+        }
+        vec![tags]
+    });
+
     let route_rules_memo = computed(move || {
         parse_active_json(&rules_list_state)
             .and_then(|v| v.pointer("/route/rules").and_then(Value::as_array).cloned())
@@ -84,47 +112,89 @@ pub(super) fn route_form(state: OverwriteState) -> impl IntoElement {
                 .flex_wrap()
                 .items_start()
                 .gap_4()
-                .child(
-                    view().w(px(220.0)).child(
-                        field().label(|| t!("overwrite.route.final")).control(
-                            input(final_sig)
-                                .test_id("overwrite-route-final")
-                                .accessible_name(|| t!("overwrite.route.final"))
-                                .on_change(move |val| {
-                                    final_sig.set(val.clone());
-                                    mutate_section(&final_write, SingboxSliceKind::Route, |s| {
-                                        if let Some(obj) = s.as_object_mut() {
-                                            obj.insert("final".into(), Value::String(val));
+                .child(view().w(px(220.0)).child(
+                    field().label(|| t!("overwrite.route.final")).control(
+                        view().test_id("overwrite-route-final").child(each(
+                            final_options_memo,
+                            |tags: &Vec<String>| tags.join("|"),
+                            move |tags_sig, _| {
+                                let fw = final_write.clone();
+                                let items = tags_sig
+                                    .get_untracked()
+                                    .into_iter()
+                                    .map(|tag| {
+                                        let label = match tag.as_str() {
+                                            "direct" => format!("direct ({})", t!("rules.direct")),
+                                            "proxy" => format!("proxy ({})", t!("rules.proxy")),
+                                            _ => tag.clone(),
+                                        };
+                                        SelectItem::new(tag, label)
+                                    })
+                                    .collect();
+                                select(
+                                    items,
+                                    move || Some(final_memo.get().into()),
+                                    move |chosen| {
+                                        if let Some(val) = chosen {
+                                            mutate_section(&fw, SingboxSliceKind::Route, |s| {
+                                                if let Some(obj) = s.as_object_mut() {
+                                                    obj.insert(
+                                                        "final".into(),
+                                                        Value::String(val.to_string()),
+                                                    );
+                                                }
+                                            });
                                         }
-                                    });
-                                }),
-                        ),
+                                    },
+                                )
+                            },
+                        )),
                     ),
-                )
-                .child(
-                    view().w(px(240.0)).child(
-                        field().label(|| t!("overwrite.route.resolver")).control(
-                            input(resolver_sig)
-                                .test_id("overwrite-route-resolver")
-                                .accessible_name(|| t!("overwrite.route.resolver"))
-                                .on_change(move |val| {
-                                    resolver_sig.set(val.clone());
-                                    mutate_section(&resolver_write, SingboxSliceKind::Route, |s| {
-                                        if let Some(obj) = s.as_object_mut() {
-                                            if val.trim().is_empty() {
-                                                obj.remove("default_domain_resolver");
-                                            } else {
-                                                obj.insert(
-                                                    "default_domain_resolver".into(),
-                                                    json!({ "server": val }),
-                                                );
-                                            }
+                ))
+                .child(view().w(px(240.0)).child(
+                    field().label(|| t!("overwrite.route.resolver")).control(
+                        view().test_id("overwrite-route-resolver").child(each(
+                            resolver_options_memo,
+                            |tags: &Vec<String>| tags.join("|"),
+                            move |tags_sig, _| {
+                                let rw = resolver_write.clone();
+                                let items = tags_sig
+                                    .get_untracked()
+                                    .into_iter()
+                                    .map(|tag| {
+                                        let label = if tag.is_empty() {
+                                            t!("overwrite.route.resolver_unset")
+                                        } else {
+                                            tag.clone()
+                                        };
+                                        SelectItem::new(tag, label)
+                                    })
+                                    .collect();
+                                select(
+                                    items,
+                                    move || Some(resolver_memo.get().into()),
+                                    move |chosen| {
+                                        if let Some(val) = chosen {
+                                            let s_val = val.to_string();
+                                            mutate_section(&rw, SingboxSliceKind::Route, |s| {
+                                                if let Some(obj) = s.as_object_mut() {
+                                                    if s_val.trim().is_empty() {
+                                                        obj.remove("default_domain_resolver");
+                                                    } else {
+                                                        obj.insert(
+                                                            "default_domain_resolver".into(),
+                                                            json!({ "server": s_val }),
+                                                        );
+                                                    }
+                                                }
+                                            });
                                         }
-                                    });
-                                }),
-                        ),
+                                    },
+                                )
+                            },
+                        )),
                     ),
-                ),
+                )),
         )
         .child(toggle_row(
             move || read_bool(&auto_read, "/route/auto_detect_interface", true),

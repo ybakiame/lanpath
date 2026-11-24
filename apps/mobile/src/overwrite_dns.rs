@@ -10,24 +10,13 @@ use crate::overwrite_dns_extra::{dns_rules_card, presets_card};
 use crate::overwrite_view::{
     OverwriteUiState, mutate_section, parse_active_json, read_bool, read_str, toggle_row,
 };
-use crate::rules_form::load_ruleset_suggestions;
 use crate::ui::{
-    Tone, card, danger_button, live_text_field, pill, primary_button, secondary_button,
-    segment_chip, show_toast, text_field,
+    Tone, card, danger_button, pill, primary_button, secondary_button, segment_chip, show_toast,
+    text_field,
 };
+use crate::ui_overlays::mobile_select;
 
 pub fn dns_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
-    let final_sig = signal(read_str(ui, "/dns/final", "proxy"));
-    effect(move || {
-        if ui.selected.get() == SingboxSliceKind::Dns {
-            let cur = read_str(ui, "/dns/final", "");
-            if final_sig.get_untracked() != cur {
-                final_sig.set(cur);
-            }
-        }
-    });
-
-    let suggestions = signal(load_ruleset_suggestions(&app.data_dir()));
     let region = signal(DnsPresetRegion::Domestic);
     let add_srv_open = signal(false);
     let srv_tag = signal(String::new());
@@ -40,7 +29,7 @@ pub fn dns_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
     view()
         .flex_col()
         .gap_3()
-        .child(base_card(ui, final_sig))
+        .child(base_card(ui))
         .child(servers_card(
             ui,
             add_srv_open,
@@ -50,11 +39,32 @@ pub fn dns_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
             srv_detour,
         ))
         .child(presets_card(app, ui, region))
-        .child(dns_rules_card(ui, suggestions, draft_rs, draft_srv))
+        .child(dns_rules_card(app, ui, draft_rs, draft_srv))
         .into_element()
 }
 
-fn base_card(ui: OverwriteUiState, final_sig: Signal<String>) -> impl IntoElement {
+pub fn live_dns_server_tags(ui: OverwriteUiState) -> Vec<String> {
+    let mut tags = Vec::new();
+    if let Some(arr) = parse_active_json(ui)
+        .and_then(|v| v.pointer("/dns/servers").and_then(Value::as_array).cloned())
+    {
+        for item in arr {
+            if let Some(tag) = item.get("tag").and_then(Value::as_str).map(str::trim)
+                && !tag.is_empty()
+                && !tags.iter().any(|t: &String| t == tag)
+            {
+                tags.push(tag.to_owned());
+            }
+        }
+    }
+    if tags.is_empty() {
+        tags.push("local".to_owned());
+        tags.push("proxy".to_owned());
+    }
+    tags
+}
+
+fn base_card(ui: OverwriteUiState) -> impl IntoElement {
     let strategies = ["prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"];
     card()
         .test_id("mobile-overwrite-dns-form")
@@ -89,10 +99,19 @@ fn base_card(ui: OverwriteUiState, final_sig: Signal<String>) -> impl IntoElemen
                 .text_size(px(13.5))
                 .text_color(move || theme().muted_foreground),
         )
-        .child(live_text_field(
+        .child(mobile_select(
             "mobile-overwrite-dns-final",
-            final_sig,
-            || "proxy / local".into(),
+            || t!("more.overwrite.dns_final"),
+            || "proxy".into(),
+            move || {
+                let mut tags = live_dns_server_tags(ui);
+                let current = read_str(ui, "/dns/final", "proxy");
+                if !current.is_empty() && !tags.iter().any(|t| t == &current) {
+                    tags.push(current);
+                }
+                tags.into_iter().map(|t| (t.clone(), t)).collect()
+            },
+            move || read_str(ui, "/dns/final", "proxy"),
             move |v| {
                 mutate_section(ui, SingboxSliceKind::Dns, |s| {
                     if let Some(obj) = s.as_object_mut() {

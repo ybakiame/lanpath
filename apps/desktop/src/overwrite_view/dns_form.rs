@@ -21,22 +21,11 @@ use crate::rulesets_view::picker::{
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use crate::ui::feedback::show_toast;
 use crate::ui::icon::{Icon, Tone, icon_sized};
-use crate::ui::input::{field, input};
+use crate::ui::input::field;
 use crate::ui::select::select;
 
 pub(super) fn dns_form(state: OverwriteState) -> impl IntoElement {
     let owner = Owner::current();
-    let final_sig = signal(read_str(&state, "/dns/final", "proxy"));
-    let sync_state = state.clone();
-    effect(move || {
-        if sync_state.active_slice.get() == SingboxSliceKind::Dns {
-            let cur = read_str(&sync_state, "/dns/final", "");
-            if final_sig.get_untracked() != cur {
-                final_sig.set(cur);
-            }
-        }
-    });
-
     let probes = signal(HashMap::<String, ProbeState>::new());
     let probe_tasks = stored(Vec::<Spawned<()>>::new());
     let draft = DnsEditorDraft::new();
@@ -48,6 +37,7 @@ pub(super) fn dns_form(state: OverwriteState) -> impl IntoElement {
     let strategies = ["prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"];
     let strat_read = state.clone();
     let strat_write = state.clone();
+    let final_read = state.clone();
     let final_write = state.clone();
     let rev_read = state.clone();
     let rev_write = state.clone();
@@ -61,10 +51,35 @@ pub(super) fn dns_form(state: OverwriteState) -> impl IntoElement {
     let dns_rules_state = state;
 
     let strat_memo = computed(move || read_str(&strat_read, "/dns/strategy", "prefer_ipv4"));
+    let final_memo = computed(move || read_str(&final_read, "/dns/final", "proxy"));
     let servers_memo = computed(move || {
         parse_active_json(&servers_state)
             .and_then(|v| v.pointer("/dns/servers").and_then(Value::as_array).cloned())
             .unwrap_or_default()
+    });
+    let server_tags_memo = computed(move || {
+        let mut tags = Vec::new();
+        for srv in servers_memo.get() {
+            if let Some(tag) = srv.get("tag").and_then(Value::as_str).map(str::trim)
+                && !tag.is_empty()
+                && !tags.iter().any(|existing: &String| existing == tag)
+            {
+                tags.push(tag.to_owned());
+            }
+        }
+        if tags.is_empty() {
+            tags.push("local".into());
+            tags.push("proxy".into());
+        }
+        tags
+    });
+    let final_options_memo = computed(move || {
+        let mut tags = server_tags_memo.get();
+        let cur = final_memo.get();
+        if !cur.is_empty() && !tags.iter().any(|existing| existing == &cur) {
+            tags.push(cur);
+        }
+        vec![tags]
     });
 
     view()
@@ -96,23 +111,38 @@ pub(super) fn dns_form(state: OverwriteState) -> impl IntoElement {
                             },
                         )),
                 )
-                .child(
-                    view().w(px(200.0)).child(
-                        field().label(|| t!("overwrite.dns.final")).control(
-                            input(final_sig)
-                                .test_id("overwrite-dns-final")
-                                .accessible_name(|| t!("overwrite.dns.final"))
-                                .on_change(move |val| {
-                                    final_sig.set(val.clone());
-                                    mutate_section(&final_write, SingboxSliceKind::Dns, |s| {
-                                        if let Some(obj) = s.as_object_mut() {
-                                            obj.insert("final".into(), Value::String(val));
+                .child(view().w(px(200.0)).child(
+                    field().label(|| t!("overwrite.dns.final")).control(
+                        view().test_id("overwrite-dns-final").child(each(
+                            final_options_memo,
+                            |tags: &Vec<String>| tags.join("|"),
+                            move |tags_sig, _| {
+                                let fw = final_write.clone();
+                                let items = tags_sig
+                                    .get_untracked()
+                                    .into_iter()
+                                    .map(|tag| SelectItem::new(tag.clone(), tag))
+                                    .collect();
+                                select(
+                                    items,
+                                    move || Some(final_memo.get().into()),
+                                    move |chosen| {
+                                        if let Some(val) = chosen {
+                                            mutate_section(&fw, SingboxSliceKind::Dns, |s| {
+                                                if let Some(obj) = s.as_object_mut() {
+                                                    obj.insert(
+                                                        "final".into(),
+                                                        Value::String(val.to_string()),
+                                                    );
+                                                }
+                                            });
                                         }
-                                    });
-                                }),
-                        ),
+                                    },
+                                )
+                            },
+                        )),
                     ),
-                ),
+                )),
         )
         .child(
             view()
@@ -217,12 +247,17 @@ pub(super) fn dns_form(state: OverwriteState) -> impl IntoElement {
             probe_tasks,
             probes,
         ))
-        .child(dns_ruleset_rules_section(dns_rules_state, rs_snapshot))
+        .child(dns_ruleset_rules_section(
+            dns_rules_state,
+            rs_snapshot,
+            server_tags_memo,
+        ))
 }
 
 fn dns_ruleset_rules_section(
     state: OverwriteState,
     snapshot: RuleSetsSnapshot,
+    server_tags_memo: Memo<Vec<String>>,
 ) -> impl IntoElement {
     let rules_state = state.clone();
     let add_state = state.clone();
@@ -239,6 +274,14 @@ fn dns_ruleset_rules_section(
     let rs_items = signal(snapshot.items);
     let selected_rs = signal(String::new());
     let selected_srv = signal("local".to_owned());
+    let srv_options_memo = computed(move || {
+        let mut tags = server_tags_memo.get();
+        let cur = selected_srv.get();
+        if !cur.is_empty() && !tags.iter().any(|existing| existing == &cur) {
+            tags.push(cur);
+        }
+        vec![tags]
+    });
 
     view()
         .flex_col()
@@ -339,12 +382,29 @@ fn dns_ruleset_rules_section(
                         )),
                 )
                 .child(
-                    view().w(px(160.0)).child(
-                        input(selected_srv)
-                            .test_id("overwrite-dns-rule-server")
-                            .placeholder(|| "local / proxy".into())
-                            .on_change(move |v| selected_srv.set(v)),
-                    ),
+                    view()
+                        .w(px(160.0))
+                        .test_id("overwrite-dns-rule-server")
+                        .child(each(
+                            srv_options_memo,
+                            |tags: &Vec<String>| tags.join("|"),
+                            move |tags_sig, _| {
+                                let items = tags_sig
+                                    .get_untracked()
+                                    .into_iter()
+                                    .map(|tag| SelectItem::new(tag.clone(), tag))
+                                    .collect();
+                                select(
+                                    items,
+                                    move || Some(selected_srv.get().into()),
+                                    move |chosen| {
+                                        if let Some(v) = chosen {
+                                            selected_srv.set(v.to_string());
+                                        }
+                                    },
+                                )
+                            },
+                        )),
                 )
                 .child(
                     button(ButtonVariant::Outline)

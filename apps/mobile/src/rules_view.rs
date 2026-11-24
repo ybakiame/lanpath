@@ -6,7 +6,7 @@ use nsh_base::theme;
 use nsh_core::prelude::*;
 
 use crate::app_state::MobileState;
-use crate::rules_form::{add_rule_form, load_ruleset_suggestions};
+use crate::rules_form::add_rule_form;
 use crate::ui::{
     Tone, card, danger_button, mobile_switch, pill, primary_button, secondary_button, show_toast,
     text_field,
@@ -39,13 +39,11 @@ pub struct RulesUiState {
     pub draft_match: Signal<DraftMatch>,
     pub draft_action: Signal<DraftAction>,
     pub draft_target: Signal<String>,
-    pub ruleset_suggestions: Signal<Vec<String>>,
     pub custom_outbounds: Signal<Vec<String>>,
 }
 
 pub fn rules_section(app: MobileState) -> AnyElement {
     let initial = load_rules(&app.data_dir()).unwrap_or_default();
-    let suggestions = load_ruleset_suggestions(&app.data_dir());
     let custom_outbounds = crate::rules_form::load_custom_outbound_groups(&app.data_dir());
     let ui = RulesUiState {
         items: signal(initial),
@@ -54,7 +52,6 @@ pub fn rules_section(app: MobileState) -> AnyElement {
         draft_match: signal(DraftMatch::DomainSuffix),
         draft_action: signal(DraftAction::Proxy),
         draft_target: signal(String::new()),
-        ruleset_suggestions: signal(suggestions),
         custom_outbounds: signal(custom_outbounds),
     };
 
@@ -97,8 +94,6 @@ pub fn rules_section(app: MobileState) -> AnyElement {
                             || false,
                             move || {
                                 ui.draft_target.set(String::new());
-                                ui.ruleset_suggestions
-                                    .set(load_ruleset_suggestions(&app.data_dir()));
                                 ui.custom_outbounds.set(
                                     crate::rules_form::load_custom_outbound_groups(&app.data_dir()),
                                 );

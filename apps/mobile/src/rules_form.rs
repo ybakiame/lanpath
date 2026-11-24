@@ -5,13 +5,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use lanpath_client::rules::{
     LocalRule, RuleAction, RuleAdvancedOptions, RuleMatchType, load_rules, persist_rules,
 };
-use lanpath_client::rulesets::RuleSetStore;
 use nsh_base::theme;
 use nsh_core::prelude::*;
 use uuid::Uuid;
 
 use crate::app_state::MobileState;
 use crate::rules_view::{DraftAction, DraftMatch, RulesUiState};
+use crate::ruleset_picker::ruleset_picker_field;
 use crate::ui::{card, primary_button, secondary_button, segment_chip, show_toast, text_field};
 
 pub fn add_rule_form(app: MobileState, ui: RulesUiState) -> impl IntoElement {
@@ -68,45 +68,34 @@ pub fn add_rule_form(app: MobileState, ui: RulesUiState) -> impl IntoElement {
                 )))
                 .child(android_app_package_chip(ui)),
         )
-        .child(text_field(
-            "mobile-rule-target",
-            ui.draft_target,
-            || t!("more.rules.target_placeholder"),
-            false,
+        .child(when(
+            move || ui.draft_match.get() == DraftMatch::RuleSet,
+            move || {
+                ruleset_picker_field(
+                    "mobile-rule-ruleset-picker",
+                    app.data_dir(),
+                    ui.draft_target,
+                    move || {
+                        ui.items
+                            .get()
+                            .into_iter()
+                            .filter(|r| r.match_type == RuleMatchType::RuleSet)
+                            .map(|r| r.target)
+                            .collect()
+                    },
+                    move |tok| ui.draft_target.set(tok),
+                )
+            },
         ))
         .child(when(
+            move || ui.draft_match.get() != DraftMatch::RuleSet,
             move || {
-                ui.draft_match.get() == DraftMatch::RuleSet
-                    && !ui.ruleset_suggestions.get().is_empty()
-            },
-            move || {
-                view()
-                    .flex_col()
-                    .gap_2()
-                    .child(
-                        text(|| t!("more.rules.pick_ruleset_hint"))
-                            .text_size(px(12.5))
-                            .text_color(move || theme().muted_foreground),
-                    )
-                    .child(view().flex_row().flex_wrap().gap_2().child(each(
-                        ui.ruleset_suggestions,
-                        |token| token.clone(),
-                        move |tok_sig, _| {
-                            let token = tok_sig.get();
-                            let t_sel = token.clone();
-                            let t_lbl = token.clone();
-                            let t_clk = token;
-                            segment_chip(
-                                "mobile-rule-ruleset-chip",
-                                move || ui.draft_target.get().trim() == t_sel,
-                                move || t_lbl.clone(),
-                                move || {
-                                    ui.draft_target.set(t_clk.clone());
-                                    haptic(Haptic::Selection);
-                                },
-                            )
-                        },
-                    )))
+                text_field(
+                    "mobile-rule-target",
+                    ui.draft_target,
+                    || t!("more.rules.target_placeholder"),
+                    false,
+                )
             },
         ))
         .child(
@@ -185,15 +174,6 @@ pub fn load_custom_outbound_groups(root: &std::path::Path) -> Vec<String> {
         .into_iter()
         .filter(|t| !matches!(t.as_str(), "direct" | "proxy" | "reject" | "block"))
         .collect()
-}
-
-pub fn load_ruleset_suggestions(root: &std::path::Path) -> Vec<String> {
-    let manifest = RuleSetStore::new(root.to_path_buf())
-        .load_manifest()
-        .unwrap_or_default();
-    let mut out: Vec<String> = manifest.groups.iter().map(|g| g.ref_token()).collect();
-    out.extend(manifest.items.into_iter().map(|e| e.tag));
-    out
 }
 
 fn add_rule(app: MobileState, ui: RulesUiState) {

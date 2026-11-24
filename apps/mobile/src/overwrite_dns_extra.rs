@@ -8,11 +8,12 @@ use nsh_core::prelude::*;
 use serde_json::{Value, json};
 
 use crate::app_state::MobileState;
+use crate::overwrite_dns::live_dns_server_tags;
 use crate::overwrite_view::{OverwriteUiState, mutate_section, parse_active_json};
+use crate::ruleset_picker::{contains_token, extract_used_rule_sets, ruleset_picker_field};
 use crate::theme::AppLanguage;
-use crate::ui::{
-    card, danger_button, primary_button, secondary_button, segment_chip, show_toast, text_field,
-};
+use crate::ui::{card, danger_button, primary_button, secondary_button, segment_chip, show_toast};
+use crate::ui_overlays::mobile_select;
 
 pub fn presets_card(
     app: MobileState,
@@ -130,8 +131,8 @@ fn apply_dns_preset(ui: OverwriteUiState, spec: DnsPresetSpec, replace_tag: &str
 }
 
 pub fn dns_rules_card(
+    app: MobileState,
     ui: OverwriteUiState,
-    suggestions: Signal<Vec<String>>,
     draft_rs: Signal<String>,
     draft_srv: Signal<String>,
 ) -> impl IntoElement {
@@ -194,38 +195,27 @@ pub fn dns_rules_card(
                     ))
             },
         ))
-        .child(text_field(
-            "mobile-overwrite-dns-rs-input",
+        .child(ruleset_picker_field(
+            "mobile-overwrite-dns-picker",
+            app.data_dir(),
             draft_rs,
-            || t!("more.overwrite.ruleset_or_group_placeholder"),
-            false,
+            move || extract_used_rule_sets(&rules()),
+            move |tok| draft_rs.set(tok),
         ))
-        .child(when(
-            move || !suggestions.get().is_empty(),
-            move || {
-                view().flex_row().flex_wrap().gap_2().child(each(
-                    suggestions,
-                    |s| s.clone(),
-                    move |tok_sig, _| {
-                        let tok = tok_sig.get();
-                        let t_sel = tok.clone();
-                        let t_lbl = tok.clone();
-                        let t_clk = tok;
-                        segment_chip(
-                            "mobile-overwrite-dns-rs-chip",
-                            move || draft_rs.get().trim() == t_sel,
-                            move || t_lbl.clone(),
-                            move || draft_rs.set(t_clk.clone()),
-                        )
-                    },
-                ))
-            },
-        ))
-        .child(text_field(
+        .child(mobile_select(
             "mobile-overwrite-dns-rule-srv",
-            draft_srv,
-            || "local / proxy".into(),
-            false,
+            || t!("more.overwrite.dns_select_server"),
+            || t!("more.overwrite.dns_select_server"),
+            move || {
+                let mut tags = live_dns_server_tags(ui);
+                let cur = draft_srv.get();
+                if !cur.is_empty() && !tags.iter().any(|t| t == &cur) {
+                    tags.push(cur);
+                }
+                tags.into_iter().map(|t| (t.clone(), t)).collect()
+            },
+            move || draft_srv.get(),
+            move |val| draft_srv.set(val),
         ))
         .child(primary_button(
             "mobile-overwrite-dns-rule-add",
@@ -236,6 +226,13 @@ pub fn dns_rules_card(
                 let srv = draft_srv.get().trim().to_owned();
                 if target.is_empty() || srv.is_empty() {
                     show_toast(t!("more.rules.toast.invalid"));
+                    return;
+                }
+                if contains_token(&extract_used_rule_sets(&rules()), &target) {
+                    show_toast(t!(
+                        "more.rulesets.picker_already_configured",
+                        target = target
+                    ));
                     return;
                 }
                 mutate_section(ui, SingboxSliceKind::Dns, |s| {

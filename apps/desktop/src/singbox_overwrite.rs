@@ -155,6 +155,31 @@ impl SingboxOverwriteService {
         extract_outbound_tags(&val)
     }
 
+    /// 读取 `dns.json` 中定义的全部 DNS 上游服务器 tag（供 `route.json` 默认域名解析器与 `dns.json` 下拉选择）。
+    pub(crate) fn load_dns_server_tags(&self) -> Vec<String> {
+        let _guard = self.root.business_guard();
+        let val = self
+            .store()
+            .load_value(SingboxSliceKind::Dns)
+            .unwrap_or_else(|_| default_slice_value(SingboxSliceKind::Dns));
+        let mut tags = Vec::new();
+        if let Some(arr) = val.pointer("/dns/servers").and_then(Value::as_array) {
+            for item in arr {
+                if let Some(tag) = item.get("tag").and_then(Value::as_str).map(str::trim)
+                    && !tag.is_empty()
+                    && !tags.iter().any(|existing: &String| existing == tag)
+                {
+                    tags.push(tag.to_owned());
+                }
+            }
+        }
+        if tags.is_empty() {
+            tags.push("local".into());
+            tags.push("proxy".into());
+        }
+        tags
+    }
+
     /// 离线读取当前生效订阅已缓存的 sing-box 节点 tag 列表（用于分组 `_filter` 实时匹配计数预览）。
     pub(crate) fn load_active_subscription_node_tags(&self) -> Vec<String> {
         let _guard = self.root.business_guard();
@@ -243,6 +268,9 @@ mod tests {
         let all = service.load_all_slices().unwrap();
         assert_eq!(all.len(), 5);
         assert!(all.iter().all(|s| !s.customized));
+        let dns_tags = service.load_dns_server_tags();
+        assert!(dns_tags.iter().any(|t| t == "local"));
+        assert!(dns_tags.iter().any(|t| t == "proxy"));
 
         let saved = service
             .save_slice(

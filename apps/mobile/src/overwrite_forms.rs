@@ -7,13 +7,12 @@ use serde_json::{Map, Value, json};
 
 use crate::app_state::MobileState;
 use crate::overwrite_view::{
-    OverwriteUiState, load_outbound_tags, mutate_section, parse_active_json, read_bool, read_str,
-    toggle_row,
+    OverwriteUiState, load_dns_server_tags, load_outbound_tags, load_route_final_tags,
+    mutate_section, parse_active_json, read_bool, read_str, toggle_row,
 };
-use crate::rules_form::load_ruleset_suggestions;
-use crate::ui::{
-    card, danger_button, live_text_field, primary_button, segment_chip, show_toast, text_field,
-};
+use crate::ruleset_picker::{contains_token, extract_used_rule_sets, ruleset_picker_field};
+use crate::ui::{card, danger_button, live_text_field, primary_button, segment_chip, show_toast};
+use crate::ui_overlays::mobile_select;
 
 pub fn log_form(ui: OverwriteUiState) -> AnyElement {
     let output_sig = signal(read_str(ui, "/log/output", ""));
@@ -108,27 +107,9 @@ pub fn log_form(ui: OverwriteUiState) -> AnyElement {
 }
 
 pub fn route_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
-    let final_sig = signal(read_str(ui, "/route/final", "final"));
-    let resolver_sig = signal(read_str(
-        ui,
-        "/route/default_domain_resolver/server",
-        "local",
-    ));
-    effect(move || {
-        if ui.selected.get() == SingboxSliceKind::Route {
-            let f = read_str(ui, "/route/final", "");
-            if final_sig.get_untracked() != f {
-                final_sig.set(f);
-            }
-            let r = read_str(ui, "/route/default_domain_resolver/server", "");
-            if resolver_sig.get_untracked() != r {
-                resolver_sig.set(r);
-            }
-        }
-    });
-
-    let suggestions = signal(load_ruleset_suggestions(&app.data_dir()));
-    let outbounds = signal(load_outbound_tags(&app.data_dir()));
+    let data_dir = app.data_dir();
+    let final_dir = data_dir.clone();
+    let resolver_dir = data_dir.clone();
     let draft_rs = signal(String::new());
     let draft_out = signal("direct".to_owned());
 
@@ -149,10 +130,30 @@ pub fn route_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
                         .text_size(px(13.5))
                         .text_color(move || theme().muted_foreground),
                 )
-                .child(live_text_field(
+                .child(mobile_select(
                     "mobile-overwrite-route-final",
-                    final_sig,
-                    || "final / proxy / direct".into(),
+                    || t!("more.overwrite.route_final"),
+                    || "final".into(),
+                    move || {
+                        let mut tags = load_route_final_tags(&final_dir);
+                        let current = read_str(ui, "/route/final", "final");
+                        if !current.is_empty() && !tags.iter().any(|t| t == &current) {
+                            tags.push(current);
+                        }
+                        tags.into_iter()
+                            .map(|tag| {
+                                let label = match tag.as_str() {
+                                    "direct" => {
+                                        format!("direct ({})", t!("more.rules.action_direct"))
+                                    }
+                                    "proxy" => format!("proxy ({})", t!("more.rules.action_proxy")),
+                                    _ => tag.clone(),
+                                };
+                                (tag, label)
+                            })
+                            .collect()
+                    },
+                    move || read_str(ui, "/route/final", "final"),
                     move |val| {
                         mutate_section(ui, SingboxSliceKind::Route, |s| {
                             if let Some(obj) = s.as_object_mut() {
@@ -166,10 +167,22 @@ pub fn route_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
                         .text_size(px(13.5))
                         .text_color(move || theme().muted_foreground),
                 )
-                .child(live_text_field(
+                .child(mobile_select(
                     "mobile-overwrite-route-resolver",
-                    resolver_sig,
-                    || "local".into(),
+                    || t!("more.overwrite.route_resolver"),
+                    || t!("more.overwrite.route_resolver_unset"),
+                    move || {
+                        let mut opts =
+                            vec![(String::new(), t!("more.overwrite.route_resolver_unset"))];
+                        let mut tags = load_dns_server_tags(&resolver_dir);
+                        let current = read_str(ui, "/route/default_domain_resolver/server", "");
+                        if !current.is_empty() && !tags.iter().any(|t| t == &current) {
+                            tags.push(current);
+                        }
+                        opts.extend(tags.into_iter().map(|tag| (tag.clone(), tag)));
+                        opts
+                    },
+                    move || read_str(ui, "/route/default_domain_resolver/server", ""),
                     move |val| {
                         mutate_section(ui, SingboxSliceKind::Route, |s| {
                             if let Some(obj) = s.as_object_mut() {
@@ -200,9 +213,8 @@ pub fn route_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
         )
         .child(route_rules_card(
             ui,
+            data_dir,
             route_rules,
-            suggestions,
-            outbounds,
             draft_rs,
             draft_out,
         ))
@@ -211,12 +223,12 @@ pub fn route_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
 
 fn route_rules_card(
     ui: OverwriteUiState,
+    data_dir: std::path::PathBuf,
     route_rules: impl Fn() -> Vec<Value> + Copy + 'static,
-    suggestions: Signal<Vec<String>>,
-    outbounds: Signal<Vec<String>>,
     draft_rs: Signal<String>,
     draft_out: Signal<String>,
 ) -> impl IntoElement {
+    let out_dir = data_dir.clone();
     card()
         .child(
             text(|| t!("more.overwrite.route_rules_title"))
@@ -264,53 +276,34 @@ fn route_rules_card(
                     ))
             },
         ))
-        .child(text_field(
-            "mobile-overwrite-route-rs-input",
+        .child(ruleset_picker_field(
+            "mobile-overwrite-route-picker",
+            data_dir,
             draft_rs,
-            || t!("more.overwrite.ruleset_or_group_placeholder"),
-            false,
+            move || extract_used_rule_sets(&route_rules()),
+            move |tok| draft_rs.set(tok),
         ))
-        .child(when(
-            move || !suggestions.get().is_empty(),
+        .child(mobile_select(
+            "mobile-overwrite-route-out-select",
+            || t!("more.overwrite.route_select_outbound"),
+            || t!("more.overwrite.route_select_outbound"),
             move || {
-                view().flex_row().flex_wrap().gap_2().child(each(
-                    suggestions,
-                    |s| s.clone(),
-                    move |tok_sig, _| {
-                        let tok = tok_sig.get();
-                        let t_sel = tok.clone();
-                        let t_lbl = tok.clone();
-                        let t_clk = tok;
-                        segment_chip(
-                            "mobile-overwrite-route-rs-chip",
-                            move || draft_rs.get().trim() == t_sel,
-                            move || t_lbl.clone(),
-                            move || draft_rs.set(t_clk.clone()),
-                        )
-                    },
-                ))
+                load_outbound_tags(&out_dir)
+                    .into_iter()
+                    .map(|tag| {
+                        let label = match tag.as_str() {
+                            "direct" => format!("direct ({})", t!("more.rules.action_direct")),
+                            "proxy" => format!("proxy ({})", t!("more.rules.action_proxy")),
+                            "reject" => format!("reject ({})", t!("more.rules.action_reject")),
+                            _ => tag.clone(),
+                        };
+                        (tag, label)
+                    })
+                    .collect()
             },
+            move || draft_out.get(),
+            move |val| draft_out.set(val),
         ))
-        .child(
-            scroll()
-                .horizontal()
-                .child(view().flex_row().gap_2().child(each(
-                    outbounds,
-                    |o| o.clone(),
-                    move |out_sig, _| {
-                        let tag = out_sig.get();
-                        let t_sel = tag.clone();
-                        let t_lbl = tag.clone();
-                        let t_clk = tag;
-                        segment_chip(
-                            "mobile-overwrite-route-out-chip",
-                            move || draft_out.get() == t_sel,
-                            move || t_lbl.clone(),
-                            move || draft_out.set(t_clk.clone()),
-                        )
-                    },
-                ))),
-        )
         .child(primary_button(
             "mobile-overwrite-route-rule-add",
             || t!("more.overwrite.route_add_rule"),
@@ -319,6 +312,13 @@ fn route_rules_card(
                 let target = draft_rs.get().trim().to_owned();
                 if target.is_empty() {
                     show_toast(t!("more.rules.toast.invalid"));
+                    return;
+                }
+                if contains_token(&extract_used_rule_sets(&route_rules()), &target) {
+                    show_toast(t!(
+                        "more.rulesets.picker_already_configured",
+                        target = target
+                    ));
                     return;
                 }
                 let out = draft_out.get();

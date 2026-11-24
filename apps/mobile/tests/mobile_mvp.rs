@@ -180,8 +180,46 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-nav-proxies").unwrap();
     app.wait_for("VPN 未运行").unwrap();
 
-    // 5. 更多页分组入口进入日志子页并导出 libbox 日志，返回列表后进入设置切换英文验证实时生效。
+    // 4.5 订阅页新增订阅应以弹窗（Modal）形式弹出并可正常取消关闭。
+    app.press("id:mobile-nav-subscriptions").unwrap();
+    app.wait_for("id:mobile-sub-add-toggle").unwrap();
+    assert!(!app.screen().matches("id:mobile-sub-form").unwrap());
+    app.press("id:mobile-sub-add-toggle").unwrap();
+    app.wait_for("id:mobile-sub-form").unwrap();
+    app.press("id:mobile-sub-cancel").unwrap();
+    app.wait_for_gone("id:mobile-sub-form", Duration::from_secs(5))
+        .unwrap();
+
+    // 4.6 覆写路由页兜底出站与域名解析器为下拉选择，规则集/分组采用弹出面板 + Tab。
     app.press("id:mobile-nav-more").unwrap();
+    app.press("id:mobile-more-tab-overwrite").unwrap();
+    app.wait_for("id:mobile-overwrite-route-final").unwrap();
+    app.wait_for("id:mobile-overwrite-route-resolver").unwrap();
+    app.press("id:mobile-overwrite-route-final").unwrap();
+    app.wait_for("id:mobile-overwrite-route-final-modal")
+        .unwrap();
+    app.press("id:mobile-overwrite-route-final-opt-proxy")
+        .unwrap();
+    app.wait_for_gone(
+        "id:mobile-overwrite-route-final-modal",
+        Duration::from_secs(5),
+    )
+    .unwrap();
+    app.press("id:mobile-overwrite-route-picker").unwrap();
+    app.wait_for("id:mobile-overwrite-route-picker-modal")
+        .unwrap();
+    app.wait_for("id:mobile-picker-tab-single").unwrap();
+    app.wait_for("id:mobile-picker-tab-group").unwrap();
+    app.press("id:mobile-overwrite-route-picker-modal-close")
+        .unwrap();
+    app.wait_for_gone(
+        "id:mobile-overwrite-route-picker-modal",
+        Duration::from_secs(5),
+    )
+    .unwrap();
+    app.press("id:mobile-more-back").unwrap();
+
+    // 5. 更多页分组入口进入日志子页并导出 libbox 日志，返回列表后进入设置切换英文验证实时生效。
     app.press("id:mobile-more-tab-logs").unwrap();
     app.wait_for("text:/libbox ready/").unwrap();
     app.press("id:mobile-logs-export").unwrap();

@@ -330,6 +330,39 @@ pub fn load_outbound_tags(root: &std::path::Path) -> Vec<String> {
     tags
 }
 
+pub fn load_route_final_tags(root: &std::path::Path) -> Vec<String> {
+    let mut tags = vec!["final".to_owned(), "proxy".to_owned(), "direct".to_owned()];
+    for tag in load_outbound_tags(root) {
+        if !matches!(tag.as_str(), "reject" | "block") && !tags.iter().any(|t| t == &tag) {
+            tags.push(tag);
+        }
+    }
+    tags
+}
+
+pub fn load_dns_server_tags(root: &std::path::Path) -> Vec<String> {
+    let mut tags = Vec::new();
+    let store = SingboxOverwriteStore::new(root.to_path_buf());
+    if let Ok(raw) = store.load_raw(SingboxSliceKind::Dns)
+        && let Ok(val) = serde_json::from_str::<Value>(&raw)
+        && let Some(arr) = val.pointer("/dns/servers").and_then(Value::as_array)
+    {
+        for item in arr {
+            if let Some(tag) = item.get("tag").and_then(Value::as_str).map(str::trim)
+                && !tag.is_empty()
+                && !tags.iter().any(|t: &String| t == tag)
+            {
+                tags.push(tag.to_owned());
+            }
+        }
+    }
+    if tags.is_empty() {
+        tags.push("local".to_owned());
+        tags.push("proxy".to_owned());
+    }
+    tags
+}
+
 pub fn load_active_node_tags(root: &std::path::Path) -> Vec<String> {
     let Ok(cfg) = load_config(root) else {
         return Vec::new();

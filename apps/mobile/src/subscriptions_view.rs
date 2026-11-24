@@ -13,6 +13,7 @@ use crate::theme::AppLanguage;
 use crate::ui::{
     Tone, card, danger_button, pill, primary_button, secondary_button, show_toast, text_field,
 };
+use crate::ui_overlays::mobile_modal;
 
 #[derive(Clone, Copy)]
 struct SubsPageState {
@@ -32,88 +33,80 @@ pub fn subscriptions_page(app: MobileState) -> AnyElement {
         confirm_delete: signal(None),
     };
 
-    scroll()
+    view()
         .flex_1()
         .min_h(px(0.0))
+        .flex_col()
         .child(
-            view()
-                .flex_col()
-                .gap_4()
-                .p_4()
-                .pb(px(24.0))
-                .child(
-                    view()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            text(|| t!("subscriptions.title"))
-                                .text_size(px(22.0))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(move || theme().foreground),
-                        )
-                        .child(primary_button(
-                            "mobile-sub-add-toggle",
-                            || t!("subscriptions.add"),
-                            || false,
-                            move || {
-                                page.editing_id.set(None);
-                                page.name_input.set(String::new());
-                                page.url_input.set(String::new());
-                                page.form_open.set(true);
-                            },
-                        )),
-                )
-                .child(when(
-                    move || page.form_open.get(),
-                    move || form_card(app, page),
-                ))
-                .child(when(
-                    move || page.confirm_delete.get().is_some(),
-                    move || delete_confirm_card(app, page),
-                ))
-                .child(when(
-                    move || app.subscriptions.get().is_empty(),
-                    || {
-                        card()
-                            .test_id("mobile-subs-empty")
+            scroll().flex_1().min_h(px(0.0)).child(
+                view()
+                    .flex_col()
+                    .gap_4()
+                    .p_4()
+                    .pb(px(24.0))
+                    .child(
+                        view()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
                             .child(
-                                text(|| t!("subscriptions.empty"))
-                                    .text_size(px(17.0))
-                                    .font_weight(FontWeight::SEMIBOLD)
+                                text(|| t!("subscriptions.title"))
+                                    .text_size(px(22.0))
+                                    .font_weight(FontWeight::BOLD)
                                     .text_color(move || theme().foreground),
                             )
-                            .child(
-                                text(|| t!("subscriptions.empty_hint"))
-                                    .text_size(px(14.0))
-                                    .text_color(move || theme().muted_foreground),
-                            )
-                    },
-                ))
-                .child(each(
-                    app.subscriptions,
-                    |row| row.id,
-                    move |row_sig, _| subscription_card(app, page, row_sig),
-                )),
+                            .child(primary_button(
+                                "mobile-sub-add-toggle",
+                                || t!("subscriptions.add"),
+                                || false,
+                                move || {
+                                    page.editing_id.set(None);
+                                    page.name_input.set(String::new());
+                                    page.url_input.set(String::new());
+                                    page.form_open.set(true);
+                                },
+                            )),
+                    )
+                    .child(when(
+                        move || app.subscriptions.get().is_empty(),
+                        || {
+                            card()
+                                .test_id("mobile-subs-empty")
+                                .child(
+                                    text(|| t!("subscriptions.empty"))
+                                        .text_size(px(17.0))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(move || theme().foreground),
+                                )
+                                .child(
+                                    text(|| t!("subscriptions.empty_hint"))
+                                        .text_size(px(14.0))
+                                        .text_color(move || theme().muted_foreground),
+                                )
+                        },
+                    ))
+                    .child(each(
+                        app.subscriptions,
+                        |row| row.id,
+                        move |row_sig, _| subscription_card(app, page, row_sig),
+                    )),
+            ),
         )
+        .child(when(
+            move || page.form_open.get(),
+            move || form_modal(app, page),
+        ))
+        .child(when(
+            move || page.confirm_delete.get().is_some(),
+            move || delete_confirm_modal(app, page),
+        ))
         .into_element()
 }
 
-fn form_card(app: MobileState, page: SubsPageState) -> impl IntoElement {
-    card()
-        .test_id("mobile-sub-form")
-        .child(
-            text(move || {
-                if page.editing_id.get().is_some() {
-                    t!("subscriptions.edit_title")
-                } else {
-                    t!("subscriptions.add")
-                }
-            })
-            .text_size(px(17.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(move || theme().foreground),
-        )
+fn form_modal(app: MobileState, page: SubsPageState) -> AnyElement {
+    let body = view()
+        .flex_col()
+        .gap_3()
         .child(secondary_button(
             "mobile-sub-paste-clipboard",
             || t!("subscriptions.paste_clipboard"),
@@ -131,24 +124,36 @@ fn form_card(app: MobileState, page: SubsPageState) -> impl IntoElement {
             page.name_input,
             || t!("subscriptions.name_placeholder"),
             false,
-        ))
-        .child(
-            view()
-                .flex_row()
-                .gap_3()
-                .child(view().flex_1().child(secondary_button(
-                    "mobile-sub-cancel",
-                    || t!("common.cancel"),
-                    || false,
-                    move || page.form_open.set(false),
-                )))
-                .child(view().flex_1().child(primary_button(
-                    "mobile-sub-save",
-                    || t!("common.save"),
-                    || false,
-                    move || save_subscription(app, page),
-                ))),
-        )
+        ));
+    let footer = view()
+        .flex_row()
+        .gap_3()
+        .child(view().flex_1().child(secondary_button(
+            "mobile-sub-cancel",
+            || t!("common.cancel"),
+            || false,
+            move || page.form_open.set(false),
+        )))
+        .child(view().flex_1().child(primary_button(
+            "mobile-sub-save",
+            || t!("common.save"),
+            || false,
+            move || save_subscription(app, page),
+        )))
+        .into_element();
+    mobile_modal(
+        "mobile-sub-form",
+        move || {
+            if page.editing_id.get().is_some() {
+                t!("subscriptions.edit_title")
+            } else {
+                t!("subscriptions.add")
+            }
+        },
+        move || page.form_open.set(false),
+        body,
+        Some(footer),
+    )
 }
 
 fn paste_url_from_clipboard(page: SubsPageState) {
@@ -184,50 +189,45 @@ fn infer_name_from_url(url: &str) -> Option<String> {
     }
 }
 
-fn delete_confirm_card(app: MobileState, page: SubsPageState) -> impl IntoElement {
-    card()
-        .test_id("mobile-sub-delete-confirm")
-        .border_color(move || theme().destructive)
-        .child(
-            text(|| t!("subscriptions.delete_title"))
-                .text_size(px(16.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(move || theme().destructive),
-        )
-        .child(
-            text(move || {
-                let name = page
-                    .confirm_delete
-                    .get()
-                    .map(|(_, n)| n)
-                    .unwrap_or_default();
-                t!("subscriptions.delete_confirm", name = name)
-            })
-            .text_size(px(14.5))
-            .text_color(move || theme().foreground),
-        )
-        .child(
-            view()
-                .flex_row()
-                .gap_3()
-                .child(view().flex_1().child(secondary_button(
-                    "mobile-sub-delete-cancel",
-                    || t!("common.cancel"),
-                    || false,
-                    move || page.confirm_delete.set(None),
-                )))
-                .child(view().flex_1().child(danger_button(
-                    "mobile-sub-delete-ok",
-                    || t!("common.delete"),
-                    || false,
-                    move || {
-                        if let Some((id, name)) = page.confirm_delete.get() {
-                            delete_subscription(app, id, &name);
-                            page.confirm_delete.set(None);
-                        }
-                    },
-                ))),
-        )
+fn delete_confirm_modal(app: MobileState, page: SubsPageState) -> AnyElement {
+    let body = text(move || {
+        let name = page
+            .confirm_delete
+            .get()
+            .map(|(_, n)| n)
+            .unwrap_or_default();
+        t!("subscriptions.delete_confirm", name = name)
+    })
+    .text_size(px(14.5))
+    .text_color(move || theme().foreground);
+    let footer = view()
+        .flex_row()
+        .gap_3()
+        .child(view().flex_1().child(secondary_button(
+            "mobile-sub-delete-cancel",
+            || t!("common.cancel"),
+            || false,
+            move || page.confirm_delete.set(None),
+        )))
+        .child(view().flex_1().child(danger_button(
+            "mobile-sub-delete-ok",
+            || t!("common.delete"),
+            || false,
+            move || {
+                if let Some((id, name)) = page.confirm_delete.get() {
+                    delete_subscription(app, id, &name);
+                    page.confirm_delete.set(None);
+                }
+            },
+        )))
+        .into_element();
+    mobile_modal(
+        "mobile-sub-delete-confirm",
+        || t!("subscriptions.delete_title"),
+        move || page.confirm_delete.set(None),
+        body,
+        Some(footer),
+    )
 }
 
 fn subscription_card(
