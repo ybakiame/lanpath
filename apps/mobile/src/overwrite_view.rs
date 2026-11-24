@@ -34,7 +34,7 @@ pub struct OverwriteUiState {
     pub customized: Signal<bool>,
 }
 
-pub fn overwrite_section(app: MobileState) -> AnyElement {
+pub fn overwrite_page(app: MobileState) -> AnyElement {
     let store = SingboxOverwriteStore::new(app.data_dir());
     let _ = store.ensure_initialized();
     let bundle = store.load_bundle_resilient();
@@ -49,19 +49,32 @@ pub fn overwrite_section(app: MobileState) -> AnyElement {
         customized: signal(bundle.is_slice_customized(initial_kind)),
     };
 
-    view()
-        .flex_col()
-        .gap_3()
-        .child(header_and_tabs_card(app, ui))
-        .child(when(
-            move || ui.edit_mode.get() == EditMode::Form,
-            move || form_dispatch_card(app, ui),
-        ))
-        .child(when(
-            move || ui.edit_mode.get() == EditMode::Json,
-            move || json_editor_card(ui),
-        ))
-        .child(action_bar_card(app, ui))
+    scroll()
+        .flex_1()
+        .min_h(px(0.0))
+        .child(
+            view()
+                .flex_col()
+                .gap_3()
+                .p_4()
+                .pb(px(28.0))
+                .child(
+                    text(|| t!("nav.overwrite"))
+                        .text_size(px(24.0))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(move || theme().foreground),
+                )
+                .child(header_and_tabs_card(app, ui))
+                .child(when(
+                    move || ui.edit_mode.get() == EditMode::Form,
+                    move || form_dispatch_card(app, ui),
+                ))
+                .child(when(
+                    move || ui.edit_mode.get() == EditMode::Json,
+                    move || json_editor_card(ui),
+                ))
+                .child(action_bar_card(app, ui)),
+        )
         .into_element()
 }
 

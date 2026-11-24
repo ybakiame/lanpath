@@ -61,8 +61,7 @@ pub fn App() -> impl IntoElement {
     let state = MobileState::init();
     on_back_press(move || {
         if state.tab.get() == MobileTab::More && state.more_section.get().is_some() {
-            state.more_section.set(None);
-            haptic(Haptic::Selection);
+            state.close_subpage();
             true
         } else if state.tab.get() != MobileTab::Overview {
             state.tab.set(MobileTab::Overview);
@@ -93,8 +92,8 @@ pub fn App() -> impl IntoElement {
                     move || proxies_view::proxies_page(state),
                 ))
                 .child(when(
-                    move || state.tab.get() == MobileTab::Subscriptions,
-                    move || subscriptions_view::subscriptions_page(state),
+                    move || state.tab.get() == MobileTab::Overwrite,
+                    move || overwrite_view::overwrite_page(state),
                 ))
                 .child(when(
                     move || state.tab.get() == MobileTab::More,
@@ -137,11 +136,11 @@ fn bottom_nav_bar(state: MobileState) -> impl IntoElement {
             || false,
         ))
         .child(nav_item(
-            "mobile-nav-subscriptions",
+            "mobile-nav-overwrite",
             state,
-            MobileTab::Subscriptions,
-            ICON_SUBSCRIPTIONS,
-            || t!("nav.subscriptions"),
+            MobileTab::Overwrite,
+            ICON_OVERWRITE,
+            || t!("nav.overwrite"),
             || false,
         ))
         .child(nav_item(
@@ -156,7 +155,7 @@ fn bottom_nav_bar(state: MobileState) -> impl IntoElement {
 
 const ICON_OVERVIEW: &str = "<path d='M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z'/><path d='M9 12l2 2 4-4'/>";
 const ICON_PROXIES: &str = "<circle cx='6' cy='6' r='2.5'/><circle cx='18' cy='6' r='2.5'/><circle cx='12' cy='18' r='2.5'/><path d='M7.2 8.2l3.6 7.4M16.8 8.2l-3.6 7.4'/>";
-const ICON_SUBSCRIPTIONS: &str =
+const ICON_OVERWRITE: &str =
     "<path d='M12 2L2 7l10 5 10-5-10-5z'/><path d='M2 12l10 5 10-5'/><path d='M2 17l10 5 10-5'/>";
 const ICON_MORE: &str =
     "<path d='M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4'/>";
@@ -179,11 +178,13 @@ fn nav_item(
             if state.tab.get() != target {
                 if target == MobileTab::More {
                     state.more_section.set(None);
+                    state.more_return_tab.set(None);
                 }
                 state.tab.set(target);
                 haptic(Haptic::Selection);
             } else if target == MobileTab::More && state.more_section.get().is_some() {
                 state.more_section.set(None);
+                state.more_return_tab.set(None);
                 haptic(Haptic::Selection);
             }
         })

@@ -1,7 +1,7 @@
 nav:
   overview: "Overview"
   proxies: "Proxies"
-  subscriptions: "Subscriptions"
+  overwrite: "Overwrite"
   more: "More"
 
 common:
@@ -104,6 +104,7 @@ proxies:
 
 subscriptions:
   title: "Subscriptions"
+  count: "%{count} subscriptions"
   add: "Add Subscription"
   edit: "Edit"
   edit_title: "Edit Subscription"
@@ -282,6 +283,8 @@ more:
     dns_independent: "Independent Cache"
     dns_servers_title: "DNS Upstreams"
     dns_add_server: "Add Server"
+    dns_detour_label: "Detour Outbound (optional)"
+    dns_detour_none: "None (Direct)"
     dns_presets_title: "Recommended DNS Presets"
     dns_region_domestic: "Domestic"
     dns_region_intl: "International"

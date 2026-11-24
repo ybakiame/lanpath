@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use lanpath_client::{RequestProxyMode, Subscription, SubscriptionInfo, SubscriptionStore};
+use lanpath_client::{RequestProxyMode, SubscriptionInfo};
 use nsh_core::prelude::*;
 use uuid::Uuid;
 
@@ -11,6 +11,7 @@ use crate::platform::{StartVpnOutcome, current_platform, latest_vpn_permission_e
 use crate::proxies_service;
 use crate::runtime::{register_root_owner, run_async};
 use crate::storage::{ensure_initialized, load_config, save_config};
+use crate::subscriptions_view::load_subscription_rows;
 use crate::telemetry::{self, TrafficSnapshot};
 use crate::theme::{UiPrefs, apply_prefs, load_prefs, save_prefs};
 use crate::ui::show_toast;
@@ -20,17 +21,17 @@ use crate::vpn_service;
 pub enum MobileTab {
     Overview,
     Proxies,
-    Subscriptions,
+    Overwrite,
     More,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoreSection {
+    Subscriptions,
     AppRouting,
     Rules,
     RuleSets,
     Connections,
-    Overwrite,
     Diagnostics,
     Backup,
     Logs,
@@ -62,6 +63,7 @@ pub struct SubscriptionRow {
 pub struct MobileState {
     pub tab: Signal<MobileTab>,
     pub more_section: Signal<Option<MoreSection>>,
+    pub more_return_tab: Signal<Option<MobileTab>>,
     pub phase: Signal<VpnUiPhase>,
     pub last_error: Signal<Option<String>>,
     pub core_version: Signal<String>,
@@ -106,6 +108,7 @@ impl MobileState {
         let state = Self {
             tab: signal(MobileTab::Overview),
             more_section: signal(None),
+            more_return_tab: signal(None),
             phase: signal(initial_phase),
             last_error: signal(initial_status.last_error),
             core_version: signal(initial_status.core_version),
@@ -205,8 +208,20 @@ impl MobileState {
     }
 
     pub fn open_more(&self, section: MoreSection) {
+        let origin = self.tab.get();
+        self.more_return_tab
+            .set((origin != MobileTab::More).then_some(origin));
         self.more_section.set(Some(section));
         self.tab.set(MobileTab::More);
+        haptic(Haptic::Selection);
+    }
+
+    pub fn close_subpage(&self) {
+        self.more_section.set(None);
+        if let Some(prev) = self.more_return_tab.get() {
+            self.more_return_tab.set(None);
+            self.tab.set(prev);
+        }
         haptic(Haptic::Selection);
     }
 
@@ -279,7 +294,7 @@ impl MobileState {
         if self.active_subscription().is_none() {
             haptic(Haptic::Notification(HapticNotification::Warning));
             show_toast(t!("overview.toast.no_subscription"));
-            self.tab.set(MobileTab::Subscriptions);
+            self.open_more(MoreSection::Subscriptions);
             return;
         }
         haptic(Haptic::Impact(HapticImpact::Medium));
@@ -460,29 +475,4 @@ impl MobileState {
             }
         }
     }
-}
-
-pub fn load_subscription_rows(root: &std::path::Path) -> Vec<SubscriptionRow> {
-    let store = SubscriptionStore::new(root.to_path_buf());
-    let subs: Vec<Subscription> = store.load().unwrap_or_default();
-    let active_id = load_config(root)
-        .ok()
-        .and_then(|cfg| cfg.active_subscription_id);
-    subs.into_iter()
-        .map(|sub| {
-            let cached_nodes = store
-                .load_cached_content(sub.id)
-                .map(|c| c.singbox_nodes.len())
-                .unwrap_or(sub.node_count as usize);
-            SubscriptionRow {
-                id: sub.id,
-                name: sub.name,
-                url: sub.url,
-                enabled: sub.enabled,
-                node_count: cached_nodes,
-                is_active: active_id == Some(sub.id),
-                userinfo: sub.userinfo,
-            }
-        })
-        .collect()
 }

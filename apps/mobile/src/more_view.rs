@@ -12,11 +12,11 @@ use crate::app_state::{MobileState, MoreSection};
 use crate::backup_section::{BackupUiState, backup_section};
 use crate::connections_view::connections_section;
 use crate::diagnostics_view::diagnostics_section;
-use crate::overwrite_view::overwrite_section;
 use crate::platform::current_platform;
 use crate::rules_view::rules_section;
 use crate::rulesets_view::rulesets_section;
 use crate::settings_section::settings_section;
+use crate::subscriptions_view::subscriptions_section;
 use crate::ui::{card, primary_button, secondary_button, segment_chip, show_toast};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,18 +128,13 @@ fn menu_hub(
                             open_section(app, MoreSection::Logs);
                         },
                     ),
-                    menu_row(
-                        "mobile-more-tab-overwrite",
-                        || t!("more.tabs.overwrite"),
-                        || t!("more.menu.overwrite_desc"),
-                        move || open_section(app, MoreSection::Overwrite),
-                    ),
                 ],
             )),
     )
 }
 
 fn open_section(app: MobileState, section: MoreSection) {
+    app.more_return_tab.set(None);
     app.more_section.set(Some(section));
     haptic(Haptic::Selection);
 }
@@ -227,10 +222,7 @@ fn subpage_shell(
                     "mobile-more-back",
                     || format!("‹ {}", t!("more.back")),
                     || false,
-                    move || {
-                        app.more_section.set(None);
-                        haptic(Haptic::Selection);
-                    },
+                    move || app.close_subpage(),
                 ))
                 .child(
                     text(move || {
@@ -254,6 +246,10 @@ fn subpage_shell(
                     .p_4()
                     .pb(move || px(28.0) + safe_area().bottom)
                     .child(when(
+                        move || app.more_section.get() == Some(MoreSection::Subscriptions),
+                        move || subscriptions_section(app),
+                    ))
+                    .child(when(
                         move || app.more_section.get() == Some(MoreSection::AppRouting),
                         move || app_routing_section(app),
                     ))
@@ -268,10 +264,6 @@ fn subpage_shell(
                     .child(when(
                         move || app.more_section.get() == Some(MoreSection::Connections),
                         move || connections_section(app),
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::Overwrite),
-                        move || overwrite_section(app),
                     ))
                     .child(when(
                         move || app.more_section.get() == Some(MoreSection::Diagnostics),
@@ -295,11 +287,11 @@ fn subpage_shell(
 
 fn section_title(section: MoreSection) -> String {
     match section {
+        MoreSection::Subscriptions => t!("subscriptions.title"),
         MoreSection::AppRouting => t!("more.tabs.app_routing"),
         MoreSection::Rules => t!("more.tabs.rules"),
         MoreSection::RuleSets => t!("more.tabs.rulesets"),
         MoreSection::Connections => t!("more.tabs.connections"),
-        MoreSection::Overwrite => t!("more.tabs.overwrite"),
         MoreSection::Diagnostics => t!("more.tabs.diagnostics"),
         MoreSection::Backup => t!("more.tabs.backup"),
         MoreSection::Logs => t!("more.tabs.logs"),

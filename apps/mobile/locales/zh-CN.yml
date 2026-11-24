@@ -1,7 +1,7 @@
 nav:
   overview: "概览"
   proxies: "策略"
-  subscriptions: "订阅"
+  overwrite: "覆写"
   more: "更多"
 
 common:
@@ -104,6 +104,7 @@ proxies:
 
 subscriptions:
   title: "订阅管理"
+  count: "共 %{count} 条订阅"
   add: "新增订阅"
   edit: "编辑"
   edit_title: "编辑订阅"
@@ -282,6 +283,8 @@ more:
     dns_independent: "独立缓存（independent_cache）"
     dns_servers_title: "DNS 上游列表"
     dns_add_server: "新增上游"
+    dns_detour_label: "出口代理（detour，可选）"
+    dns_detour_none: "无（直连）"
     dns_presets_title: "一键推荐 DNS 预设"
     dns_region_domestic: "国内直连"
     dns_region_intl: "海外代理"

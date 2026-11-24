@@ -286,10 +286,7 @@ fn quick_start_card(state: MobileState) -> impl IntoElement {
                     "mobile-quick-add-sub",
                     || t!("overview.quick_start.add_sub"),
                     || false,
-                    move || {
-                        state.tab.set(MobileTab::Subscriptions);
-                        haptic(Haptic::Selection);
-                    },
+                    move || state.open_more(MoreSection::Subscriptions),
                 )))
                 .child(view().flex_1().child(secondary_button(
                     "mobile-quick-import-backup",
@@ -385,10 +382,7 @@ fn active_subscription_card(state: MobileState) -> impl IntoElement {
             "mobile-manage-subs",
             || t!("overview.active_sub.manage"),
             || false,
-            move || {
-                state.tab.set(MobileTab::Subscriptions);
-                haptic(Haptic::Selection);
-            },
+            move || state.open_more(MoreSection::Subscriptions),
         ))
 }
 

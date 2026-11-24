@@ -8,13 +8,14 @@ use serde_json::{Value, json};
 use crate::app_state::MobileState;
 use crate::overwrite_dns_extra::{dns_rules_card, presets_card};
 use crate::overwrite_view::{
-    OverwriteUiState, mutate_section, parse_active_json, read_bool, read_str, toggle_row,
+    OverwriteUiState, load_outbound_tags, mutate_section, parse_active_json, read_bool, read_str,
+    toggle_row,
 };
 use crate::ui::{
     Tone, card, danger_button, pill, primary_button, secondary_button, segment_chip, show_toast,
     text_field,
 };
-use crate::ui_overlays::mobile_select;
+use crate::ui_overlays::{mobile_modal, mobile_select};
 
 pub fn dns_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
     let region = signal(DnsPresetRegion::Domestic);
@@ -31,6 +32,7 @@ pub fn dns_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
         .gap_3()
         .child(base_card(ui))
         .child(servers_card(
+            app,
             ui,
             add_srv_open,
             srv_tag,
@@ -147,6 +149,7 @@ fn base_card(ui: OverwriteUiState) -> impl IntoElement {
 }
 
 fn servers_card(
+    app: MobileState,
     ui: OverwriteUiState,
     add_open: Signal<bool>,
     srv_tag: Signal<String>,
@@ -177,86 +180,20 @@ fn servers_card(
                     "mobile-overwrite-dns-srv-add-toggle",
                     || t!("more.overwrite.dns_add_server"),
                     || false,
-                    move || add_open.set(!add_open.get()),
+                    move || {
+                        srv_tag.set(String::new());
+                        srv_type.set("https".to_owned());
+                        srv_addr.set(String::new());
+                        srv_detour.set(String::new());
+                        add_open.set(true);
+                        haptic(Haptic::Selection);
+                    },
                 )),
         )
         .child(when(
             move || add_open.get(),
             move || {
-                view()
-                    .flex_col()
-                    .gap_2()
-                    .p_3()
-                    .rounded(px(10.0))
-                    .bg(move || theme().muted)
-                    .child(text_field(
-                        "mobile-overwrite-dns-srv-tag",
-                        srv_tag,
-                        || "tag (e.g. ali-doh)".into(),
-                        false,
-                    ))
-                    .child(view().flex_row().gap_2().children(
-                        ["https", "tls", "udp"].into_iter().map(move |kind| {
-                            view().flex_1().child(segment_chip(
-                                "mobile-overwrite-dns-srv-type",
-                                move || srv_type.get() == kind,
-                                move || kind.to_ascii_uppercase(),
-                                move || srv_type.set(kind.to_owned()),
-                            ))
-                        }),
-                    ))
-                    .child(text_field(
-                        "mobile-overwrite-dns-srv-addr",
-                        srv_addr,
-                        || "server (e.g. 223.5.5.5)".into(),
-                        false,
-                    ))
-                    .child(text_field(
-                        "mobile-overwrite-dns-srv-detour",
-                        srv_detour,
-                        || "detour (optional, e.g. proxy)".into(),
-                        false,
-                    ))
-                    .child(primary_button(
-                        "mobile-overwrite-dns-srv-save",
-                        || t!("common.save"),
-                        || false,
-                        move || {
-                            let tag = srv_tag.get().trim().to_owned();
-                            let addr = srv_addr.get().trim().to_owned();
-                            if tag.is_empty() || addr.is_empty() {
-                                show_toast(t!("more.rules.toast.invalid"));
-                                return;
-                            }
-                            let kind = srv_type.get();
-                            let port: u16 = match kind.as_str() {
-                                "https" => 443,
-                                "tls" => 853,
-                                _ => 53,
-                            };
-                            let mut obj = serde_json::Map::new();
-                            obj.insert("tag".into(), Value::String(tag));
-                            obj.insert("type".into(), Value::String(kind));
-                            obj.insert("server".into(), Value::String(addr));
-                            obj.insert("server_port".into(), json!(port));
-                            let detour = srv_detour.get().trim().to_owned();
-                            if !detour.is_empty() {
-                                obj.insert("detour".into(), Value::String(detour));
-                            }
-                            mutate_section(ui, SingboxSliceKind::Dns, |s| {
-                                if let Some(arr) =
-                                    s.get_mut("servers").and_then(Value::as_array_mut)
-                                {
-                                    arr.push(Value::Object(obj));
-                                }
-                            });
-                            srv_tag.set(String::new());
-                            srv_addr.set(String::new());
-                            srv_detour.set(String::new());
-                            add_open.set(false);
-                            haptic(Haptic::Selection);
-                        },
-                    ))
+                add_dns_server_modal(app, ui, add_open, srv_tag, srv_type, srv_addr, srv_detour)
             },
         ))
         .child(each(
@@ -338,4 +275,124 @@ fn servers_card(
                     ))
             },
         ))
+}
+
+fn add_dns_server_modal(
+    app: MobileState,
+    ui: OverwriteUiState,
+    add_open: Signal<bool>,
+    srv_tag: Signal<String>,
+    srv_type: Signal<String>,
+    srv_addr: Signal<String>,
+    srv_detour: Signal<String>,
+) -> AnyElement {
+    let data_dir = app.data_dir();
+    let body =
+        view()
+            .flex_col()
+            .gap_3()
+            .child(text_field(
+                "mobile-overwrite-dns-srv-tag",
+                srv_tag,
+                || "tag (e.g. ali-doh)".into(),
+                false,
+            ))
+            .child(
+                view().flex_row().gap_2().children(
+                    ["https", "tls", "udp", "quic"]
+                        .into_iter()
+                        .map(move |kind| {
+                            view().flex_1().child(segment_chip(
+                                "mobile-overwrite-dns-srv-type",
+                                move || srv_type.get() == kind,
+                                move || kind.to_ascii_uppercase(),
+                                move || srv_type.set(kind.to_owned()),
+                            ))
+                        }),
+                ),
+            )
+            .child(text_field(
+                "mobile-overwrite-dns-srv-addr",
+                srv_addr,
+                || "server (e.g. 223.5.5.5)".into(),
+                false,
+            ))
+            .child(
+                text(|| t!("more.overwrite.dns_detour_label"))
+                    .text_size(px(13.0))
+                    .text_color(move || theme().muted_foreground),
+            )
+            .child(mobile_select(
+                "mobile-overwrite-dns-srv-detour",
+                || t!("more.overwrite.dns_detour_label"),
+                || t!("more.overwrite.dns_detour_none"),
+                move || {
+                    let mut opts = vec![(String::new(), t!("more.overwrite.dns_detour_none"))];
+                    for tag in load_outbound_tags(&data_dir) {
+                        if !matches!(tag.as_str(), "reject" | "block") {
+                            opts.push((tag.clone(), tag));
+                        }
+                    }
+                    opts
+                },
+                move || srv_detour.get(),
+                move |val| srv_detour.set(val),
+            ));
+
+    let footer = view()
+        .flex_row()
+        .gap_3()
+        .child(view().flex_1().child(secondary_button(
+            "mobile-overwrite-dns-srv-cancel",
+            || t!("common.cancel"),
+            || false,
+            move || add_open.set(false),
+        )))
+        .child(view().flex_1().child(primary_button(
+            "mobile-overwrite-dns-srv-save",
+            || t!("common.save"),
+            || false,
+            move || {
+                let tag = srv_tag.get().trim().to_owned();
+                let addr = srv_addr.get().trim().to_owned();
+                if tag.is_empty() || addr.is_empty() {
+                    show_toast(t!("more.rules.toast.invalid"));
+                    return;
+                }
+                let kind = srv_type.get();
+                let port: u16 = match kind.as_str() {
+                    "https" => 443,
+                    "tls" | "quic" => 853,
+                    _ => 53,
+                };
+                let mut obj = serde_json::Map::new();
+                obj.insert("tag".into(), Value::String(tag));
+                obj.insert("type".into(), Value::String(kind));
+                obj.insert("server".into(), Value::String(addr));
+                obj.insert("server_port".into(), json!(port));
+                let detour = srv_detour.get().trim().to_owned();
+                if !detour.is_empty() {
+                    obj.insert("detour".into(), Value::String(detour));
+                }
+                mutate_section(ui, SingboxSliceKind::Dns, |s| {
+                    if let Some(arr) = s.get_mut("servers").and_then(Value::as_array_mut) {
+                        arr.push(Value::Object(obj));
+                    }
+                });
+                srv_tag.set(String::new());
+                srv_addr.set(String::new());
+                srv_detour.set(String::new());
+                add_open.set(false);
+                haptic(Haptic::Selection);
+            },
+        )))
+        .into_element();
+
+    mobile_modal(
+        "mobile-overwrite-dns-srv-modal",
+        || t!("more.overwrite.dns_add_server"),
+        move || add_open.set(false),
+        body,
+        Some(footer),
+    )
 }

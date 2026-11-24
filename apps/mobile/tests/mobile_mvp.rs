@@ -180,19 +180,23 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-nav-proxies").unwrap();
     app.wait_for("VPN 未运行").unwrap();
 
-    // 4.5 订阅页新增订阅应以弹窗（Modal）形式弹出并可正常取消关闭。
-    app.press("id:mobile-nav-subscriptions").unwrap();
+    // 4.5 订阅页已收入二级页面，由首页「管理订阅」进入；新增订阅以弹窗形式弹出，返回后回到首页。
+    app.press("id:mobile-nav-overview").unwrap();
+    app.wait_for("id:mobile-manage-subs").unwrap();
+    app.press("id:mobile-manage-subs").unwrap();
     app.wait_for("id:mobile-sub-add-toggle").unwrap();
+    assert!(!app.screen().matches("id:mobile-bottom-nav").unwrap());
     assert!(!app.screen().matches("id:mobile-sub-form").unwrap());
     app.press("id:mobile-sub-add-toggle").unwrap();
     app.wait_for("id:mobile-sub-form").unwrap();
     app.press("id:mobile-sub-cancel").unwrap();
     app.wait_for_gone("id:mobile-sub-form", Duration::from_secs(5))
         .unwrap();
+    app.press("id:mobile-more-back").unwrap();
+    app.wait_for("id:mobile-bottom-nav").unwrap();
 
-    // 4.6 覆写路由页兜底出站与域名解析器为下拉选择，规则集/分组采用弹出面板 + Tab。
-    app.press("id:mobile-nav-more").unwrap();
-    app.press("id:mobile-more-tab-overwrite").unwrap();
+    // 4.6 配置覆写独立至底部 TabBar：路由兜底出站/域名解析器为下拉选择，规则集/分组采用 Tab 弹出面板，新增 DNS 上游为弹窗。
+    app.press("id:mobile-nav-overwrite").unwrap();
     app.wait_for("id:mobile-overwrite-route-final").unwrap();
     app.wait_for("id:mobile-overwrite-route-resolver").unwrap();
     app.press("id:mobile-overwrite-route-final").unwrap();
@@ -217,9 +221,17 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
         Duration::from_secs(5),
     )
     .unwrap();
-    app.press("id:mobile-more-back").unwrap();
+    app.press("text:DNS").unwrap();
+    app.wait_for("id:mobile-overwrite-dns-srv-add-toggle")
+        .unwrap();
+    app.press("id:mobile-overwrite-dns-srv-add-toggle").unwrap();
+    app.wait_for("id:mobile-overwrite-dns-srv-modal").unwrap();
+    app.press("id:mobile-overwrite-dns-srv-cancel").unwrap();
+    app.wait_for_gone("id:mobile-overwrite-dns-srv-modal", Duration::from_secs(5))
+        .unwrap();
 
     // 5. 更多页分组入口进入日志子页并导出 libbox 日志，返回列表后进入设置切换英文验证实时生效。
+    app.press("id:mobile-nav-more").unwrap();
     app.press("id:mobile-more-tab-logs").unwrap();
     app.wait_for("text:/libbox ready/").unwrap();
     app.press("id:mobile-logs-export").unwrap();

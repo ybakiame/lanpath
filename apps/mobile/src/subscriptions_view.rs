@@ -1,6 +1,8 @@
 //! 订阅管理页：添加、编辑、刷新、切换当前生效订阅与确认删除。
 
-use lanpath_client::{CachedSubscriptionContent, SubscriptionStore, fetch_subscription_for_config};
+use lanpath_client::{
+    CachedSubscriptionContent, Subscription, SubscriptionStore, fetch_subscription_for_config,
+};
 use nsh_base::theme;
 use nsh_core::prelude::*;
 use uuid::Uuid;
@@ -24,7 +26,7 @@ struct SubsPageState {
     confirm_delete: Signal<Option<(Uuid, String)>>,
 }
 
-pub fn subscriptions_page(app: MobileState) -> AnyElement {
+pub fn subscriptions_section(app: MobileState) -> AnyElement {
     let page = SubsPageState {
         form_open: signal(false),
         editing_id: signal(None),
@@ -34,64 +36,59 @@ pub fn subscriptions_page(app: MobileState) -> AnyElement {
     };
 
     view()
-        .flex_1()
-        .min_h(px(0.0))
         .flex_col()
+        .gap_4()
         .child(
-            scroll().flex_1().min_h(px(0.0)).child(
-                view()
-                    .flex_col()
-                    .gap_4()
-                    .p_4()
-                    .pb(px(24.0))
-                    .child(
-                        view()
-                            .flex_row()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                text(|| t!("subscriptions.title"))
-                                    .text_size(px(22.0))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(move || theme().foreground),
-                            )
-                            .child(primary_button(
-                                "mobile-sub-add-toggle",
-                                || t!("subscriptions.add"),
-                                || false,
-                                move || {
-                                    page.editing_id.set(None);
-                                    page.name_input.set(String::new());
-                                    page.url_input.set(String::new());
-                                    page.form_open.set(true);
-                                },
-                            )),
-                    )
-                    .child(when(
-                        move || app.subscriptions.get().is_empty(),
-                        || {
-                            card()
-                                .test_id("mobile-subs-empty")
-                                .child(
-                                    text(|| t!("subscriptions.empty"))
-                                        .text_size(px(17.0))
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(move || theme().foreground),
-                                )
-                                .child(
-                                    text(|| t!("subscriptions.empty_hint"))
-                                        .text_size(px(14.0))
-                                        .text_color(move || theme().muted_foreground),
-                                )
-                        },
-                    ))
-                    .child(each(
-                        app.subscriptions,
-                        |row| row.id,
-                        move |row_sig, _| subscription_card(app, page, row_sig),
-                    )),
-            ),
+            view()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .child(
+                    text(move || {
+                        t!(
+                            "subscriptions.count",
+                            count = app.subscriptions.with(Vec::len)
+                        )
+                    })
+                    .text_size(px(14.0))
+                    .text_color(move || theme().muted_foreground),
+                )
+                .child(primary_button(
+                    "mobile-sub-add-toggle",
+                    || t!("subscriptions.add"),
+                    || false,
+                    move || {
+                        page.editing_id.set(None);
+                        page.name_input.set(String::new());
+                        page.url_input.set(String::new());
+                        page.form_open.set(true);
+                    },
+                )),
         )
+        .child(when(
+            move || app.subscriptions.get().is_empty(),
+            || {
+                card()
+                    .test_id("mobile-subs-empty")
+                    .child(
+                        text(|| t!("subscriptions.empty"))
+                            .text_size(px(17.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(move || theme().foreground),
+                    )
+                    .child(
+                        text(|| t!("subscriptions.empty_hint"))
+                            .text_size(px(14.0))
+                            .text_color(move || theme().muted_foreground),
+                    )
+            },
+        ))
+        .child(each(
+            app.subscriptions,
+            |row| row.id,
+            move |row_sig, _| subscription_card(app, page, row_sig),
+        ))
         .child(when(
             move || page.form_open.get(),
             move || form_modal(app, page),
@@ -467,4 +464,29 @@ fn refresh_subscription(app: MobileState, id: Uuid) {
             }
         },
     );
+}
+
+pub fn load_subscription_rows(root: &std::path::Path) -> Vec<SubscriptionRow> {
+    let store = SubscriptionStore::new(root.to_path_buf());
+    let subs: Vec<Subscription> = store.load().unwrap_or_default();
+    let active_id = load_config(root)
+        .ok()
+        .and_then(|cfg| cfg.active_subscription_id);
+    subs.into_iter()
+        .map(|sub| {
+            let cached_nodes = store
+                .load_cached_content(sub.id)
+                .map(|c| c.singbox_nodes.len())
+                .unwrap_or(sub.node_count as usize);
+            SubscriptionRow {
+                id: sub.id,
+                name: sub.name,
+                url: sub.url,
+                enabled: sub.enabled,
+                node_count: cached_nodes,
+                is_active: active_id == Some(sub.id),
+                userinfo: sub.userinfo,
+            }
+        })
+        .collect()
 }
