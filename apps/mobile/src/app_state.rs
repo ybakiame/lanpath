@@ -27,7 +27,10 @@ pub enum MobileTab {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MoreSection {
     Rules,
+    RuleSets,
     Connections,
+    Overwrite,
+    Diagnostics,
     Backup,
     Logs,
     Appearance,

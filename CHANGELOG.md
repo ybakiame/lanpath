@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- 新增 Android 纯 Rust NSH 移动端应用（`apps/mobile` + `mobile/android/app`，`com.ybakiame.lanpath`）：极薄 Kotlin 宿主桥接既有 `ProxyVpnService` / `lanpathcore.aar` 与 `MobileFiles`，采用对齐 Lanpath / Ocean / Teal OKLCH 主题配色的 Material 3 风格底部四标签导航与开关控件，结合 Android 原生返回键与 `Haptics` 触觉反馈；支持系统 VPN 授权与通知权限引导、概览运行时间（天/时/分/秒）与实时连接/流量汇总、sing-box TUN 配置合成、Clash API 策略组与节点检索/按延迟排序/热切换与并发测速、自定义分流规则管理（`rules.toml` 增删开关并注入 sing-box 路由）、实时连接监控与一键加规则、订阅流量配额与到期显示、网络请求代理与 IPv6/FakeIP 设置、与桌面端互通的 `.zip.age` 加密备份导入/导出、清洗后的 `libbox.log` 与合成配置预览导出，以及 OKLCH 主题与中英切换。
+- 新增 Android 纯 Rust NSH 移动端应用（`apps/mobile` + `mobile/android/app`，`com.ybakiame.lanpath`）：极薄 Kotlin 宿主桥接既有 `ProxyVpnService` / `lanpathcore.aar` 与 `MobileFiles`，采用对齐 Lanpath / Ocean / Teal OKLCH 主题配色的 Material 3 风格底部四标签导航与开关控件，结合 Android 原生返回键与 `Haptics` 触觉反馈；支持系统 VPN 授权与通知权限引导、概览运行时间（天/时/分/秒）与实时连接/流量汇总、sing-box TUN 配置合成、Clash API 策略组与节点检索/按延迟排序/热切换与并发测速、自定义分流规则（`rules.toml`，含规则集与 Android 应用包名分流并注入 sing-box 路由）、受管规则集与精选规则集市场（jsDelivr / GitHub Raw 镜像切换与条件更新）、5 个 sing-box 覆写切片（`overwrite/sing-box/*.json`）校验编辑与恢复默认、实时连接监控与一键加规则、环境与链路 6 项诊断自检、订阅流量配额与到期显示、网络请求代理与 IPv6/FakeIP 设置、与桌面端互通的 `.zip.age` 加密备份导入/导出、清洗后的 `libbox.log` 与合成配置预览导出，以及 OKLCH 主题与中英切换。
 - 将 Go/libbox 绑定目录由 `mobile/lanpath-core` 精简重命名为 `mobile/core`。
 
 ## [0.2.1-rc.3] - 2026-11-23

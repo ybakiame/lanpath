@@ -9,8 +9,11 @@ use nsh_core::prelude::*;
 use crate::app_state::{MobileState, MoreSection};
 use crate::backup_section::{BackupUiState, backup_section};
 use crate::connections_view::connections_section;
+use crate::diagnostics_view::diagnostics_section;
+use crate::overwrite_view::overwrite_section;
 use crate::platform::current_platform;
 use crate::rules_view::rules_section;
+use crate::rulesets_view::rulesets_section;
 use crate::settings_section::settings_section;
 use crate::ui::{card, primary_button, secondary_button, segment_chip, show_toast};
 
@@ -58,11 +61,38 @@ pub fn more_page(app: MobileState) -> AnyElement {
                                 },
                             ))
                             .child(segment_chip(
+                                "mobile-more-tab-rulesets",
+                                move || app.more_section.get() == MoreSection::RuleSets,
+                                || t!("more.tabs.rulesets"),
+                                move || {
+                                    app.more_section.set(MoreSection::RuleSets);
+                                    haptic(Haptic::Selection);
+                                },
+                            ))
+                            .child(segment_chip(
                                 "mobile-more-tab-connections",
                                 move || app.more_section.get() == MoreSection::Connections,
                                 || t!("more.tabs.connections"),
                                 move || {
                                     app.more_section.set(MoreSection::Connections);
+                                    haptic(Haptic::Selection);
+                                },
+                            ))
+                            .child(segment_chip(
+                                "mobile-more-tab-overwrite",
+                                move || app.more_section.get() == MoreSection::Overwrite,
+                                || t!("more.tabs.overwrite"),
+                                move || {
+                                    app.more_section.set(MoreSection::Overwrite);
+                                    haptic(Haptic::Selection);
+                                },
+                            ))
+                            .child(segment_chip(
+                                "mobile-more-tab-diagnostics",
+                                move || app.more_section.get() == MoreSection::Diagnostics,
+                                || t!("more.tabs.diagnostics"),
+                                move || {
+                                    app.more_section.set(MoreSection::Diagnostics);
                                     haptic(Haptic::Selection);
                                 },
                             ))
@@ -110,8 +140,20 @@ pub fn more_page(app: MobileState) -> AnyElement {
                         move || rules_section(app),
                     ))
                     .child(when(
+                        move || app.more_section.get() == MoreSection::RuleSets,
+                        move || rulesets_section(app),
+                    ))
+                    .child(when(
                         move || app.more_section.get() == MoreSection::Connections,
                         move || connections_section(app),
+                    ))
+                    .child(when(
+                        move || app.more_section.get() == MoreSection::Overwrite,
+                        move || overwrite_section(app),
+                    ))
+                    .child(when(
+                        move || app.more_section.get() == MoreSection::Diagnostics,
+                        move || diagnostics_section(app),
                     ))
                     .child(when(
                         move || app.more_section.get() == MoreSection::Backup,

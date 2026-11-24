@@ -22,6 +22,9 @@ enum DraftMatch {
     Domain,
     DomainKeyword,
     IpCidr,
+    RuleSet,
+    #[cfg(target_os = "android")]
+    AppPackage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +151,18 @@ fn add_rule_form(app: MobileState, ui: RulesUiState) -> impl IntoElement {
                     move || ui.draft_match.set(DraftMatch::IpCidr),
                 ))),
         )
+        .child(
+            view()
+                .flex_row()
+                .gap_2()
+                .child(view().flex_1().child(segment_chip(
+                    "mobile-rule-match-ruleset",
+                    move || ui.draft_match.get() == DraftMatch::RuleSet,
+                    || t!("more.rules.match_ruleset"),
+                    move || ui.draft_match.set(DraftMatch::RuleSet),
+                )))
+                .child(android_app_package_chip(ui)),
+        )
         .child(text_field(
             "mobile-rule-target",
             ui.draft_target,
@@ -262,6 +277,9 @@ fn add_rule(app: MobileState, ui: RulesUiState) {
         DraftMatch::Domain => RuleMatchType::Domain,
         DraftMatch::DomainKeyword => RuleMatchType::DomainKeyword,
         DraftMatch::IpCidr => RuleMatchType::IpCidr,
+        DraftMatch::RuleSet => RuleMatchType::RuleSet,
+        #[cfg(target_os = "android")]
+        DraftMatch::AppPackage => RuleMatchType::AppPackage,
     };
     let action = match ui.draft_action.get() {
         DraftAction::Proxy => RuleAction::Proxy,
@@ -345,14 +363,32 @@ fn match_type_label(kind: &RuleMatchType) -> String {
         RuleMatchType::DomainKeyword => t!("more.rules.match_keyword"),
         RuleMatchType::IpCidr => t!("more.rules.match_cidr"),
         RuleMatchType::SourceIpCidr => "SRC-IP".into(),
-        RuleMatchType::RuleSet => "RULE-SET".into(),
+        RuleMatchType::RuleSet => t!("more.rules.match_ruleset"),
         RuleMatchType::Port => "PORT".into(),
         RuleMatchType::Final => "FINAL".into(),
         #[cfg(target_os = "android")]
-        RuleMatchType::AppPackage => "APP".into(),
+        RuleMatchType::AppPackage => t!("more.rules.match_app"),
         #[cfg(not(target_os = "android"))]
         RuleMatchType::ProcessName => "PROCESS".into(),
     }
+}
+
+#[cfg(target_os = "android")]
+fn android_app_package_chip(ui: RulesUiState) -> AnyElement {
+    view()
+        .flex_1()
+        .child(segment_chip(
+            "mobile-rule-match-app",
+            move || ui.draft_match.get() == DraftMatch::AppPackage,
+            || t!("more.rules.match_app"),
+            move || ui.draft_match.set(DraftMatch::AppPackage),
+        ))
+        .into_element()
+}
+
+#[cfg(not(target_os = "android"))]
+fn android_app_package_chip(_ui: RulesUiState) -> AnyElement {
+    view().into_element()
 }
 
 fn action_label(action: &RuleAction) -> String {
