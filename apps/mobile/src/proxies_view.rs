@@ -237,7 +237,7 @@ fn nodes_list(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
     view()
         .flex_col()
         .gap_2()
-        .pb(px(20.0))
+        .pb(move || px(108.0) + safe_area().bottom)
         .child(when(
             move || page.groups.get().is_empty() && !page.loading.get(),
             || {

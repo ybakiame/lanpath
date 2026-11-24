@@ -18,6 +18,10 @@ use crate::rulesets_view::rulesets_section;
 use crate::settings_section::settings_section;
 use crate::subscriptions_view::subscriptions_section;
 use crate::ui::{card, primary_button, secondary_button, segment_chip, show_toast};
+use crate::ui_motion::{
+    ICON_ACTIVITY, ICON_APPS, ICON_ARCHIVE, ICON_CHECK_CIRCLE, ICON_CODE, ICON_PALETTE, ICON_RULES,
+    ICON_SHIELD, INSTANT_MS, duration, icon_badge,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LogPreviewTab {
@@ -56,30 +60,44 @@ fn menu_hub(
             .flex_col()
             .gap_4()
             .p_4()
-            .pb(px(28.0))
+            .pb(move || px(108.0) + safe_area().bottom)
             .child(
-                text(|| t!("more.title"))
-                    .text_size(px(24.0))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(move || theme().foreground),
+                view()
+                    .flex_col()
+                    .gap_1()
+                    .pt_1()
+                    .child(
+                        text(|| t!("more.title"))
+                            .text_size(px(26.0))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(move || theme().foreground),
+                    )
+                    .child(
+                        text(|| t!("more.subtitle"))
+                            .text_size(px(14.0))
+                            .text_color(move || theme().muted_foreground),
+                    ),
             )
             .child(menu_group(
                 || t!("more.group_common"),
                 vec![
                     menu_row(
                         "mobile-more-tab-appearance",
+                        ICON_PALETTE,
                         || t!("more.tabs.appearance"),
                         || t!("more.menu.appearance_desc"),
                         move || open_section(app, MoreSection::Appearance),
                     ),
                     menu_row(
                         "mobile-more-tab-backup",
+                        ICON_ARCHIVE,
                         || t!("more.tabs.backup"),
                         || t!("more.menu.backup_desc"),
                         move || open_section(app, MoreSection::Backup),
                     ),
                     menu_row(
                         "mobile-more-tab-connections",
+                        ICON_ACTIVITY,
                         || t!("more.tabs.connections"),
                         || t!("more.menu.connections_desc"),
                         move || open_section(app, MoreSection::Connections),
@@ -91,18 +109,21 @@ fn menu_hub(
                 vec![
                     menu_row(
                         "mobile-more-tab-app-routing",
+                        ICON_APPS,
                         || t!("more.tabs.app_routing"),
                         || t!("more.menu.app_routing_desc"),
                         move || open_section(app, MoreSection::AppRouting),
                     ),
                     menu_row(
                         "mobile-more-tab-rules",
+                        ICON_RULES,
                         || t!("more.tabs.rules"),
                         || t!("more.menu.rules_desc"),
                         move || open_section(app, MoreSection::Rules),
                     ),
                     menu_row(
                         "mobile-more-tab-rulesets",
+                        ICON_SHIELD,
                         || t!("more.tabs.rulesets"),
                         || t!("more.menu.rulesets_desc"),
                         move || open_section(app, MoreSection::RuleSets),
@@ -114,12 +135,14 @@ fn menu_hub(
                 vec![
                     menu_row(
                         "mobile-more-tab-diagnostics",
+                        ICON_CHECK_CIRCLE,
                         || t!("more.tabs.diagnostics"),
                         || t!("more.menu.diagnostics_desc"),
                         move || open_section(app, MoreSection::Diagnostics),
                     ),
                     menu_row(
                         "mobile-more-tab-logs",
+                        ICON_CODE,
                         || t!("more.tabs.logs"),
                         || t!("more.menu.logs_desc"),
                         move || {
@@ -140,6 +163,20 @@ fn open_section(app: MobileState, section: MoreSection) {
 }
 
 fn menu_group(title: impl Fn() -> String + 'static, rows: Vec<AnyElement>) -> impl IntoElement {
+    let mut children = Vec::with_capacity(rows.len().saturating_mul(2));
+    for (idx, row) in rows.into_iter().enumerate() {
+        if idx > 0 {
+            children.push(
+                view()
+                    .h(px(1.0))
+                    .ml(px(68.0))
+                    .mr_4()
+                    .bg(move || theme().border.opacity(0.32_f32))
+                    .into_element(),
+            );
+        }
+        children.push(row);
+    }
     view()
         .flex_col()
         .gap_2()
@@ -150,11 +187,21 @@ fn menu_group(title: impl Fn() -> String + 'static, rows: Vec<AnyElement>) -> im
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(move || theme().muted_foreground),
         )
-        .child(card().gap_2().children(rows))
+        .child(
+            view()
+                .flex_col()
+                .overflow_hidden()
+                .rounded(px(22.0))
+                .bg(move || theme().card)
+                .border(px(1.0))
+                .border_color(move || theme().border.opacity(0.32_f32))
+                .children(children),
+        )
 }
 
 fn menu_row(
     test_id: &'static str,
+    icon: &'static str,
     title: impl Fn() -> String + 'static,
     subtitle: impl Fn() -> String + 'static,
     on_press: impl Fn() + 'static,
@@ -162,24 +209,27 @@ fn menu_row(
     button()
         .test_id(test_id)
         .on_press(on_press)
+        .w_full()
         .flex_row()
         .items_center()
         .justify_between()
         .gap_3()
-        .min_h(px(56.0))
-        .px_2()
-        .py_2()
-        .rounded(px(10.0))
-        .bg(move || theme().background)
+        .min_h(px(64.0))
+        .px_4()
+        .py_3()
+        .transition_colors()
+        .duration(move || duration(INSTANT_MS))
+        .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
+        .child(icon_badge(icon, true))
         .child(
             view()
                 .flex_1()
                 .min_w(px(0.0))
                 .flex_col()
-                .gap_1()
+                .gap(px(2.0))
                 .child(
                     text(title)
-                        .text_size(px(16.0))
+                        .text_size(px(15.5))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(move || theme().foreground),
                 )
@@ -191,7 +241,7 @@ fn menu_row(
         )
         .child(
             text(|| "›".to_owned())
-                .text_size(px(22.0))
+                .text_size(px(20.0))
                 .text_color(move || theme().muted_foreground),
         )
         .into_element()

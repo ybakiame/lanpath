@@ -1,11 +1,19 @@
-//! 移动端弹层与选择控件：原生 Portal 模态弹窗（`mobile_modal`）与下拉选择器（`mobile_select`）。
+//! 移动端弹层与选择控件：原生 Portal 模态弹窗（`mobile_modal`）、下拉选择器（`mobile_select`）与全局 Toast。
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
+use std::time::Duration;
 
-use nsh_base::{button, dialog as base_dialog, theme};
+use nsh_base::{
+    Anchor, ToastManager, ToastMotion, ToastOptions, ToastStackState, ToastTransitionStatus,
+    button, dialog as base_dialog, theme, toast, toast_stack,
+};
 use nsh_core::prelude::*;
+use nsh_core::time::now;
 
-/// 移动端居中模态弹窗（通过 `nsh_base::dialog` 挂载到顶层弹层，脱离页面文档流）。
+use crate::ui_motion::{BASE_MS, INSTANT_MS, duration};
+
+/// 移动端居中模态弹窗（通过 `nsh_base::dialog` 挂载到顶层弹层，脱离页面文档流，带原生入场动效）。
 pub fn mobile_modal(
     test_id: impl Into<String>,
     title: impl Fn() -> String + 'static,
@@ -20,17 +28,31 @@ pub fn mobile_modal(
     let on_close: Rc<dyn Fn()> = Rc::new(on_close);
     let cancel_cb = on_close.clone();
 
+    let enter = motion().entering(
+        MotionSpec::new(KeyframeTiming::new(duration(BASE_MS)).easing(Easing::EaseOut))
+            .values(MotionChannel::Opacity, [0.0, 1.0])
+            .values(
+                MotionChannel::Scale,
+                [if reduce_motion() { 1.0 } else { 0.96 }, 1.0],
+            )
+            .values(
+                MotionChannel::TranslateY,
+                [if reduce_motion() { 0.0 } else { 8.0 }, 0.0],
+            ),
+    );
+
     let mut panel = view()
         .test_id(&test_id)
         .w(move || px((window().width.0 - 32.0).clamp(280.0, 420.0)))
         .max_h(move || px((window().height.0 - 96.0).max(260.0)))
         .flex_col()
-        .rounded(px(16.0))
+        .rounded(px(22.0))
         .border(px(1.0))
-        .border_color(move || theme().border)
-        .bg(move || theme().card)
-        .text_color(move || theme().foreground)
+        .border_color(move || theme().border.opacity(0.42_f32))
+        .bg(move || theme().popover)
+        .text_color(move || theme().popover_foreground)
         .shadow_xl()
+        .bind_motion(&enter)
         .child(
             view()
                 .flex_row()
@@ -125,10 +147,13 @@ pub fn select_trigger_row(
         .min_h(px(48.0))
         .px_3()
         .py_2()
-        .rounded(px(10.0))
+        .rounded(px(12.0))
         .bg(move || theme().background)
         .border(px(1.0))
-        .border_color(move || theme().input)
+        .border_color(move || theme().border.opacity(0.55_f32))
+        .transition_colors()
+        .duration(move || duration(INSTANT_MS))
+        .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
         .flex_row()
         .items_center()
         .justify_between()
@@ -284,4 +309,120 @@ pub fn mobile_select(
             },
         ))
         .into_element()
+}
+
+#[derive(Default)]
+struct ToastBus {
+    manager: Option<ToastManager<u64, SharedString>>,
+    next_id: Cell<u64>,
+}
+
+thread_local! {
+    static TOAST_BUS: RefCell<ToastBus> = RefCell::new(ToastBus::default());
+}
+
+fn with_toast_bus<R>(f: impl FnOnce(&mut ToastBus) -> R) -> R {
+    TOAST_BUS.with(|bus| f(&mut bus.borrow_mut()))
+}
+
+/// 发送一条全局 Toast 通知（4 秒自动消失）。
+pub fn show_toast(message: impl Into<SharedString>) {
+    with_toast_bus(|bus| {
+        let manager = bus
+            .manager
+            .get_or_insert_with(|| ToastManager::new(ToastMotion::sonner()));
+        let id = bus.next_id.get().wrapping_add(1).max(1);
+        bus.next_id.set(id);
+        manager.push(
+            id,
+            message.into(),
+            ToastOptions::timeout(Some(Duration::from_secs(4))),
+            now(),
+        );
+    });
+}
+
+/// 全局 Toast 浮层宿主：显示在悬浮胶囊导航栏之上，空栈时不拦截触摸。
+pub fn toast_host() -> AnyElement {
+    with_toast_bus(|bus| bus.manager = Some(ToastManager::new(ToastMotion::sonner())));
+    let shown = signal(Vec::<(u64, SharedString, ToastTransitionStatus)>::new());
+    let state = ToastStackState::new();
+    let sync = move || {
+        shown.set(with_toast_bus(|bus| {
+            bus.manager.as_ref().map_or_else(Vec::new, |m| {
+                m.visible(3)
+                    .map(|(id, text, status)| (*id, text.clone(), status))
+                    .collect()
+            })
+        }));
+    };
+    set_interval(Duration::from_millis(60), move || {
+        let changed = with_toast_bus(|bus| match bus.manager.as_mut() {
+            Some(manager) => manager.advance(now(), state.is_expanded()).changed,
+            None => false,
+        });
+        if changed {
+            sync();
+        }
+    });
+    when(
+        move || !shown.get().is_empty(),
+        move || {
+            view()
+                .test_id("mobile-toast-overlay")
+                .absolute()
+                .left(px(16.0))
+                .right(px(16.0))
+                .bottom(move || px(98.0) + safe_area().bottom)
+                .z_index(1000)
+                .child(
+                    toast_stack()
+                        .placement(Anchor::BottomCenter)
+                        .state(state)
+                        .w_full()
+                        .child(each(
+                            shown,
+                            |(id, _, _)| *id,
+                            move |item, _| {
+                                let id = move || item.get().0;
+                                toast()
+                                    .transition_status(move || item.get().2)
+                                    .accessibility_label(move || Some(item.get().1))
+                                    .on_dismiss_request(move || {
+                                        with_toast_bus(|bus| {
+                                            if let Some(manager) = bus.manager.as_mut() {
+                                                manager.dismiss(&id(), now());
+                                            }
+                                        });
+                                    })
+                                    .flex_row()
+                                    .items_center()
+                                    .gap_2()
+                                    .rounded(px(14.0))
+                                    .px_4()
+                                    .py_3()
+                                    .bg(move || theme().popover)
+                                    .text_color(move || theme().popover_foreground)
+                                    .border(px(1.0))
+                                    .border_color(move || theme().border.opacity(0.45_f32))
+                                    .shadow_lg()
+                                    .child(
+                                        view()
+                                            .size(px(8.0))
+                                            .flex_none()
+                                            .rounded_full()
+                                            .bg(move || theme().primary),
+                                    )
+                                    .child(
+                                        text(move || item.get().1)
+                                            .flex_1()
+                                            .min_w(px(0.0))
+                                            .text_size(px(14.0)),
+                                    )
+                            },
+                        )),
+                )
+        },
+    )
+    .into_element()
 }

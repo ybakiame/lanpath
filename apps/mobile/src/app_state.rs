@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use lanpath_client::singbox_overwrite::SingboxSliceKind;
 use lanpath_client::{RequestProxyMode, SubscriptionInfo};
 use nsh_core::prelude::*;
 use uuid::Uuid;
@@ -64,6 +65,7 @@ pub struct MobileState {
     pub tab: Signal<MobileTab>,
     pub more_section: Signal<Option<MoreSection>>,
     pub more_return_tab: Signal<Option<MobileTab>>,
+    pub overwrite_slice: Signal<Option<SingboxSliceKind>>,
     pub phase: Signal<VpnUiPhase>,
     pub last_error: Signal<Option<String>>,
     pub core_version: Signal<String>,
@@ -109,6 +111,7 @@ impl MobileState {
             tab: signal(MobileTab::Overview),
             more_section: signal(None),
             more_return_tab: signal(None),
+            overwrite_slice: signal(None),
             phase: signal(initial_phase),
             last_error: signal(initial_status.last_error),
             core_version: signal(initial_status.core_version),
@@ -222,6 +225,16 @@ impl MobileState {
             self.more_return_tab.set(None);
             self.tab.set(prev);
         }
+        haptic(Haptic::Selection);
+    }
+
+    pub fn open_overwrite_slice(&self, kind: SingboxSliceKind) {
+        self.overwrite_slice.set(Some(kind));
+        haptic(Haptic::Selection);
+    }
+
+    pub fn close_overwrite_slice(&self) {
+        self.overwrite_slice.set(None);
         haptic(Haptic::Selection);
     }
 

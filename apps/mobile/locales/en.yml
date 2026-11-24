@@ -15,6 +15,9 @@ common:
 
 overview:
   title: "Lanpath"
+  brand_title: "Lanpath"
+  tagline: "Follow the Path, Reach the Far"
+  connection_label: "Connection"
   core_badge: "sing-box %{version}"
   status:
     connected: "VPN Connected"
@@ -131,6 +134,7 @@ subscriptions:
 
 more:
   title: "More"
+  subtitle: "Routing rules, utilities, and appearance preferences"
   back: "Back"
   group_common: "Essentials"
   group_routing: "Routing & Rules"
@@ -247,6 +251,18 @@ more:
       group_deleted: "Rule-set group deleted"
   overwrite:
     title: "sing-box Overwrite Slices"
+    hub_title: "Configuration"
+    hub_subtitle: "Sectioned core configuration; applies on next VPN start"
+    cat_route_title: "Routing"
+    cat_route_desc: "Default outbound, domain resolver & rule-set routes"
+    cat_outbounds_title: "Outbounds"
+    cat_outbounds_desc: "Policy groups, region auto-test & $nodes filtering"
+    cat_dns_title: "DNS"
+    cat_dns_desc: "Upstream DNS servers, presets & split rules"
+    cat_log_title: "Logging"
+    cat_log_desc: "Log level, output file & timestamps"
+    cat_exp_title: "Cache & Experimental"
+    cat_exp_desc: "Persistent FakeIP and RDRC cache database"
     hint: "Edit overwrite/sing-box/*.json with visual forms or raw JSON; applies on next VPN start."
     customized: "Customized"
     default: "Default"

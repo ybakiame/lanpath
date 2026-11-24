@@ -15,6 +15,9 @@ common:
 
 overview:
   title: "Lanpath"
+  brand_title: "岚径 · Lanpath"
+  tagline: "循径而行,径达悠远"
+  connection_label: "连接状态"
   core_badge: "sing-box %{version}"
   status:
     connected: "VPN 已连接"
@@ -131,6 +134,7 @@ subscriptions:
 
 more:
   title: "更多"
+  subtitle: "你的分流规则、工具与偏好设置"
   back: "返回"
   group_common: "常用功能"
   group_routing: "分流与规则"
@@ -247,6 +251,18 @@ more:
       group_deleted: "规则集分组已删除"
   overwrite:
     title: "sing-box 覆写切片"
+    hub_title: "配置覆写"
+    hub_subtitle: "核心配置的分段编辑；修改后下次启动 VPN 生效"
+    cat_route_title: "路由管理"
+    cat_route_desc: "默认兜底出站、域名解析器与规则集分流"
+    cat_outbounds_title: "出站管理"
+    cat_outbounds_desc: "自定义策略分组、地区自动测速与 $nodes 筛选"
+    cat_dns_title: "DNS 管理"
+    cat_dns_desc: "DNS 上游服务器、一键预设与分流规则"
+    cat_log_title: "日志设置"
+    cat_log_desc: "日志级别、输出路径与时间戳开关"
+    cat_exp_title: "缓存与实验"
+    cat_exp_desc: "FakeIP 与 RDRC 持久化缓存数据库"
     hint: "支持可视化表单与 JSON 源码双模式编辑 overwrite/sing-box/*.json，下次启动 VPN 生效。"
     customized: "已定制"
     default: "默认基线"
