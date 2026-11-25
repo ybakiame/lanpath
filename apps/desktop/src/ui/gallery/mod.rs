@@ -39,9 +39,11 @@ impl GallerySection {
 /// 画廊根组件（`--ui-gallery` 入口）。
 #[component]
 pub fn Gallery() -> impl IntoElement {
-    // 与 App 同一条外观安装链：存储的主题/语言/模式在画廊同样生效。
-    prefs::prefs().install();
-    gallery_view()
+    crate::main_window_shell("Lanpath Gallery", || {
+        // 与 App 同一条外观安装链：存储的主题/语言/模式在画廊同样生效。
+        prefs::prefs().install();
+        gallery_view()
+    })
 }
 
 /// 画廊内容。

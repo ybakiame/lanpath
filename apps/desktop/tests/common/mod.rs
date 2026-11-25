@@ -258,7 +258,7 @@ impl StorageBackend for MemoryStorage {
         Ok(self.entries.lock().unwrap().clone())
     }
 
-    fn write(&self, change: StorageChange) {
+    fn write(&self, change: StorageChange) -> Result<(), String> {
         let mut entries = self.entries.lock().unwrap();
         match change {
             StorageChange::Set(key, value) => {
@@ -269,6 +269,7 @@ impl StorageBackend for MemoryStorage {
             }
             StorageChange::Clear => entries.clear(),
         }
+        Ok(())
     }
 }
 

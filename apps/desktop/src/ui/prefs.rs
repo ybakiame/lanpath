@@ -3,8 +3,7 @@
 //! the component tree and business state.
 
 use nsh_base::theme;
-use nsh_core::desktop::{Backdrop, WindowAttributes};
-use nsh_core::element::desktop::main_window;
+use nsh_core::desktop::Backdrop;
 use nsh_core::i18n::set_locale;
 use nsh_core::platform::Locale;
 use nsh_core::prelude::*;
@@ -296,12 +295,6 @@ pub fn chrome_bg() -> AdaptiveColor {
     }
 }
 
-fn apply_window_backdrop(material: WindowMaterial) {
-    let mut attributes = WindowAttributes::default();
-    attributes.backdrop = Some(material.backdrop());
-    main_window().set(attributes);
-}
-
 impl UiPrefs {
     /// 应用主题并持久化：先确认写入成功，再更新信号与运行时。
     pub fn apply_theme(&self, id: ThemeId) -> Result<(), StorageFull> {
@@ -366,10 +359,10 @@ impl UiPrefs {
     }
 
     /// 应用窗口背景材质（Acrylic / Mica / Solid）并持久化。
+    /// 实际原生 `backdrop` 由主窗口的响应式 `WindowAttributes` 自动同步。
     pub fn apply_material(&self, material: WindowMaterial) -> Result<(), StorageFull> {
         Storage::set_item(MATERIAL_KEY, material.storage_value())?;
         self.material.set(material);
-        apply_window_backdrop(material);
         Ok(())
     }
 
@@ -395,7 +388,7 @@ impl UiPrefs {
         set_locale(locale);
     }
 
-    /// 启动安装：把持久化的主题/模式/语言/窗口材质一次性应用到运行时。
+    /// 启动安装：把持久化的主题/模式/语言一次性应用到运行时。
     pub fn install(&self) {
         self.restore_applied_theme();
         if self.mode.get_untracked() != Mode::System {
@@ -405,6 +398,5 @@ impl UiPrefs {
         if language != LanguagePref::System {
             self.set_language_runtime(language);
         }
-        apply_window_backdrop(self.material.get_untracked());
     }
 }

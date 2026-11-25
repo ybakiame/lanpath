@@ -38,9 +38,7 @@ pub fn motion_duration(token: f32, reduced: bool) -> f32 {
 pub(crate) fn window_active() -> bool {
     #[cfg(target_os = "windows")]
     {
-        nsh_core::element::desktop::main_window()
-            .state()
-            .is_none_or(|s| s.focused && !s.minimized)
+        nsh_core::element::desktop::window_state().is_none_or(|s| s.focused && !s.minimized)
     }
     #[cfg(not(target_os = "windows"))]
     {

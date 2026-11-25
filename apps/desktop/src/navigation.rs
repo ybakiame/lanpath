@@ -108,11 +108,12 @@ pub(crate) fn install() -> (Signal<Page>, Signal<Page>, AnyElement) {
     {
         use nsh_core::{
             desktop::WindowAttributes,
-            element::desktop::{main_window, on_quit_request, quit},
+            element::desktop::{current_window, on_quit_request, quit},
         };
+        let win = current_window();
         let mut attributes = WindowAttributes::default();
         attributes.close_on_press = Some(false);
-        main_window().set(attributes);
+        win.set(attributes);
         let request_close = move || {
             let app = crate::app_state::current();
             let leave = if app.command.get().busy || app.status.get().operation.is_some() {
@@ -127,7 +128,7 @@ pub(crate) fn install() -> (Signal<Page>, Signal<Page>, AnyElement) {
                 pending.set(Some(Destination::Close));
             }
         };
-        main_window().on_close_press(move |_| request_close());
+        win.on_close_press(move |_| request_close());
         on_quit_request(request_close);
     }
     let dialog = crate::ui::confirm_dialog(move || pending.get().is_some())

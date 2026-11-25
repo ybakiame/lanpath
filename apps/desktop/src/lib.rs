@@ -169,6 +169,28 @@ impl Page {
     }
 }
 
+/// 为桌面原生目标声明独立主窗口（NSH 0.7.0 窗口模型 v2）：
+/// 宿主窗口默认不可见，应用根必须显式声明 `window().id("main")` 并在响应式
+/// `WindowAttributes` 中同步最小尺寸与背景材质；非桌面视口下由 NSH 自动退化为单表面直渲染。
+pub(crate) fn main_window_shell<E: nsh_core::element::IntoElements>(
+    title: &'static str,
+    content: impl Fn() -> E + 'static,
+) -> impl IntoElement {
+    use nsh_core::desktop::WindowAttributes;
+    use nsh_core::element::desktop::window as desktop_window;
+    desktop_window()
+        .id("main")
+        .title(title)
+        .default_size(size(px(1180.0), px(800.0)))
+        .attributes(move || {
+            let mut attributes = WindowAttributes::default();
+            attributes.min_size = Some(Some(size(px(960.0), px(640.0))));
+            attributes.backdrop = Some(ui::prefs::prefs().material.get().backdrop());
+            attributes
+        })
+        .content(content)
+}
+
 /// The desktop shell: a sidebar with the app's pages and their content.
 /// Data stays isolated inside this app's own data root. The core page starts/stops
 /// the selected inventory core in user mode only (loopback mixed listener + loopback Clash API,
@@ -197,99 +219,108 @@ pub fn App() -> impl IntoElement {
         None
     });
     let startup_error = signal(startup_error);
-    let failure_state = startup_error;
-    let main_state = startup_error;
-    // 默认首页为概览。
-    let (page, requested, navigation_dialog) = navigation::install();
-    let rule_seed = signal(String::new());
-    view()
-        .relative()
-        .flex_1()
-        .flex_col()
-        .bg(ui::prefs::window_bg)
-        .text_color(move || theme().foreground)
-        .child(ui::title_bar::workspace_title_bar(move || {
-            t!(page.get().label_key())
-        }))
-        .child(when(
-            move || failure_state.get().is_some(),
-            move || shell::startup_failure(failure_state),
-        ))
-        .child(when(
-            move || main_state.get().is_none(),
-            move || {
-                // 外观安装：把持久化的主题/模式/语言应用到运行时。
-                // 只改 token/外观/locale，组件树与业务运行状态不重建。
-                ui::prefs::prefs().install();
-                // App 级共享运行摘要/命令状态：概览、核心页与全局状态栏
-                // 的同一状态源；轮询与启停任务挂在 App owner 下（切页不
-                // 取消、不互相矛盾、不永久 busy）。
-                app_state::install(true);
-                view()
-                    .flex_1()
-                    .flex_col()
-                    .child(
-                        view()
-                            .flex_1()
-                            .min_h(px(0.0))
-                            .flex_row()
-                            .child(shell::sidebar(page, requested))
-                            .child(
-                                view()
-                                    .flex_1()
-                                    .min_w(px(0.0))
-                                    .p_6()
-                                    .child(when(
-                                        move || page.get() == Page::Overview,
-                                        move || overview_view::overview_page(requested),
-                                    ))
-                                    .child(when(
-                                        move || page.get() == Page::Proxies,
-                                        move || proxies_view::proxies_page(requested),
-                                    ))
-                                    .child(when(
-                                        move || page.get() == Page::Connections,
-                                        move || {
-                                            connections_view::connections_page(requested, rule_seed)
-                                        },
-                                    ))
-                                    .child(when(
-                                        move || page.get() == Page::RequestSettings,
-                                        request_settings_page,
-                                    ))
-                                    .child(when(move || page.get() == Page::Core, core_page))
-                                    .child(when(
-                                        move || page.get() == Page::Overwrite,
-                                        overwrite_view::overwrite_page,
-                                    ))
-                                    .child(when(
-                                        move || page.get() == Page::Rules,
-                                        move || rules_view::rules_page(rule_seed),
-                                    ))
-                                    .child(when(
-                                        move || page.get() == Page::RuleSets,
-                                        rulesets_view::rulesets_page,
-                                    ))
-                                    .child(when(
-                                        move || page.get() == Page::Diagnostics,
-                                        move || {
-                                            diagnostics_view::diagnostics_page(requested, rule_seed)
-                                        },
-                                    ))
-                                    .child(when(move || page.get() == Page::Logs, logs_page))
-                                    .child(when(move || page.get() == Page::Backup, backup_page))
-                                    .child(when(
-                                        move || page.get() == Page::Appearance,
-                                        ui::appearance_page::appearance_page,
-                                    )),
-                            ),
-                    )
-                    // 全局状态栏：真实订阅/核心/运行状态（共享信号）；不显示
-                    // 常态“已保存”提示。
-                    .child(shell::global_status_bar())
-            },
-        ))
-        .child(workspace_panels::host())
-        .child(navigation_dialog)
-        .child(ui::feedback::toast_host())
+    main_window_shell("Lanpath", move || {
+        let failure_state = startup_error;
+        let main_state = startup_error;
+        // 默认首页为概览。
+        let (page, requested, navigation_dialog) = navigation::install();
+        let rule_seed = signal(String::new());
+        view()
+            .relative()
+            .flex_1()
+            .flex_col()
+            .bg(ui::prefs::window_bg)
+            .text_color(move || theme().foreground)
+            .child(ui::title_bar::workspace_title_bar(move || {
+                t!(page.get().label_key())
+            }))
+            .child(when(
+                move || failure_state.get().is_some(),
+                move || shell::startup_failure(failure_state),
+            ))
+            .child(when(
+                move || main_state.get().is_none(),
+                move || {
+                    // 外观安装：把持久化的主题/模式/语言应用到运行时。
+                    // 只改 token/外观/locale，组件树与业务运行状态不重建。
+                    ui::prefs::prefs().install();
+                    // App 级共享运行摘要/命令状态：概览、核心页与全局状态栏
+                    // 的同一状态源；轮询与启停任务挂在 App owner 下（切页不
+                    // 取消、不互相矛盾、不永久 busy）。
+                    app_state::install(true);
+                    view()
+                        .flex_1()
+                        .flex_col()
+                        .child(
+                            view()
+                                .flex_1()
+                                .min_h(px(0.0))
+                                .flex_row()
+                                .child(shell::sidebar(page, requested))
+                                .child(
+                                    view()
+                                        .flex_1()
+                                        .min_w(px(0.0))
+                                        .p_6()
+                                        .child(when(
+                                            move || page.get() == Page::Overview,
+                                            move || overview_view::overview_page(requested),
+                                        ))
+                                        .child(when(
+                                            move || page.get() == Page::Proxies,
+                                            move || proxies_view::proxies_page(requested),
+                                        ))
+                                        .child(when(
+                                            move || page.get() == Page::Connections,
+                                            move || {
+                                                connections_view::connections_page(
+                                                    requested, rule_seed,
+                                                )
+                                            },
+                                        ))
+                                        .child(when(
+                                            move || page.get() == Page::RequestSettings,
+                                            request_settings_page,
+                                        ))
+                                        .child(when(move || page.get() == Page::Core, core_page))
+                                        .child(when(
+                                            move || page.get() == Page::Overwrite,
+                                            overwrite_view::overwrite_page,
+                                        ))
+                                        .child(when(
+                                            move || page.get() == Page::Rules,
+                                            move || rules_view::rules_page(rule_seed),
+                                        ))
+                                        .child(when(
+                                            move || page.get() == Page::RuleSets,
+                                            rulesets_view::rulesets_page,
+                                        ))
+                                        .child(when(
+                                            move || page.get() == Page::Diagnostics,
+                                            move || {
+                                                diagnostics_view::diagnostics_page(
+                                                    requested, rule_seed,
+                                                )
+                                            },
+                                        ))
+                                        .child(when(move || page.get() == Page::Logs, logs_page))
+                                        .child(when(
+                                            move || page.get() == Page::Backup,
+                                            backup_page,
+                                        ))
+                                        .child(when(
+                                            move || page.get() == Page::Appearance,
+                                            ui::appearance_page::appearance_page,
+                                        )),
+                                ),
+                        )
+                        // 全局状态栏：真实订阅/核心/运行状态（共享信号）；不显示
+                        // 常态“已保存”提示。
+                        .child(shell::global_status_bar())
+                },
+            ))
+            .child(workspace_panels::host())
+            .child(navigation_dialog)
+            .child(ui::feedback::toast_host())
+    })
 }

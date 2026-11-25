@@ -2,7 +2,7 @@
 //! (Acrylic frost / Mica / Solid) with custom opacity slider, language, and reduced motion.
 
 use nsh_base::theme;
-use nsh_core::element::desktop::main_window;
+use nsh_core::element::desktop::current_window;
 use nsh_core::prelude::*;
 use nsh_core::storage::StorageFull;
 
@@ -21,7 +21,7 @@ pub fn appearance_page() -> impl IntoElement {
     let theme_error = signal(None::<String>);
     cleanup(move || prefs.restore_applied_theme());
     let preview_for_focus = preview;
-    main_window().on_focus_change(move |focused| {
+    current_window().on_focus_change(move |focused| {
         if !focused && preview_for_focus.get_untracked().is_some() {
             preview_for_focus.set(None);
             prefs.restore_applied_theme();

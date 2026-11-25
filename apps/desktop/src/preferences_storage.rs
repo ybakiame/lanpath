@@ -135,13 +135,15 @@ impl StorageBackend for AppStorage {
     fn load(&self) -> Result<BTreeMap<String, String>, String> {
         Ok(self.initial.clone())
     }
-    fn write(&self, change: StorageChange) {
+    fn write(&self, change: StorageChange) -> Result<(), String> {
         if self.sender.send(Write::Change(change)).is_err() {
             if let Ok(mut failed) = self.failure.lock() {
                 *failed = true;
             }
             tracing::error!("界面设置写入队列不可用");
+            return Err("界面设置写入队列不可用".to_owned());
         }
+        Ok(())
     }
 }
 impl Drop for AppStorage {

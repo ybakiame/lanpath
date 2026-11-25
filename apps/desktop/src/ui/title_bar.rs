@@ -21,13 +21,13 @@ fn render_title_bar(title: impl Fn() -> String + 'static, show_sidebar_toggle: b
     #[cfg(target_os = "windows")]
     {
         use nsh_core::desktop::{TitleBarOptions, TitleBarStyle, WindowAttributes};
-        use nsh_core::element::desktop::main_window;
+        use nsh_core::element::desktop::current_window;
         let mut bar = TitleBarOptions::default();
         bar.style = TitleBarStyle::Hidden;
         bar.height = Some(px(TITLE_BAR_HEIGHT));
         let mut attributes = WindowAttributes::default();
         attributes.title_bar = Some(bar);
-        main_window().set(attributes);
+        current_window().set(attributes);
     }
 
     let source = ImageSrc::svg_markup(include_str!("../../../../assets/brand/lanpath.svg"));
@@ -46,7 +46,7 @@ fn render_title_bar(title: impl Fn() -> String + 'static, show_sidebar_toggle: b
 
     #[cfg(target_os = "windows")]
     {
-        bar = bar.pr(move || nsh_core::element::desktop::main_window().title_bar().right);
+        bar = bar.pr(move || nsh_core::element::desktop::title_bar().right);
     }
 
     let expanded = move || show_sidebar_toggle && crate::shell::sidebar_shown();

@@ -241,7 +241,7 @@ fn export_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
                     move || ui.export_busy.get(),
                     move || {
                         let pw = generate_strong_password();
-                        set_clipboard(pw.clone());
+                        drop(set_clipboard(pw.clone()));
                         ui.export_password.set(pw);
                         haptic(Haptic::Selection);
                         show_toast(t!("more.backup.toast.password_generated"));
@@ -255,7 +255,7 @@ fn export_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
                             || t!("more.backup.copy_password"),
                             move || ui.export_busy.get(),
                             move || {
-                                set_clipboard(ui.export_password.get());
+                                drop(set_clipboard(ui.export_password.get()));
                                 haptic(Haptic::Selection);
                                 show_toast(t!("more.backup.toast.password_copied"));
                             },
