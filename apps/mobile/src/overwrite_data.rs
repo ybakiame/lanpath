@@ -11,7 +11,8 @@ use serde_json::Value;
 use crate::app_state::MobileState;
 use crate::overwrite_view::OverwriteUiState;
 use crate::storage::load_config;
-use crate::ui::{mobile_switch, show_toast};
+use crate::ui::{danger_button, mobile_switch, secondary_button, show_toast};
+use crate::ui_overlays::mobile_modal;
 
 pub fn parse_active_json(ui: OverwriteUiState) -> Option<Value> {
     let kind = ui.selected.get();
@@ -218,4 +219,46 @@ pub fn reset_current(app: MobileState, ui: OverwriteUiState) {
             show_toast(err.to_string());
         }
     }
+}
+
+/// 顶栏重置图标触发的居中二次确认弹窗。
+pub fn reset_confirm_modal(
+    app: MobileState,
+    ui: OverwriteUiState,
+    confirm_reset: Signal<bool>,
+) -> AnyElement {
+    let body = text(move || {
+        t!(
+            "more.overwrite.reset_confirm_body",
+            file = ui.selected.get().file_name()
+        )
+    })
+    .text_size(px(14.0))
+    .text_color(move || theme().muted_foreground);
+    let footer = view()
+        .flex_row()
+        .gap_2()
+        .child(view().flex_1().child(secondary_button(
+            "mobile-overwrite-reset-cancel",
+            || t!("common.cancel"),
+            || false,
+            move || confirm_reset.set(false),
+        )))
+        .child(view().flex_1().child(danger_button(
+            "mobile-overwrite-reset-confirm",
+            || t!("more.overwrite.reset"),
+            || false,
+            move || {
+                confirm_reset.set(false);
+                reset_current(app, ui);
+            },
+        )))
+        .into_element();
+    mobile_modal(
+        "mobile-overwrite-reset-modal",
+        || t!("more.overwrite.reset_confirm_title"),
+        move || confirm_reset.set(false),
+        body,
+        Some(footer),
+    )
 }

@@ -56,6 +56,7 @@ pub(crate) fn overwrite_page() -> impl IntoElement {
     let format_state = state.clone();
     let dirty_state = state.clone();
     let customized_badge_state = state.clone();
+    let reset_vis_state = state.clone();
     let slice_tabs_state = state.clone();
     let form_state = state.clone();
     let editor_state = state.clone();
@@ -141,25 +142,58 @@ pub(crate) fn overwrite_page() -> impl IntoElement {
                                                 },
                                             )),
                                     )
-                                    .child(segmented_group(
-                                        "overwrite-mode-group",
-                                        vec![
-                                            segmented_radio(
-                                                move || edit_mode.get() == EditMode::Form,
-                                                || t!("overwrite.mode.form"),
-                                                "overwrite-mode-form",
-                                                move || edit_mode.set(EditMode::Form),
-                                            )
-                                            .into_element(),
-                                            segmented_radio(
-                                                move || edit_mode.get() == EditMode::Json,
-                                                || t!("overwrite.mode.json"),
-                                                "overwrite-mode-json",
-                                                move || edit_mode.set(EditMode::Json),
-                                            )
-                                            .into_element(),
-                                        ],
-                                    )),
+                                    .child(
+                                        view()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap_2()
+                                            .child(segmented_group(
+                                                "overwrite-mode-group",
+                                                vec![
+                                                    segmented_radio(
+                                                        move || edit_mode.get() == EditMode::Form,
+                                                        || t!("overwrite.mode.form"),
+                                                        "overwrite-mode-form",
+                                                        move || edit_mode.set(EditMode::Form),
+                                                    )
+                                                    .into_element(),
+                                                    segmented_radio(
+                                                        move || edit_mode.get() == EditMode::Json,
+                                                        || t!("overwrite.mode.json"),
+                                                        "overwrite-mode-json",
+                                                        move || edit_mode.set(EditMode::Json),
+                                                    )
+                                                    .into_element(),
+                                                ],
+                                            ))
+                                            .child(when(
+                                                move || {
+                                                    let idx = OverwriteState::slice_index(
+                                                        reset_vis_state.active_slice.get(),
+                                                    );
+                                                    let is_custom =
+                                                        reset_vis_state.customized.with(|f| {
+                                                            f.get(idx).copied().unwrap_or(false)
+                                                        });
+                                                    is_custom
+                                                        || reset_vis_state.is_active_slice_dirty()
+                                                },
+                                                move || {
+                                                    crate::ui::icon_button()
+                                                        .tool_size()
+                                                        .test_id("overwrite-reset")
+                                                        .accessibility_label(|| {
+                                                            t!("overwrite.reset_slice").into()
+                                                        })
+                                                        .child(icon_sized(
+                                                            Icon::Refresh,
+                                                            Tone::Muted,
+                                                            15.0,
+                                                        ))
+                                                        .on_press(move || confirm_reset.set(true))
+                                                },
+                                            )),
+                                    ),
                             )
                             .child(
                                 text(move || t!("overwrite.dir_hint", path = dir_hint.clone()))
@@ -227,14 +261,6 @@ pub(crate) fn overwrite_page() -> impl IntoElement {
                                                 .on_press(move || fmt.format_active_slice())
                                         },
                                     ))
-                                    .child(
-                                        button(ButtonVariant::Outline)
-                                            .size(ButtonSize::Md)
-                                            .test_id("overwrite-reset")
-                                            .prefix(|| icon_sized(Icon::Refresh, Tone::Muted, 14.0))
-                                            .label(|| t!("overwrite.reset_slice"))
-                                            .on_press(move || confirm_reset.set(true)),
-                                    )
                                     .child(when(
                                         move || dirty_state.is_active_slice_dirty(),
                                         || {

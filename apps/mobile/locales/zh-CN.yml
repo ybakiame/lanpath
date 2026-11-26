@@ -327,6 +327,8 @@ more:
     outbounds_members_label: "静态成员（可选）"
     format: "格式化"
     reset: "恢复默认"
+    reset_confirm_title: "恢复默认配置？"
+    reset_confirm_body: "将把 %{file} 还原为内置默认基线并覆盖当前修改，下次启动 VPN 生效。"
     save: "保存切片"
     toast:
       formatted: "JSON 已格式化"

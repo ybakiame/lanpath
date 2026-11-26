@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 优化桌面端与移动端「配置切片」页面动作层级：移除每个切片编辑区底部的常驻「恢复默认」大按钮，移动端将其收敛至二级页顶栏右侧纯图标按钮（仅切片已定制或存在未保存改动时显示，并补齐居中二次确认弹窗），底部精简为单一「保存切片」主按钮（JSON 模式并排「格式化」）；桌面端将其移至切片卡片右上角模式切换旁的轻量纯图标按钮（仅已定制或有改动时显示，保留二次确认），底部动作条聚焦「保存切片」。
 - 升级桌面端（`apps/desktop`）与 Android 移动端（`apps/mobile`）至 **NSH 0.7.1**：纳入 Windows 标题栏强调色隔离与高 DPI 多行输入滚轮修复、Linux 独立 `<Window>` 内 Canvas/Shader 渲染修复与去 GStreamer 编译期强依赖等补丁；在 `crates/lanpath-client` 新增阶段 A 共享版本检查（`app_update`，自动遵循已保存请求代理与 GitHub 代理前缀并按 SemVer 比较 GitHub Releases），同步为桌面端新增侧栏「关于」页（品牌图标/名称/中英文 Slogan、版本检查与下载引导、开源协议、项目地址与 5 条免责声明）并在移动端「关于」页接入检查更新与下载引导。
 - 调整 Android 移动端「更多」页信息架构：将原位于「设置」底部的关于卡片独立为「更多 → 其他」分类下的「关于」与「免责声明」两个沉浸式二级菜单页；「关于」页展示官方应用图标、应用名称、中英文品牌 Slogan（`循径而行,径达悠远` / `Follow the Path, Reach the Far`）、应用版本、内置核心版本、开源协议及可一键打开/复制的项目仓库地址，「免责声明」页以分条卡片呈现合法合规使用、本地隐私边界与开源免责条款。
 - 升级桌面端（`apps/desktop`）与 Android 移动端（`apps/mobile`）至 **NSH 0.7.0**：桌面端适配独立窗口模型 v2（`App` 与 `Gallery` 显式声明 `window().id("main")` 并在响应式 `WindowAttributes` 同步最小尺寸与窗口材质，窗口状态、标题栏边距、关闭拦截与焦点监听迁移至 `current_window()` / `window_state()` / `title_bar()`），适配 `StorageBackend::write -> Result<(), String>` 错误回传及 `set_clipboard` 返回 `Answer<ClipboardWrite>` 契约；Android 移动端同步升级 `nsh-platform-android 0.7.0` 宿主运行时并移除未使用的 `plot` 特性依赖。

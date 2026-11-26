@@ -29,7 +29,8 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     app.wait_for("id:overwrite-mixed-port").unwrap();
     app.wait_for("id:overwrite-slice-group").unwrap();
 
-    // 1. 修改受管端口并保存到 app.toml（通过 Toast 反馈，且保存切片/恢复默认按钮高度一致）。
+    // 1. 修改受管端口并保存到 app.toml；默认未定制切片不显示顶部恢复默认图标。
+    assert!(!app.screen().matches("id:overwrite-reset").unwrap());
     app.clear("id:overwrite-mixed-port").unwrap();
     app.type_text("id:overwrite-mixed-port", "17911").unwrap();
     app.press("id:overwrite-bindings-save").unwrap();
@@ -38,6 +39,20 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     let saved_cfg = lanpath_client::ClientConfig::load_for_requests(dir.path()).unwrap();
     assert_eq!(saved_cfg.mixed_port, 17911);
 
+    // 2. 在表单模式下修改 log.json 的 output 并保存。
+    app.type_text("id:overwrite-log-output", "logs/custom.log")
+        .unwrap();
+    app.press("id:overwrite-save").unwrap();
+    app.wait_for("已保存 log.json，下次启动或重启核心时应用。")
+        .unwrap();
+    let log_text = std::fs::read_to_string(dir.path().join("overwrite/sing-box/log.json")).unwrap();
+    assert!(log_text.contains("logs/custom.log"), "{log_text}");
+
+    // 3. 切到 JSON 源码模式查看同步结果（保存/格式化按钮等高）并切换到 DNS 切片添加上游。
+    app.press("id:overwrite-mode-json >> text:JSON 源码")
+        .unwrap();
+    app.wait_for("id:overwrite-json-editor").unwrap();
+    app.wait_for("JSON 结构有效").unwrap();
     let nodes = app.screen().layout_nodes();
     let btn_height = |id: &str| {
         let anchor = nodes
@@ -54,24 +69,9 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
             .0
     };
     assert!(
-        (btn_height("overwrite-save") - btn_height("overwrite-reset")).abs() < 1.0,
-        "保存切片与恢复默认按钮高度应一致"
+        (btn_height("overwrite-save") - btn_height("overwrite-format")).abs() < 1.0,
+        "保存切片与格式化 JSON 按钮高度应一致"
     );
-
-    // 2. 在表单模式下修改 log.json 的 output 并保存。
-    app.type_text("id:overwrite-log-output", "logs/custom.log")
-        .unwrap();
-    app.press("id:overwrite-save").unwrap();
-    app.wait_for("已保存 log.json，下次启动或重启核心时应用。")
-        .unwrap();
-    let log_text = std::fs::read_to_string(dir.path().join("overwrite/sing-box/log.json")).unwrap();
-    assert!(log_text.contains("logs/custom.log"), "{log_text}");
-
-    // 3. 切到 JSON 源码模式查看同步结果并切换到 DNS 切片添加上游。
-    app.press("id:overwrite-mode-json >> text:JSON 源码")
-        .unwrap();
-    app.wait_for("id:overwrite-json-editor").unwrap();
-    app.wait_for("JSON 结构有效").unwrap();
 
     app.press("id:overwrite-mode-form >> text:可视化表单")
         .unwrap();
@@ -98,7 +98,8 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     assert!(dns_text.contains("\"dnspod-doh\""), "{dns_text}");
     assert!(dns_text.contains("\"udp\""), "{dns_text}");
 
-    // 4. 恢复默认需要确认。
+    // 4. 已定制切片在右上角展示轻量恢复默认图标，点击弹出二次确认，恢复后自动收起。
+    app.wait_for("id:overwrite-reset").unwrap();
     app.press("id:overwrite-reset").unwrap();
     app.wait_for("id:overwrite-reset-dialog").unwrap();
     app.press("id:overwrite-reset-confirm").unwrap();
@@ -106,6 +107,7 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     let dns_after =
         std::fs::read_to_string(dir.path().join("overwrite/sing-box/dns.json")).unwrap();
     assert!(!dns_after.contains("\"1.1.1.1\""), "{dns_after}");
+    assert!(!app.screen().matches("id:overwrite-reset").unwrap());
 
     // 5. 切到出站切片：一键添加 HK 地区分组、自定义带正则筛选的 AI 策略组并保存。
     app.press("id:overwrite-slice-outbounds >> text:出站")

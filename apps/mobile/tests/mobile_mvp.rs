@@ -202,6 +202,8 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-overwrite-cat-route").unwrap();
     app.wait_for("id:mobile-overwrite-route-final").unwrap();
     assert!(!app.screen().matches("id:mobile-bottom-nav").unwrap());
+    // 默认未定制切片不在顶栏显示恢复默认图标；产生改动后显现并弹出确认框。
+    assert!(!app.screen().matches("id:mobile-overwrite-reset").unwrap());
     app.wait_for("id:mobile-overwrite-route-resolver").unwrap();
     app.press("id:mobile-overwrite-route-final").unwrap();
     app.wait_for("id:mobile-overwrite-route-final-modal")
@@ -213,6 +215,12 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
         Duration::from_secs(5),
     )
     .unwrap();
+    app.wait_for("id:mobile-overwrite-reset").unwrap();
+    app.press("id:mobile-overwrite-reset").unwrap();
+    app.wait_for("id:mobile-overwrite-reset-modal").unwrap();
+    app.press("id:mobile-overwrite-reset-cancel").unwrap();
+    app.wait_for_gone("id:mobile-overwrite-reset-modal", Duration::from_secs(5))
+        .unwrap();
     app.press("id:mobile-overwrite-route-rule-add-toggle")
         .unwrap();
     app.wait_for("id:mobile-overwrite-route-rule-modal")

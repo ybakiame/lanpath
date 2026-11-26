@@ -11,18 +11,19 @@ use crate::app_state::MobileState;
 pub use crate::overwrite_data::{
     format_current, load_active_node_tags, load_dns_server_tags, load_outbound_tags,
     load_route_final_tags, load_slice, mutate_section, parse_active_json, read_bool, read_str,
-    reset_current, save_current, toggle_row,
+    reset_confirm_modal, save_current, toggle_row,
 };
 use crate::overwrite_dns::dns_form;
 use crate::overwrite_forms::{log_form, route_form};
 use crate::overwrite_outbounds::outbounds_form;
 use crate::ui::{
-    Tone, card, danger_button, live_text_field, pill, primary_button, secondary_button,
-    segment_chip, subpage_header,
+    Tone, card, live_text_field, pill, primary_button, secondary_button, segment_chip,
+    subpage_header,
 };
+use crate::ui_compact::icon_button;
 use crate::ui_motion::{
-    ICON_ARROWS, ICON_DATABASE, ICON_FILE_TEXT, ICON_GLOBE, ICON_MAP, INSTANT_MS, duration,
-    icon_badge,
+    ICON_ARROWS, ICON_DATABASE, ICON_FILE_TEXT, ICON_GLOBE, ICON_MAP, ICON_REFRESH, INSTANT_MS,
+    duration, icon_badge,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -201,11 +202,26 @@ fn category_card(
 }
 
 fn slice_detail_shell(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
-    let unsaved_badge = when(
-        move || ui.editor_text.get() != ui.saved_text.get(),
-        || pill(Tone::Warning, || t!("more.overwrite.unsaved")),
-    )
-    .into_element();
+    let confirm_reset = signal(false);
+    let can_reset = move || ui.customized.get() || ui.editor_text.get() != ui.saved_text.get();
+    let header_trailing = view()
+        .flex_row()
+        .items_center()
+        .gap_1()
+        .child(when(
+            move || ui.editor_text.get() != ui.saved_text.get(),
+            || pill(Tone::Warning, || t!("more.overwrite.unsaved")),
+        ))
+        .child(when(can_reset, move || {
+            icon_button(
+                "mobile-overwrite-reset",
+                ICON_REFRESH,
+                || t!("more.overwrite.reset"),
+                || false,
+                move || confirm_reset.set(true),
+            )
+        }))
+        .into_element();
 
     view()
         .flex_1()
@@ -214,7 +230,7 @@ fn slice_detail_shell(app: MobileState, ui: OverwriteUiState) -> impl IntoElemen
         .child(subpage_header(
             "mobile-overwrite-back",
             move || slice_card_title(ui.selected.get()),
-            Some(unsaved_badge),
+            Some(header_trailing),
             move || app.close_overwrite_slice(),
         ))
         .child(
@@ -259,9 +275,13 @@ fn slice_detail_shell(app: MobileState, ui: OverwriteUiState) -> impl IntoElemen
                         move || ui.edit_mode.get() == EditMode::Json,
                         move || json_editor_card(ui),
                     ))
-                    .child(action_bar_card(app, ui)),
+                    .child(action_bar(app, ui)),
             ),
         )
+        .child(when(
+            move || confirm_reset.get(),
+            move || reset_confirm_modal(app, ui, confirm_reset),
+        ))
 }
 
 fn form_dispatch_card(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
@@ -328,36 +348,28 @@ fn json_editor_card(ui: OverwriteUiState) -> impl IntoElement {
     )
 }
 
-fn action_bar_card(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
-    card()
-        .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(when(
-                    move || ui.edit_mode.get() == EditMode::Json,
-                    move || {
-                        view().flex_1().child(secondary_button(
-                            "mobile-overwrite-format",
-                            || t!("more.overwrite.format"),
-                            || false,
-                            move || format_current(ui),
-                        ))
-                    },
-                ))
-                .child(view().flex_1().child(danger_button(
-                    "mobile-overwrite-reset",
-                    || t!("more.overwrite.reset"),
+fn action_bar(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
+    view()
+        .flex_row()
+        .gap_2()
+        .pt_1()
+        .child(when(
+            move || ui.edit_mode.get() == EditMode::Json,
+            move || {
+                secondary_button(
+                    "mobile-overwrite-format",
+                    || t!("more.overwrite.format"),
                     || false,
-                    move || reset_current(app, ui),
-                ))),
-        )
-        .child(primary_button(
+                    move || format_current(ui),
+                )
+            },
+        ))
+        .child(view().flex_1().child(primary_button(
             "mobile-overwrite-save",
             || t!("more.overwrite.save"),
             move || ui.editor_text.get() == ui.saved_text.get(),
             move || save_current(app, ui),
-        ))
+        )))
 }
 
 fn slice_card_title(kind: SingboxSliceKind) -> String {

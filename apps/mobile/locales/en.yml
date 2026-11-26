@@ -327,6 +327,8 @@ more:
     outbounds_members_label: "Static Members (optional)"
     format: "Format"
     reset: "Reset Default"
+    reset_confirm_title: "Reset to Default?"
+    reset_confirm_body: "Restores %{file} to the built-in default baseline and discards customizations. Applies on next VPN start."
     save: "Save Slice"
     toast:
       formatted: "JSON formatted"
