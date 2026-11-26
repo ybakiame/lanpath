@@ -151,10 +151,10 @@ impl CoreManager for MihomoProcessManager {
         let last_error = self.last_error.clone();
         *self.last_error.write().await = String::new();
         if let Some(stderr) = spawn.stderr {
-            spawn_output_reader(stderr, last_error.clone());
+            spawn_output_reader(stderr, last_error.clone(), "mihomo");
         }
         if let Some(stdout) = spawn.stdout {
-            spawn_output_reader(stdout, last_error);
+            spawn_output_reader(stdout, last_error, "mihomo");
         }
 
         // Capture configuration errors reported immediately after spawn.

@@ -3,6 +3,7 @@
 mod about_section;
 #[cfg(target_os = "android")]
 mod android_jni;
+mod app_log;
 mod app_routing_logic;
 mod app_routing_view;
 mod app_state;

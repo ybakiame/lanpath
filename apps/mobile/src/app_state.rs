@@ -95,6 +95,7 @@ impl MobileState {
         register_root_owner(Owner::current());
         let root = current_platform().data_dir();
         let _ = ensure_initialized(&root);
+        crate::app_log::init(&root);
         let initial_prefs = load_prefs(&root);
         apply_prefs(&initial_prefs);
         let initial_cfg = load_config(&root).unwrap_or_default();

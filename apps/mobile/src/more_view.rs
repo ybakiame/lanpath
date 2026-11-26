@@ -5,6 +5,7 @@ use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 
 use crate::about_section::{about_section, disclaimer_section};
+use crate::app_log::read_app_log_tail;
 use crate::app_routing_view::app_routing_section;
 use crate::app_state::{MobileState, MoreSection};
 use crate::backup_section::{BackupUiState, backup_section};
@@ -26,8 +27,9 @@ use crate::ui_motion::{
 pub fn more_page(app: MobileState) -> AnyElement {
     let backup = BackupUiState::init();
     let logs_text = signal(read_libbox_log_tail(&app.data_dir()));
+    let app_logs_text = signal(read_app_log_tail(&app.data_dir()));
     let config_text = signal(read_last_start_config(&app.data_dir()));
-    let log_tab = signal(LogPreviewTab::LibboxLog);
+    let log_tab = signal(LogPreviewTab::CoreLog);
 
     view()
         .flex_1()
@@ -35,11 +37,11 @@ pub fn more_page(app: MobileState) -> AnyElement {
         .min_h(px(0.0))
         .child(when(
             move || app.more_section.get().is_none(),
-            move || menu_hub(app, logs_text, config_text),
+            move || menu_hub(app, logs_text, app_logs_text, config_text),
         ))
         .child(when(
             move || app.more_section.get().is_some(),
-            move || subpage_shell(app, backup, logs_text, config_text, log_tab),
+            move || subpage_shell(app, backup, logs_text, app_logs_text, config_text, log_tab),
         ))
         .into_element()
 }
@@ -47,6 +49,7 @@ pub fn more_page(app: MobileState) -> AnyElement {
 fn menu_hub(
     app: MobileState,
     logs_text: Signal<String>,
+    app_logs_text: Signal<String>,
     config_text: Signal<String>,
 ) -> impl IntoElement {
     scroll()
@@ -144,8 +147,10 @@ fn menu_hub(
                             || t!("more.tabs.logs"),
                             || t!("more.menu.logs_desc"),
                             move || {
-                                logs_text.set(read_libbox_log_tail(&app.data_dir()));
-                                config_text.set(read_last_start_config(&app.data_dir()));
+                                let root = app.data_dir();
+                                logs_text.set(read_libbox_log_tail(&root));
+                                app_logs_text.set(read_app_log_tail(&root));
+                                config_text.set(read_last_start_config(&root));
                                 open_section(app, MoreSection::Logs);
                             },
                         ),
@@ -268,6 +273,7 @@ fn subpage_shell(
     app: MobileState,
     backup: BackupUiState,
     logs_text: Signal<String>,
+    app_logs_text: Signal<String>,
     config_text: Signal<String>,
     log_tab: Signal<LogPreviewTab>,
 ) -> impl IntoElement {
@@ -323,7 +329,7 @@ fn subpage_shell(
                     ))
                     .child(when(
                         move || app.more_section.get() == Some(MoreSection::Logs),
-                        move || logs_section(app, logs_text, config_text, log_tab),
+                        move || logs_section(app, logs_text, app_logs_text, config_text, log_tab),
                     ))
                     .child(when(
                         move || app.more_section.get() == Some(MoreSection::Appearance),

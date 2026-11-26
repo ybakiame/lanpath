@@ -196,10 +196,12 @@ pub fn save_current(app: MobileState, ui: OverwriteUiState) {
             let bundle = store.load_bundle_resilient();
             ui.customized.set(bundle.is_slice_customized(kind));
             ui.refresh_rev.update(|v| *v += 1);
+            tracing::info!(target: "lanpath::mobile::overwrite", file = kind.file_name(), "saved overwrite slice");
             haptic(Haptic::Notification(HapticNotification::Success));
             show_toast(t!("more.overwrite.toast.saved", file = kind.file_name()));
         }
         Err(err) => {
+            tracing::warn!(target: "lanpath::mobile::overwrite", file = kind.file_name(), %err, "failed to save overwrite slice");
             haptic(Haptic::Notification(HapticNotification::Error));
             show_toast(err.to_string());
         }
@@ -215,10 +217,12 @@ pub fn reset_current(app: MobileState, ui: OverwriteUiState) {
             ui.saved_text.set(default_text);
             ui.customized.set(false);
             ui.refresh_rev.update(|v| *v += 1);
+            tracing::info!(target: "lanpath::mobile::overwrite", file = kind.file_name(), "reset overwrite slice to default");
             haptic(Haptic::Notification(HapticNotification::Success));
             show_toast(t!("more.overwrite.toast.reset", file = kind.file_name()));
         }
         Err(err) => {
+            tracing::warn!(target: "lanpath::mobile::overwrite", file = kind.file_name(), %err, "failed to reset overwrite slice");
             haptic(Haptic::Notification(HapticNotification::Error));
             show_toast(err.to_string());
         }

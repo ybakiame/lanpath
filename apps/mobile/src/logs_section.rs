@@ -1,4 +1,5 @@
-//! 日志与合成配置预览页区：读取清洗后的 `libbox.log` 与最近一次启动配置快照，支持一键打包导出。
+//! 日志与合成配置预览页区：区分查看核心日志（清洗后的 `libbox.log`）、应用日志
+//! （`app.log`）与最近一次启动配置快照，并支持一键打包导出。
 
 use std::fs;
 use std::path::Path;
@@ -6,6 +7,7 @@ use std::path::Path;
 use nsh_base::theme;
 use nsh_core::prelude::*;
 
+use crate::app_log::read_app_log_tail;
 use crate::app_state::MobileState;
 use crate::platform::current_platform;
 use crate::ui::{card, show_toast};
@@ -14,13 +16,15 @@ use crate::ui_motion::{ICON_REFRESH, ICON_SHARE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LogPreviewTab {
-    LibboxLog,
+    CoreLog,
+    AppLog,
     ComposedConfig,
 }
 
 pub fn logs_section(
     app: MobileState,
     logs_text: Signal<String>,
+    app_logs_text: Signal<String>,
     config_text: Signal<String>,
     log_tab: Signal<LogPreviewTab>,
 ) -> impl IntoElement {
@@ -31,19 +35,33 @@ pub fn logs_section(
         .child(
             view()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
                 .gap_2()
                 .child(
                     view()
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(6.0))
                         .child(compact_chip(
                             "mobile-logs-view-libbox",
-                            move || log_tab.get() == LogPreviewTab::LibboxLog,
-                            || t!("more.logs.tab_log"),
-                            move || log_tab.set(LogPreviewTab::LibboxLog),
+                            move || log_tab.get() == LogPreviewTab::CoreLog,
+                            || t!("more.logs.tab_core"),
+                            move || {
+                                logs_text.set(read_libbox_log_tail(&app.data_dir()));
+                                log_tab.set(LogPreviewTab::CoreLog);
+                            },
+                        ))
+                        .child(compact_chip(
+                            "mobile-logs-view-app",
+                            move || log_tab.get() == LogPreviewTab::AppLog,
+                            || t!("more.logs.tab_app"),
+                            move || {
+                                app_logs_text.set(read_app_log_tail(&app.data_dir()));
+                                log_tab.set(LogPreviewTab::AppLog);
+                            },
                         ))
                         .child(compact_chip(
                             "mobile-logs-view-config",
@@ -66,8 +84,10 @@ pub fn logs_section(
                             || t!("common.refresh"),
                             || false,
                             move || {
-                                logs_text.set(read_libbox_log_tail(&app.data_dir()));
-                                config_text.set(read_last_start_config(&app.data_dir()));
+                                let root = app.data_dir();
+                                logs_text.set(read_libbox_log_tail(&root));
+                                app_logs_text.set(read_app_log_tail(&root));
+                                config_text.set(read_last_start_config(&root));
                             },
                         ))
                         .child(icon_button(
@@ -91,10 +111,18 @@ pub fn logs_section(
         .child(
             card().p_3().child(
                 text(move || match log_tab.get() {
-                    LogPreviewTab::LibboxLog => {
+                    LogPreviewTab::CoreLog => {
                         let content = logs_text.get();
                         if content.is_empty() {
                             t!("more.logs.empty")
+                        } else {
+                            content
+                        }
+                    }
+                    LogPreviewTab::AppLog => {
+                        let content = app_logs_text.get();
+                        if content.is_empty() {
+                            t!("more.logs.app_empty")
                         } else {
                             content
                         }

@@ -1,6 +1,6 @@
-//! 进程内内存日志缓冲：从 apps/gpui 的 `log_buffer` 迁移，去掉核心日志流状态
-//! （NSH 桌面不启动核心，没有核心日志连接）。保留有界缓冲、级别筛选、
-//! revision 增量快照、淘汰计数与清空语义，约束未削弱。
+//! 进程内内存日志缓冲：同时采集本应用自身的 `lanpath_*` tracing 与
+//! 运行中核心进程的 stdout/stderr（`lanpath_core::*`），支持按来源（全部/核心/应用）
+//! 与级别筛选、有界淘汰、revision 增量快照与清空。
 
 use std::{
     collections::VecDeque,
@@ -10,10 +10,43 @@ use std::{
 pub(crate) const LOG_CAPACITY: usize = 1000;
 pub(crate) const MESSAGE_BYTES: usize = 8192;
 
-/// 供 UI 展示的一条日志行：`line` 已包含时间、级别、目标与截断标记。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LogSource {
+    App,
+    Core,
+}
+
+impl LogSource {
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::App => "应用",
+            Self::Core => "核心",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LogSourceFilter {
+    All,
+    Core,
+    App,
+}
+
+impl LogSourceFilter {
+    pub(crate) const fn matches(self, source: LogSource) -> bool {
+        match self {
+            Self::All => true,
+            Self::Core => matches!(source, LogSource::Core),
+            Self::App => matches!(source, LogSource::App),
+        }
+    }
+}
+
+/// 供 UI 展示的一条日志行：`line` 已包含时间、级别、来源、目标与截断标记。
 #[derive(Clone, Debug)]
 pub(crate) struct LogEntry {
     pub(crate) id: u64,
+    pub(crate) source: LogSource,
     pub(crate) rank: u8,
     pub(crate) line: Arc<str>,
 }
@@ -49,7 +82,7 @@ impl LogBuffer {
 
     pub(crate) fn push(
         &self,
-        source: &str,
+        source: LogSource,
         level: &str,
         rank: u8,
         target: &str,
@@ -63,8 +96,9 @@ impl LogBuffer {
             ""
         };
         let line: Arc<str> = format!(
-            "{} [{level}] {source} {target}: {}{clipped}",
+            "{} [{level}] {} {target}: {}{clipped}",
             chrono::Local::now().to_rfc3339(),
+            source.label(),
             &message[..end]
         )
         .into();
@@ -75,7 +109,12 @@ impl LogBuffer {
             state.rows.pop_front();
             state.evicted += 1;
         }
-        state.rows.push_back(Arc::new(LogEntry { id, rank, line }));
+        state.rows.push_back(Arc::new(LogEntry {
+            id,
+            source,
+            rank,
+            line,
+        }));
         state.revision += 1;
     }
 
@@ -87,10 +126,11 @@ impl LogBuffer {
     }
 
     /// 自 `previous` revision 以来的增量快照；未变化返回 `None`。
-    /// 行按最新在前返回，`min_rank` 为级别下限（0 全部），`limit` 限制返回条数。
-    pub(crate) fn snapshot(
+    /// 行按最新在前返回，`source` 为来源筛选，`min_rank` 为级别下限（0 全部），`limit` 限制返回条数。
+    pub(crate) fn snapshot_filtered(
         &self,
         previous: Option<u64>,
+        source: LogSourceFilter,
         min_rank: u8,
         limit: usize,
     ) -> Option<LogSnapshot> {
@@ -104,13 +144,23 @@ impl LogBuffer {
                 .rows
                 .iter()
                 .rev()
-                .filter(|row| row.rank >= min_rank)
+                .filter(|row| source.matches(row.source) && row.rank >= min_rank)
                 .take(limit.min(LOG_CAPACITY))
                 .cloned()
                 .collect(),
             total: state.rows.len(),
             evicted: state.evicted,
         })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn snapshot(
+        &self,
+        previous: Option<u64>,
+        min_rank: u8,
+        limit: usize,
+    ) -> Option<LogSnapshot> {
+        self.snapshot_filtered(previous, LogSourceFilter::All, min_rank, limit)
     }
 }
 
@@ -134,7 +184,7 @@ mod tests {
         let buffer = LogBuffer::new();
         for id in 1..=LOG_CAPACITY + 5 {
             buffer.push(
-                "应用",
+                LogSource::App,
                 if id % 2 == 0 { "ERROR" } else { "INFO" },
                 if id % 2 == 0 { 4 } else { 2 },
                 "test",
@@ -153,7 +203,7 @@ mod tests {
         assert!(errors.rows.iter().all(|row| row.id % 2 == 0));
         assert!(buffer.snapshot(Some(all.revision), 0, 1000).is_none());
         buffer.clear();
-        buffer.push("应用", "ERROR", 4, "test", "after clear", false);
+        buffer.push(LogSource::App, "ERROR", 4, "test", "after clear", false);
         let next = buffer.snapshot(Some(all.revision), 0, 1000).unwrap();
         assert_eq!(next.evicted, 0);
         assert_eq!(
@@ -166,7 +216,7 @@ mod tests {
     fn oversized_unicode_message_is_bounded_without_cutting_a_character() {
         let buffer = LogBuffer::new();
         buffer.push(
-            "应用",
+            LogSource::App,
             "INFO",
             2,
             "lanpath",
@@ -178,6 +228,40 @@ mod tests {
         assert_eq!(line.matches('中').count(), MESSAGE_BYTES / 3);
         assert!(line.len() < MESSAGE_BYTES + 128);
         assert!(line.ends_with("[截断]"));
+    }
+
+    #[test]
+    fn source_filter_separates_core_and_app_entries() {
+        let buffer = LogBuffer::new();
+        buffer.push(
+            LogSource::App,
+            "INFO",
+            2,
+            "lanpath::app",
+            "app event",
+            false,
+        );
+        buffer.push(
+            LogSource::Core,
+            "INFO",
+            2,
+            "lanpath_core::sing-box",
+            "core event",
+            false,
+        );
+        let core_only = buffer
+            .snapshot_filtered(None, LogSourceFilter::Core, 0, 100)
+            .unwrap();
+        assert_eq!(core_only.rows.len(), 1);
+        assert!(core_only.rows[0].line.contains("core event"));
+        assert!(core_only.rows[0].line.contains("核心"));
+
+        let app_only = buffer
+            .snapshot_filtered(None, LogSourceFilter::App, 0, 100)
+            .unwrap();
+        assert_eq!(app_only.rows.len(), 1);
+        assert!(app_only.rows[0].line.contains("app event"));
+        assert!(app_only.rows[0].line.contains("应用"));
     }
 
     #[test]

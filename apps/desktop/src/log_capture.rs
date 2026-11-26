@@ -1,6 +1,6 @@
-//! tracing 采集层：把本应用自身（`lanpath_*` target）的 tracing 事件写入
-//! 已注册的日志服务（内存缓冲 + 可选磁盘）。从 apps/gpui 的 `log_capture`
-//! 迁移：NSH 桌面没有核心日志流，采集来源只有本应用进程自身。
+//! tracing 采集层：把本应用自身（`lanpath_*` target）与核心进程输出
+//! （`lanpath_core::*` target）的 tracing 事件分流写入已注册的日志服务
+//! （内存缓冲 + 可选磁盘 `app.log.*` / `core.log`）。
 //!
 //! 进程内可同时注册多个服务（headless 测试的并行场景各持独立数据根）：
 //! 事件扇出到所有存活服务，生产进程永远只有一个。注册表惰性清理已死的
@@ -23,7 +23,7 @@ use tracing_subscriber::{
 
 use crate::{
     disk_log_writer::DiskLogWriter,
-    log_buffer::{LogBuffer, MESSAGE_BYTES, level_rank},
+    log_buffer::{LogBuffer, LogSource, MESSAGE_BYTES, level_rank},
 };
 
 /// 一个采集目的地：内存缓冲 + 该数据根的磁盘写入器。
@@ -74,19 +74,30 @@ impl<S: Subscriber> Layer<S> for CaptureLayer {
         };
         event.record(&mut fields);
         let metadata = event.metadata();
+        let target = metadata.target();
+        let is_core = target == "lanpath_core" || target.starts_with("lanpath_core::");
+        let source = if is_core {
+            LogSource::Core
+        } else {
+            LogSource::App
+        };
         let level = metadata.level().as_str();
         let rank = level_rank(level).unwrap_or(0);
         let mut sinks = sinks().lock().unwrap_or_else(|e| e.into_inner());
         sinks.retain(|weak| weak.strong_count() > 0);
         for sink in sinks.iter().filter_map(Weak::upgrade) {
             if let Some(disk) = &sink.disk {
-                disk.record(level, metadata.target(), &fields.message.text);
+                if is_core {
+                    disk.record_core(level, target, &fields.message.text);
+                } else {
+                    disk.record(level, target, &fields.message.text);
+                }
             }
             sink.buffer.push(
-                "应用",
+                source,
                 level,
                 rank,
-                metadata.target(),
+                target,
                 &fields.message.text,
                 fields.message.truncated,
             );
@@ -200,5 +211,32 @@ mod tests {
             !lines.iter().any(|line| line.contains("应被过滤")),
             "{lines:?}"
         );
+    }
+
+    #[test]
+    fn core_target_events_route_to_core_source() {
+        install();
+        let sink = Arc::new(CaptureSink {
+            buffer: Arc::new(LogBuffer::new()),
+            disk: None,
+        });
+        register(&sink);
+
+        let marker = format!("core-capture-{}", std::process::id());
+        tracing::info!(target: "lanpath_core::sing-box", "{marker}");
+        tracing::info!(target: "lanpath::app_test", "app-{marker}");
+
+        let core_snap = sink
+            .buffer
+            .snapshot_filtered(
+                None,
+                crate::log_buffer::LogSourceFilter::Core,
+                0,
+                LOG_CAPACITY,
+            )
+            .unwrap();
+        assert_eq!(core_snap.rows.len(), 1);
+        assert!(core_snap.rows[0].line.contains(&marker));
+        assert!(core_snap.rows[0].line.contains("核心"));
     }
 }

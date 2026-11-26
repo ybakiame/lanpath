@@ -79,9 +79,10 @@ impl CoreManagerFactory {
     }
 }
 
-/// Spawn a task that reads lines from `reader` and keeps the last non-empty
-/// line in `last_error`.
-fn spawn_output_reader<R>(reader: R, last_error: Arc<RwLock<String>>)
+/// Spawn a task that reads lines from `reader`, strips ANSI escapes, emits
+/// structured `tracing` events under `lanpath_core::<core>`, and keeps the
+/// last non-empty line in `last_error`.
+fn spawn_output_reader<R>(reader: R, last_error: Arc<RwLock<String>>, core_name: &'static str)
 where
     R: tokio::io::AsyncRead + Unpin + Send + 'static,
 {
@@ -89,12 +90,94 @@ where
         let reader = BufReader::new(reader);
         let mut lines = reader.lines();
         while let Ok(Some(line)) = lines.next_line().await {
-            let trimmed = line.trim();
+            let cleaned = strip_ansi_csi(&line);
+            let trimmed = cleaned.trim();
             if !trimmed.is_empty() {
                 *last_error.write().await = trimmed.to_string();
+                emit_core_line(core_name, parse_core_log_level(trimmed), trimmed);
             }
         }
     });
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CoreLogLevel {
+    Trace,
+    Debug,
+    Info,
+    Warn,
+    Error,
+}
+
+macro_rules! emit_with_target {
+    ($target:literal, $level:expr, $line:expr) => {
+        match $level {
+            CoreLogLevel::Trace => tracing::trace!(target: $target, "{}", $line),
+            CoreLogLevel::Debug => tracing::debug!(target: $target, "{}", $line),
+            CoreLogLevel::Info => tracing::info!(target: $target, "{}", $line),
+            CoreLogLevel::Warn => tracing::warn!(target: $target, "{}", $line),
+            CoreLogLevel::Error => tracing::error!(target: $target, "{}", $line),
+        }
+    };
+}
+
+fn emit_core_line(core_name: &'static str, level: CoreLogLevel, line: &str) {
+    match core_name {
+        "sing-box" => emit_with_target!("lanpath_core::sing-box", level, line),
+        "mihomo" => emit_with_target!("lanpath_core::mihomo", level, line),
+        _ => emit_with_target!("lanpath_core", level, line),
+    }
+}
+
+fn strip_ansi_csi(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' && chars.peek() == Some(&'[') {
+            chars.next();
+            for next in chars.by_ref() {
+                if next.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
+fn parse_core_log_level(line: &str) -> CoreLogLevel {
+    let lower = line.to_ascii_lowercase();
+    if lower.contains("level=fatal")
+        || lower.contains("level=panic")
+        || lower.contains("level=error")
+    {
+        return CoreLogLevel::Error;
+    }
+    if lower.contains("level=warning") || lower.contains("level=warn") {
+        return CoreLogLevel::Warn;
+    }
+    if lower.contains("level=debug") {
+        return CoreLogLevel::Debug;
+    }
+    if lower.contains("level=trace") {
+        return CoreLogLevel::Trace;
+    }
+    if lower.contains("level=info") {
+        return CoreLogLevel::Info;
+    }
+    for token in line.split(|c: char| !c.is_ascii_alphanumeric()) {
+        match token {
+            "FATAL" | "PANIC" | "ERROR" => return CoreLogLevel::Error,
+            "WARN" | "WARNING" => return CoreLogLevel::Warn,
+            "DEBUG" => return CoreLogLevel::Debug,
+            "TRACE" => return CoreLogLevel::Trace,
+            "INFO" => return CoreLogLevel::Info,
+            _ => {}
+        }
+    }
+    CoreLogLevel::Info
 }
 
 /// If no error has been captured yet, record the process exit reason.
@@ -116,4 +199,29 @@ fn first_output_line(output: &str) -> String {
         .find(|l| !l.is_empty())
         .unwrap_or("")
         .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strip_ansi_csi_and_parse_core_log_levels() {
+        let raw = "\x1b[36mINFO\x1b[0m[0000] inbound/mixed: listening";
+        let clean = strip_ansi_csi(raw);
+        assert_eq!(clean, "INFO[0000] inbound/mixed: listening");
+        assert_eq!(parse_core_log_level(&clean), CoreLogLevel::Info);
+        assert_eq!(
+            parse_core_log_level("+0800 2026-11-26 ERROR router: failed"),
+            CoreLogLevel::Error
+        );
+        assert_eq!(
+            parse_core_log_level("time=\"...\" level=warning msg=\"slow\""),
+            CoreLogLevel::Warn
+        );
+        assert_eq!(
+            parse_core_log_level("+0800 DEBUG dns: lookup"),
+            CoreLogLevel::Debug
+        );
+    }
 }

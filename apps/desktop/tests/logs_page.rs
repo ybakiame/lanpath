@@ -462,3 +462,76 @@ fn disk_editor_switches_files_and_clears_stale_content() {
             .any(|text| text.contains("first-log-visible"))
     );
 }
+
+#[test]
+fn memory_and_disk_tabs_filter_core_vs_app_logs() {
+    let (_dir, mut app) = open_logs_page();
+    let marker = format!("core-split-{}", std::process::id());
+    tracing::info!(target: "lanpath_core::sing-box", "core-{marker}");
+    tracing::info!(target: "lanpath::headless_test", "app-{marker}");
+    app.press("刷新").unwrap();
+
+    // 默认「全部来源」同时可见核心与应用日志。
+    let all_seen = texts(&app);
+    assert!(
+        all_seen
+            .iter()
+            .any(|t| t.contains(&format!("core-{marker}"))),
+        "{all_seen:?}"
+    );
+    assert!(
+        all_seen
+            .iter()
+            .any(|t| t.contains(&format!("app-{marker}"))),
+        "{all_seen:?}"
+    );
+
+    // 切到「核心日志」仅展示核心输出。
+    app.press("id:logs-source-core").unwrap();
+    let core_seen = texts(&app);
+    assert!(
+        core_seen
+            .iter()
+            .any(|t| t.contains(&format!("core-{marker}"))),
+        "{core_seen:?}"
+    );
+    assert!(
+        !core_seen
+            .iter()
+            .any(|t| t.contains(&format!("app-{marker}"))),
+        "{core_seen:?}"
+    );
+
+    // 切到「应用日志」仅展示应用日志。
+    app.press("id:logs-source-app").unwrap();
+    let app_seen = texts(&app);
+    assert!(
+        app_seen
+            .iter()
+            .any(|t| t.contains(&format!("app-{marker}"))),
+        "{app_seen:?}"
+    );
+    assert!(
+        !app_seen
+            .iter()
+            .any(|t| t.contains(&format!("core-{marker}"))),
+        "{app_seen:?}"
+    );
+
+    // 磁盘分区同样可按核心 / 应用筛选，core.log 按需落盘后可读。
+    app.press("磁盘日志").unwrap();
+    app.wait_for("id:logs-disk-status").unwrap();
+    for _ in 0..40 {
+        app.press("刷新").unwrap();
+        if app.screen().matches("id:disk-log-file-core.log").unwrap() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    app.wait_for("id:disk-log-file-core.log").unwrap();
+    app.press("id:logs-disk-source-core").unwrap();
+    app.wait_for("id:disk-log-file-core.log").unwrap();
+    assert!(!texts(&app).iter().any(|t| t.starts_with("app.log.")));
+    app.press("id:disk-log-file-core.log").unwrap();
+    app.wait_for(&format!("text:/core-{marker}/")).unwrap();
+}

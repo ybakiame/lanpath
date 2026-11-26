@@ -128,17 +128,25 @@ pub async fn compose_active_singbox_config(root: &Path) -> LanpathResult<Compose
 
 /// 合成配置并触发 Android VPN 启动（需要授权时会弹出一次性系统授权对话框）。
 pub async fn start_vpn(root: &Path) -> LanpathResult<(StartVpnOutcome, ComposedMobileConfig)> {
+    tracing::info!(target: "lanpath::mobile::vpn", "composing mobile sing-box config");
     let composed = compose_active_singbox_config(root).await?;
     let outcome = current_platform().request_vpn_start(
         &composed.config_json,
         true,
         Some(&composed.subscription_name),
     )?;
+    tracing::info!(
+        target: "lanpath::mobile::vpn",
+        nodes = composed.node_count,
+        outcome = ?outcome,
+        "mobile VPN start requested"
+    );
     Ok((outcome, composed))
 }
 
 /// 停止运行中的 VPN 服务。
 pub fn stop_vpn() -> LanpathResult<()> {
+    tracing::info!(target: "lanpath::mobile::vpn", "mobile VPN stop requested");
     current_platform().stop_vpn()
 }
 

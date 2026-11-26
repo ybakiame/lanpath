@@ -9,13 +9,37 @@ use nsh_base::theme;
 use nsh_core::file_dialog::{FileFilter, SaveDialog};
 use nsh_core::prelude::*;
 
+use crate::log_buffer::LogSourceFilter;
 use crate::log_service::LogService;
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::layout::{AlertTone, SurfaceLevel, alert_banner, surface};
 
+const DISK_SOURCES: [(LogSourceFilter, &str, &str); 3] = [
+    (
+        LogSourceFilter::All,
+        "logs-disk-source-all",
+        "logs.source.all",
+    ),
+    (
+        LogSourceFilter::Core,
+        "logs-disk-source-core",
+        "logs.source.core",
+    ),
+    (
+        LogSourceFilter::App,
+        "logs-disk-source-app",
+        "logs.source.app",
+    ),
+];
+
+fn is_core_disk_file(name: &str) -> bool {
+    matches!(name, "core.log" | "libbox.log")
+}
+
 #[derive(Clone)]
 struct DiskState {
     service: Arc<LogService>,
+    source_filter: Signal<LogSourceFilter>,
     files: Signal<Vec<String>>,
     selected: Signal<Option<String>>,
     tail: Signal<String>,
@@ -32,7 +56,13 @@ impl DiskState {
             return;
         };
         match reader.list_files() {
-            Ok(names) => {
+            Ok(mut names) => {
+                let source = self.source_filter.get();
+                names.retain(|name| match source {
+                    LogSourceFilter::All => true,
+                    LogSourceFilter::Core => is_core_disk_file(name),
+                    LogSourceFilter::App => !is_core_disk_file(name),
+                });
                 let keep = self
                     .selected
                     .get()
@@ -74,6 +104,7 @@ impl DiskState {
 pub(super) fn disk_logs(service: Arc<LogService>, io_busy: Signal<bool>) -> impl IntoElement {
     let state = DiskState {
         service,
+        source_filter: signal(LogSourceFilter::All),
         files: signal(Vec::new()),
         selected: signal(None),
         tail: signal(String::new()),
@@ -83,6 +114,7 @@ pub(super) fn disk_logs(service: Arc<LogService>, io_busy: Signal<bool>) -> impl
     state.refresh();
     let export_task: Stored<Option<Spawned<()>>> = stored(None);
 
+    let filter_bar = state.clone();
     let refresh = state.clone();
     let export = state.clone();
     let error = state.error;
@@ -98,10 +130,25 @@ pub(super) fn disk_logs(service: Arc<LogService>, io_busy: Signal<bool>) -> impl
         .child(
             surface(SurfaceLevel::Card)
                 .p_3()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .gap_3()
+                .flex_col()
+                .gap_2()
+                .child(
+                    view()
+                        .flex_row()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .child(disk_source_filter(filter_bar))
+                        .child(view().flex_1())
+                        .child(
+                            crate::ui::button(crate::ui::ButtonVariant::Outline)
+                                .size(crate::ui::ButtonSize::Sm)
+                                .prefix(|| icon_sized(Icon::Refresh, Tone::Muted, 13.0))
+                                .on_press(move || refresh.refresh())
+                                .label(|| t!("product.action.refresh")),
+                        )
+                        .child(export_button(export, export_task)),
+                )
                 .child(
                     text(move || {
                         format!(
@@ -111,20 +158,10 @@ pub(super) fn disk_logs(service: Arc<LogService>, io_busy: Signal<bool>) -> impl
                         )
                     })
                     .test_id("logs-disk-status")
-                    .flex_1()
-                    .min_w(px(0.0))
                     .truncate()
                     .text_size(px(12.5))
                     .text_color(move || theme().muted_foreground),
-                )
-                .child(
-                    crate::ui::button(crate::ui::ButtonVariant::Outline)
-                        .size(crate::ui::ButtonSize::Sm)
-                        .prefix(|| icon_sized(Icon::Refresh, Tone::Muted, 13.0))
-                        .on_press(move || refresh.refresh())
-                        .label(|| t!("product.action.refresh")),
-                )
-                .child(export_button(export, export_task)),
+                ),
         )
         .child(when(
             move || error.get().is_some(),
@@ -172,6 +209,25 @@ pub(super) fn disk_logs(service: Arc<LogService>, io_busy: Signal<bool>) -> impl
                 )
                 .child(crate::ui::data::log_viewer(tail.tail)),
         )
+}
+
+fn disk_source_filter(state: DiskState) -> impl IntoElement {
+    view()
+        .flex_row()
+        .gap_1()
+        .children(DISK_SOURCES.map(|(target, test_id, key)| {
+            let filter = state.clone();
+            let selected = move || filter.source_filter.get() == target;
+            crate::ui::button(crate::ui::ButtonVariant::Ghost)
+                .selected(selected)
+                .size(crate::ui::ButtonSize::Sm)
+                .test_id(test_id)
+                .on_press(move || {
+                    filter.source_filter.set(target);
+                    filter.refresh();
+                })
+                .label(move || t!(key))
+        }))
 }
 
 fn disk_file_row(state: DiskState, item: ReadSignal<String>) -> impl IntoElement {

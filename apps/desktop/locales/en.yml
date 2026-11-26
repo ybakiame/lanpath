@@ -219,6 +219,9 @@ gallery.controls.backdrop: Backdrop
 gallery.slider.label: Slider (opacity %{percent}%)
 logs.tab.memory: Memory logs
 logs.tab.disk: Disk logs
+logs.source.all: All sources
+logs.source.core: Core logs
+logs.source.app: App logs
 core.section.runtime_ready: Core runtime
 backup.export.title: Export encrypted backup
 backup.import.title: Restore from backup
@@ -412,6 +415,7 @@ product.core.inventory: "Inventory"
 product.core.selected: "Selected core"
 product.profiles.empty: "No override scripts yet."
 product.logs.empty: "No log events yet."
+product.logs.core_empty: "No core logs yet. Start a core to capture live output."
 product.logs.disk_empty: "No disk log files yet."
 product.logs.detail: "Log details"
 product.logs.clear_title: "Clear memory logs?"

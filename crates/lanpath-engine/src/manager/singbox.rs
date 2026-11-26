@@ -147,10 +147,10 @@ impl CoreManager for SingBoxProcessManager {
         let last_error = self.last_error.clone();
         *self.last_error.write().await = String::new();
         if let Some(stderr) = spawn.stderr {
-            spawn_output_reader(stderr, last_error.clone());
+            spawn_output_reader(stderr, last_error.clone(), "sing-box");
         }
         if let Some(stdout) = spawn.stdout {
-            spawn_output_reader(stdout, last_error);
+            spawn_output_reader(stdout, last_error, "sing-box");
         }
 
         // Give the process a moment to fail on startup so we capture the error.

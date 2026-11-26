@@ -1,12 +1,12 @@
-//! 日志服务：本应用自身的内存 + 磁盘日志能力，装配在 NSH 桌面独立数据根上。
+//! 日志服务：本应用日志与运行中核心输出日志的内存 + 磁盘日志能力，
+//! 装配在 NSH 桌面独立数据根上。
 //!
-//! 从 apps/gpui 的 `log_stream`/runtime 日志服务迁移并裁剪：NSH 桌面不启动
-//! 核心，没有核心日志 WebSocket 流与 core.log；采集来源只有本应用进程的
-//! tracing 事件（`lanpath_*` target）。磁盘读取/导出复用共享
-//! `lanpath-client::logs::DiskLogService`，只读本应用数据根的 `logs/`。
+//! 采集来源覆盖本应用进程的 tracing 事件（`lanpath_*` target -> `app.log.*`）
+//! 与核心进程 stdout/stderr 转发事件（`lanpath_core::*` target -> `core.log`）。
+//! 磁盘读取/导出复用共享 `lanpath-client::logs::DiskLogService`，只读本应用数据根的 `logs/`。
 //!
 //! 服务按数据根路径进程内缓存：页面来回切换不重开缓冲，缓冲内容跨页保留；
-//! WorkerGuard 随服务丢弃时冲刷并停止写入线程（取消/退出清理）。headless
+//! `DiskLogGuards` 随服务丢弃时冲刷并停止写入线程（取消/退出清理）。headless
 //! 测试的并行场景各持独立数据根，互不影响。
 
 use std::collections::HashMap;
@@ -17,15 +17,14 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use lanpath_client::logs::DiskLogService;
 use lanpath_common::{LanpathError, LanpathResult};
-use tracing_appender::non_blocking::WorkerGuard;
 
 use crate::data_root::{open_root, resolve_data_location};
-use crate::disk_log_writer::DiskLogWriter;
+use crate::disk_log_writer::{DiskLogGuards, DiskLogWriter};
 use crate::log_buffer::LogBuffer;
 use crate::log_capture::{self, CaptureSink};
 
 #[cfg(test)]
-use crate::log_buffer::level_rank;
+use crate::log_buffer::{LogSource, level_rank};
 
 /// 每数据根一个日志服务：Weak 缓存，全部句柄释放后自动移除。
 static SERVICES: OnceLock<Mutex<HashMap<PathBuf, Weak<LogService>>>> = OnceLock::new();
@@ -36,7 +35,7 @@ pub(crate) struct LogService {
     /// 磁盘写入器创建失败的持久化错误；内存缓冲仍可用。
     disk_error: Option<String>,
     /// 退出/丢弃时冲刷队列并停止写入线程。
-    _guard: Option<WorkerGuard>,
+    _guards: Option<DiskLogGuards>,
 }
 
 impl LogService {
@@ -62,8 +61,8 @@ impl LogService {
             return Ok(service);
         }
         let root = open_root(&key)?;
-        let (disk, disk_error, guard) = match DiskLogWriter::new(root.path()) {
-            Ok((writer, guard)) => (Some(Arc::new(writer)), None, Some(guard)),
+        let (disk, disk_error, guards) = match DiskLogWriter::new(root.path()) {
+            Ok((writer, guards)) => (Some(Arc::new(writer)), None, Some(guards)),
             Err(error) => (None, Some(error), None),
         };
         let service = Arc::new(Self {
@@ -73,7 +72,7 @@ impl LogService {
                 disk,
             }),
             disk_error,
-            _guard: guard,
+            _guards: guards,
         });
         log_capture::install();
         log_capture::register(&service.sink);
@@ -92,13 +91,13 @@ impl LogService {
             .or_else(|| self.sink.disk.as_ref().and_then(|disk| disk.error()))
     }
 
-    /// 磁盘读取服务（共享安全读取：文件名白名单、链接/硬链接拒绝、
+    /// 磁盘读取服务（共享安全读取：文件名白名单含 `core.log`、链接/硬链接拒绝、
     /// 2 MiB / 1000 行尾部上限）；磁盘不可用返回 None。
     pub(crate) fn disk_reader(&self) -> Option<DiskLogService> {
         self.sink
             .disk
             .is_some()
-            .then(|| DiskLogService::new(self.root.join("logs")))
+            .then(|| DiskLogService::new(self.root.join("logs")).with_core_log())
     }
 
     /// 直接记录一条应用日志（测试注入与自有验证日志；UI 路径走 tracing 采集）。
@@ -108,7 +107,23 @@ impl LogService {
             disk.record(level, target, message);
         }
         self.sink.buffer.push(
-            "应用",
+            LogSource::App,
+            level,
+            level_rank(level).unwrap_or(0),
+            target,
+            message,
+            false,
+        );
+    }
+
+    /// 直接记录一条核心日志（测试注入；运行路径走核心进程输出 + tracing 采集）。
+    #[cfg(test)]
+    pub(crate) fn record_core(&self, level: &str, target: &str, message: &str) {
+        if let Some(disk) = &self.sink.disk {
+            disk.record_core(level, target, message);
+        }
+        self.sink.buffer.push(
+            LogSource::Core,
             level,
             level_rank(level).unwrap_or(0),
             target,
@@ -264,5 +279,31 @@ mod tests {
         assert!(names.iter().all(|name| name.starts_with("app.log")));
         let tail = reader.read_tail(&names[0], Some(10)).unwrap();
         assert!(tail.contains("尾部读取验证"));
+    }
+
+    #[test]
+    fn core_logs_are_listed_tailed_and_exported_with_app_logs() {
+        let temporary = tempfile::tempdir().unwrap();
+        let service = LogService::for_root(temporary.path()).unwrap();
+        service.record("INFO", "lanpath::test", "应用日志行");
+        service.record_core("INFO", "lanpath_core::sing-box", "核心日志行");
+        drop(service);
+
+        let service = LogService::for_root(temporary.path()).unwrap();
+        let reader = service.disk_reader().unwrap();
+        let names = reader.list_files().unwrap();
+        assert!(names.iter().any(|n| n == "core.log"), "{names:?}");
+        assert!(
+            reader
+                .read_tail("core.log", Some(10))
+                .unwrap()
+                .contains("核心日志行")
+        );
+
+        let target = temporary.path().join("export-both.log");
+        service.export_disk_logs(&target).unwrap();
+        let content = fs::read_to_string(&target).unwrap();
+        assert!(content.contains("应用日志行"));
+        assert!(content.contains("核心日志行"));
     }
 }

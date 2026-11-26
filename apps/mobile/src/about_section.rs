@@ -53,10 +53,12 @@ fn trigger_update_check(
                 Ok(check) => {
                     match &check {
                         AppUpdateCheck::UpdateAvailable { release, .. } => {
+                            tracing::info!(target: "lanpath::mobile::update", latest = %release.version, "app update available");
                             haptic(Haptic::Notification(HapticNotification::Success));
                             show_toast(t!("more.about.toast.available", version = release.version));
                         }
                         AppUpdateCheck::UpToDate { .. } => {
+                            tracing::info!(target: "lanpath::mobile::update", "app is up to date");
                             haptic(Haptic::Selection);
                             show_toast(t!("more.about.toast.up_to_date"));
                         }
@@ -65,6 +67,7 @@ fn trigger_update_check(
                 }
                 Err(err) => {
                     let msg = err.to_string();
+                    tracing::warn!(target: "lanpath::mobile::update", error = %msg, "update check failed");
                     haptic(Haptic::Notification(HapticNotification::Error));
                     show_toast(msg.clone());
                     update_status.set(UpdateUiStatus::Error(msg));

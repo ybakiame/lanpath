@@ -412,11 +412,13 @@ more:
       password_short: "备份密码至少需要 12 个字符"
   logs:
     title: "日志与配置"
-    hint: "查看清洗后的 libbox.log 与最近一次合成配置；可一键打包导出至 Download/Lanpath/。"
-    tab_log: "运行日志"
+    hint: "区分查看核心运行日志（libbox.log）、应用日志（app.log）与最近一次合成配置，并支持一键打包导出至 Download/Lanpath/。"
+    tab_core: "核心日志"
+    tab_app: "应用日志"
     tab_config: "合成配置"
     export: "导出日志"
-    empty: "暂无 libbox 运行日志，启动 VPN 后将自动记录。"
+    empty: "暂无核心运行日志，启动 VPN 后将自动记录。"
+    app_empty: "暂无应用日志。"
     config_empty: "尚未生成配置快照，启动 VPN 后可在此预览。"
     toast:
       exported: "日志已导出至 %{path}"

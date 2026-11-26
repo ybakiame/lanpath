@@ -412,11 +412,13 @@ more:
       password_short: "Password must be at least 12 characters"
   logs:
     title: "Logs & Config"
-    hint: "Inspect cleaned libbox.log and the latest composed config; export log archive to Download/Lanpath/."
-    tab_log: "Runtime Logs"
-    tab_config: "Composed Config"
+    hint: "Inspect core logs (libbox.log), app logs (app.log), and the latest composed config; export archive to Download/Lanpath/."
+    tab_core: "Core"
+    tab_app: "App"
+    tab_config: "Config"
     export: "Export Logs"
-    empty: "No libbox logs yet. Start VPN to capture runtime logs."
+    empty: "No core logs yet. Start VPN to capture runtime logs."
+    app_empty: "No app logs yet."
     config_empty: "No config snapshot yet. Start VPN to inspect the composed JSON."
     toast:
       exported: "Logs exported to %{path}"

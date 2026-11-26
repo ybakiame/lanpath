@@ -219,6 +219,9 @@ gallery.controls.backdrop: 窗口材质
 gallery.slider.label: 滑块 Slider（透明度 %{percent}%）
 logs.tab.memory: 内存日志
 logs.tab.disk: 磁盘日志
+logs.source.all: 全部来源
+logs.source.core: 核心日志
+logs.source.app: 应用日志
 core.section.runtime_ready: 核心运行控制
 backup.export.title: 导出加密备份
 backup.import.title: 从备份恢复
@@ -412,6 +415,7 @@ product.core.inventory: "库存"
 product.core.selected: "当前使用"
 product.profiles.empty: "尚无覆写脚本。"
 product.logs.empty: "暂无日志。"
+product.logs.core_empty: "暂无核心日志，启动核心后将实时采集输出。"
 product.logs.disk_empty: "暂无磁盘日志文件。"
 product.logs.detail: "日志详情"
 product.logs.clear_title: "清空内存日志？"

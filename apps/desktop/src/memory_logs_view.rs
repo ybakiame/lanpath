@@ -7,7 +7,7 @@ use std::time::Duration;
 use nsh_base::theme;
 use nsh_core::prelude::*;
 
-use crate::log_buffer::LOG_CAPACITY;
+use crate::log_buffer::{LOG_CAPACITY, LogSourceFilter};
 use crate::log_service::LogService;
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::layout::{AlertTone, SurfaceLevel, alert_banner, surface};
@@ -23,6 +23,16 @@ const LEVELS: [(u8, &str); 5] = [
 const LIMITS: [usize; 3] = [200, 500, 1000];
 const POLL_PERIOD: Duration = Duration::from_secs(2);
 
+const SOURCES: [(LogSourceFilter, &str, &str); 3] = [
+    (LogSourceFilter::All, "logs-source-all", "logs.source.all"),
+    (
+        LogSourceFilter::Core,
+        "logs-source-core",
+        "logs.source.core",
+    ),
+    (LogSourceFilter::App, "logs-source-app", "logs.source.app"),
+];
+
 #[derive(Clone, PartialEq)]
 struct MemoryRow {
     id: u64,
@@ -32,6 +42,7 @@ struct MemoryRow {
 #[derive(Clone)]
 struct MemoryState {
     service: Arc<LogService>,
+    source_filter: Signal<LogSourceFilter>,
     min_rank: Signal<u8>,
     limit: Signal<usize>,
     paused: Signal<bool>,
@@ -47,8 +58,9 @@ impl MemoryState {
     /// 增量拉取缓冲快照；revision 未变时不触碰任何 signal。
     fn refresh(&self) {
         self.disk_warning.set(self.service.disk_error());
-        let Some(snapshot) = self.service.buffer().snapshot(
+        let Some(snapshot) = self.service.buffer().snapshot_filtered(
             self.revision.get(),
+            self.source_filter.get(),
             self.min_rank.get(),
             self.limit.get(),
         ) else {
@@ -78,6 +90,7 @@ impl MemoryState {
 pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
     let state = MemoryState {
         service,
+        source_filter: signal(LogSourceFilter::All),
         min_rank: signal(2),
         limit: signal(200),
         paused: signal(false),
@@ -100,12 +113,14 @@ pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
     state.refresh();
 
     let toolbar = state.clone();
+    let pause = state.clone();
     let pause_label = state.clone();
     let refresh = state.clone();
     let warning = state.clone();
     let warning_banner = state.clone();
     let status = state.clone();
     let rows = state.clone();
+    let empty_source = state.clone();
     let empty = state.clone();
     let detail = state;
     view()
@@ -124,17 +139,16 @@ pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
                         .items_center()
                         .gap_2()
                         .flex_wrap()
-                        .child(level_filter(toolbar.clone()))
-                        .child(limit_filter(toolbar.clone()))
+                        .child(source_filter_bar(toolbar.clone()))
                         .child(view().flex_1())
                         .child(
                             crate::ui::button(crate::ui::ButtonVariant::Outline)
                                 .size(crate::ui::ButtonSize::Sm)
                                 .on_press(move || {
-                                    let paused = !toolbar.paused.get();
-                                    toolbar.paused.set(paused);
+                                    let paused = !pause.paused.get();
+                                    pause.paused.set(paused);
                                     if !paused {
-                                        toolbar.refresh();
+                                        pause.refresh();
                                     }
                                 })
                                 .label(move || {
@@ -158,6 +172,15 @@ pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
                                 .on_press(move || warning.confirm_clear.set(true))
                                 .label(|| t!("product.action.clear_logs")),
                         ),
+                )
+                .child(
+                    view()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .flex_wrap()
+                        .child(level_filter(toolbar.clone()))
+                        .child(limit_filter(toolbar)),
                 )
                 .child(
                     text(move || status.status.get())
@@ -194,11 +217,20 @@ pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
                             .gap_1()
                             .child(when(
                                 move || rows.rows.get().is_empty(),
-                                || {
+                                move || {
+                                    let empty_source = empty_source.clone();
                                     crate::ui::empty_with_icon(
                                         Some(Icon::Logs),
                                         || t!("nav.logs"),
-                                        || t!("product.logs.empty"),
+                                        move || {
+                                            if empty_source.source_filter.get()
+                                                == LogSourceFilter::Core
+                                            {
+                                                t!("product.logs.core_empty")
+                                            } else {
+                                                t!("product.logs.empty")
+                                            }
+                                        },
                                     )
                                 },
                             ))
@@ -247,6 +279,26 @@ pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
             },
         ))
         .child(clear_dialog(detail))
+}
+
+fn source_filter_bar(state: MemoryState) -> impl IntoElement {
+    view()
+        .flex_row()
+        .gap_1()
+        .children(SOURCES.map(|(target, test_id, key)| {
+            let filter = state.clone();
+            let selected = move || filter.source_filter.get() == target;
+            crate::ui::button(crate::ui::ButtonVariant::Ghost)
+                .selected(selected)
+                .size(crate::ui::ButtonSize::Sm)
+                .test_id(test_id)
+                .on_press(move || {
+                    filter.source_filter.set(target);
+                    filter.revision.set(None);
+                    filter.refresh();
+                })
+                .label(move || t!(key))
+        }))
 }
 
 fn level_filter(state: MemoryState) -> impl IntoElement {
