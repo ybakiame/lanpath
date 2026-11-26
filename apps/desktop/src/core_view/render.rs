@@ -10,7 +10,6 @@ use nsh_base::theme;
 use nsh_core::prelude::*;
 
 use super::activity::spawn_inventory_activity_monitor;
-use super::proxy_card::{proxy_card, proxy_confirm_dialog};
 use super::runtime_card::runtime_card;
 use super::{CorePageState, core_tag, spawn_delete};
 use crate::app_state;
@@ -22,7 +21,6 @@ pub(crate) fn core_page() -> impl IntoElement {
     spawn_inventory_activity_monitor(state.clone());
     let inventory = state.clone();
     let error_state = state.clone();
-    let proxy_state = state.clone();
     view()
         .flex_1()
         .flex_col()
@@ -62,21 +60,10 @@ pub(crate) fn core_page() -> impl IntoElement {
                             .child(selection_card())
                             .child(runtime_card()),
                     )
-                    .child(proxy_card(proxy_state))
                     .child(inventory_card(inventory)),
             ),
         )
-        .child(core_page_dialogs(state))
-}
-
-/// 核心页弹层（系统代理一次性确认、库存删除确认）：保持在滚动内容之外，
-/// 无论滚动位置都覆盖在窗口内。
-fn core_page_dialogs(state: CorePageState) -> impl IntoElement {
-    let proxy_dialog_state = state.clone();
-    let dialog_state = state;
-    view()
-        .child(proxy_confirm_dialog(proxy_dialog_state))
-        .child(delete_dialog(dialog_state))
+        .child(delete_dialog(state))
 }
 
 /// 实际选中卡片：独立于浏览类型；为空显示“尚未选择核心”。与概览/全局

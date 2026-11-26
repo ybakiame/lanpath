@@ -104,53 +104,61 @@ fn navigating_to_the_core_page_shows_scope_notes_and_empty_states() {
         "Mihomo",
         "稳定版",
         "预发布版",
-        // 系统代理分区如实展示（支持性取决于平台，见下方分支断言）。
-        "系统代理",
     ] {
         assert!(
             seen.iter().any(|text| text.contains(expected)),
             "missing {expected}: {seen:?}"
         );
     }
-    #[cfg(not(windows))]
-    {
-        // 非 Windows：如实显示不支持；恢复操作隐藏，但开关可见
-        // （只保存偏好，本机不接管），确认框流程可交互。
-        let seen = texts(&app);
-        assert!(
-            seen.iter()
-                .any(|text| text.contains("系统代理接管仅支持 Windows")),
-            "missing unsupported note: {seen:?}"
-        );
-        assert!(
-            !seen.iter().any(|text| text.contains("恢复系统代理")),
-            "接管操作必须隐藏: {seen:?}"
-        );
-        assert!(
-            seen.iter()
-                .any(|text| text.contains("随核心启停设置系统代理")),
-            "偏好开关仍应可见: {seen:?}"
-        );
-    }
-    #[cfg(windows)]
-    {
-        // Windows：分区提供接管开关与显式恢复（真实 WinINet 验收由主代理）。
-        let seen = texts(&app);
-        assert!(
-            seen.iter()
-                .any(|text| text.contains("随核心启停设置系统代理")),
-            "missing takeover switch: {seen:?}"
-        );
-        assert!(
-            seen.iter().any(|text| text.contains("恢复系统代理")),
-            "missing restore action: {seen:?}"
-        );
-    }
-    // 核心启停统一收敛至概览页，核心页运行卡片仅作只读状态展示。
+    // 核心启停统一收敛至概览页，核心页运行卡片仅作只读状态展示（先核验核心页，再回概览核验代理卡片）。
     assert!(!seen.contains(&"校验并启动"), "{seen:?}");
     assert!(!seen.contains(&"停止"), "{seen:?}");
     assert!(!app.screen().matches("id:core-start").unwrap());
     assert!(!app.screen().matches("id:core-stop").unwrap());
+    assert!(!app.screen().matches("id:proxy-toggle").unwrap());
+    common::navigate(&mut app, "概览");
+    app.wait_for("id:proxy-toggle").unwrap();
+    #[cfg(not(windows))]
+    {
+        // 非 Windows：概览页系统代理卡片如实显示不支持；恢复操作隐藏，但开关可见
+        // （只保存偏好，本机不接管），确认框流程可交互。
+        let overview_seen = texts(&app);
+        assert!(
+            overview_seen
+                .iter()
+                .any(|text| text.contains("系统代理接管仅支持 Windows")),
+            "missing unsupported note: {overview_seen:?}"
+        );
+        assert!(
+            !overview_seen
+                .iter()
+                .any(|text| text.contains("恢复系统代理")),
+            "接管操作必须隐藏: {overview_seen:?}"
+        );
+        assert!(
+            overview_seen
+                .iter()
+                .any(|text| text.contains("随核心启停设置系统代理")),
+            "偏好开关仍应可见: {overview_seen:?}"
+        );
+    }
+    #[cfg(windows)]
+    {
+        // Windows：概览页提供接管开关与显式恢复（真实 WinINet 验收由主代理）。
+        let overview_seen = texts(&app);
+        assert!(
+            overview_seen
+                .iter()
+                .any(|text| text.contains("随核心启停设置系统代理")),
+            "missing takeover switch: {overview_seen:?}"
+        );
+        assert!(
+            overview_seen
+                .iter()
+                .any(|text| text.contains("恢复系统代理")),
+            "missing restore action: {overview_seen:?}"
+        );
+    }
 }
 
 /// 已选中的核心独立显示；切到另一库存类型浏览时空列表提示出现，
@@ -616,13 +624,13 @@ fn unexpected_exit_is_detected_by_the_status_poll() {
         .unwrap();
 }
 
-/// 启用系统代理前的一次性确认框：取消不写配置、不授权，开关保持关闭。
+/// 启用系统代理前的一次性确认框（在概览页）：取消不写配置、不授权，开关保持关闭。
 #[test]
 fn cancelling_proxy_enable_confirmation_writes_nothing() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries.clone()).0;
     common::wait_ready(&mut app);
-    open_core_page(&mut app);
+    app.wait_for("id:proxy-toggle").unwrap();
     let config = std::path::Path::new(&entries["lanpath.data_dir"]).join("app.toml");
     let before = std::fs::read(&config).expect("read app.toml");
 
@@ -651,7 +659,7 @@ fn confirming_proxy_enable_saves_preference_only() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries.clone()).0;
     common::wait_ready(&mut app);
-    open_core_page(&mut app);
+    app.wait_for("id:proxy-toggle").unwrap();
     let config = std::path::Path::new(&entries["lanpath.data_dir"]).join("app.toml");
 
     app.press("id:proxy-toggle >> role:switch").unwrap();
@@ -681,7 +689,6 @@ fn proxy_preference_change_is_rejected_while_a_core_command_is_busy() {
     let before = std::fs::read(&config).expect("read app.toml before start");
 
     app.press("id:overview-start").unwrap();
-    open_core_page(&mut app);
     app.press("id:proxy-toggle >> role:switch").unwrap();
     assert!(
         !texts(&app)

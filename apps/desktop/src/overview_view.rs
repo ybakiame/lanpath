@@ -1,6 +1,7 @@
 //! 循径概览：配置依赖、运行会话、代理归属分别呈现，共用唯一 AppState。
 mod alerts;
 mod analytics;
+mod proxy;
 mod runtime;
 mod setup;
 mod shortcuts;
@@ -21,44 +22,67 @@ pub(crate) fn overview_page(page: Signal<Page>) -> AnyElement {
     let configured_state = state.clone();
     let unconfigured = state.clone();
     let hero = state.clone();
-    scroll()
+    let dialog_state = state.clone();
+    let setup_proxy_state = state.clone();
+    let proxy_confirm = signal(false);
+    let proxy_error = signal(None::<String>);
+    view()
         .flex_1()
+        .flex_col()
         .min_h(px(0.0))
         .child(
-            view()
-                .flex_col()
-                .gap_5()
-                .child(
-                    view()
-                        .flex_row()
-                        .flex_wrap()
-                        .items_end()
-                        .justify_between()
-                        .gap_4()
-                        .child(page_header(
-                            || t!("overview.title"),
-                            || t!("overview.subtitle"),
-                        ))
-                        .child(quick_actions(page)),
-                )
-                .child(alerts::summary_problems(state.clone(), page))
-                .child(when(
-                    move || {
-                        configured(&configured_state)
-                            || configured_state.status.get().running
-                            || configured_state.command.get().busy
-                    },
-                    move || workspace(hero.clone(), page),
-                ))
-                .child(when(
-                    move || {
-                        !configured(&unconfigured)
-                            && !unconfigured.status.get().running
-                            && !unconfigured.command.get().busy
-                    },
-                    move || setup::setup_steps(state.clone(), page),
-                )),
+            scroll().flex_1().min_h(px(0.0)).child(
+                view()
+                    .flex_col()
+                    .gap_5()
+                    .child(
+                        view()
+                            .flex_row()
+                            .flex_wrap()
+                            .items_end()
+                            .justify_between()
+                            .gap_4()
+                            .child(page_header(
+                                || t!("overview.title"),
+                                || t!("overview.subtitle"),
+                            ))
+                            .child(quick_actions(page)),
+                    )
+                    .child(alerts::summary_problems(state.clone(), page))
+                    .child(when(
+                        move || {
+                            configured(&configured_state)
+                                || configured_state.status.get().running
+                                || configured_state.command.get().busy
+                        },
+                        move || workspace(hero.clone(), page, proxy_confirm, proxy_error),
+                    ))
+                    .child(when(
+                        move || {
+                            !configured(&unconfigured)
+                                && !unconfigured.status.get().running
+                                && !unconfigured.command.get().busy
+                        },
+                        move || {
+                            view()
+                                .flex_col()
+                                .gap_5()
+                                .child(setup::setup_steps(state.clone(), page))
+                                .child(proxy::proxy_section(
+                                    setup_proxy_state.clone(),
+                                    proxy_confirm,
+                                    proxy_error,
+                                    false,
+                                ))
+                        },
+                    )),
+            ),
         )
+        .child(proxy::proxy_confirm_dialog(
+            dialog_state,
+            proxy_confirm,
+            proxy_error,
+        ))
         .into_element()
 }
 
@@ -108,7 +132,12 @@ fn configured(state: &AppState) -> bool {
         && state.active_core.get().is_some()
 }
 
-fn workspace(state: AppState, page: Signal<Page>) -> AnyElement {
+fn workspace(
+    state: AppState,
+    page: Signal<Page>,
+    proxy_confirm: Signal<bool>,
+    proxy_error: Signal<Option<String>>,
+) -> AnyElement {
     let runtime = state.clone();
     let status = state.status;
     view()
@@ -127,7 +156,12 @@ fn workspace(state: AppState, page: Signal<Page>) -> AnyElement {
                         .gap_5()
                         .child(runtime::header(runtime))
                         .child(configuration_path(state.clone(), page))
-                        .child(alerts::proxy_summary(state.clone(), page)),
+                        .child(proxy::proxy_section(
+                            state.clone(),
+                            proxy_confirm,
+                            proxy_error,
+                            true,
+                        )),
                 )
                 .child(session_facts(state.clone())),
         )
