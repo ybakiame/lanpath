@@ -1,4 +1,4 @@
-//! 设置页区：OKLCH 外观与语言、VPN 网络偏好（IPv6 / FakeIP）、请求代理设置与关于。
+//! 设置页区：OKLCH 外观与语言、VPN 网络偏好（IPv6 / FakeIP）与请求代理设置。
 
 use lanpath_client::RequestProxyMode;
 use nsh_base::theme;
@@ -17,7 +17,6 @@ pub fn settings_section(app: MobileState) -> impl IntoElement {
         .child(appearance_card(app))
         .child(network_prefs_card(app))
         .child(request_settings_card(app, gh_prefix_input))
-        .child(about_card(app))
 }
 
 fn appearance_card(app: MobileState) -> impl IntoElement {
@@ -228,32 +227,6 @@ fn request_settings_card(app: MobileState, gh_prefix_input: Signal<String>) -> i
                 app.set_github_proxy_prefix(raw);
             },
         ))
-}
-
-fn about_card(app: MobileState) -> impl IntoElement {
-    card()
-        .test_id("mobile-about-card")
-        .child(
-            text(|| t!("more.appearance.about_title"))
-                .text_size(px(17.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(move || theme().foreground),
-        )
-        .child(
-            text(|| {
-                t!(
-                    "more.appearance.about_version",
-                    version = env!("CARGO_PKG_VERSION")
-                )
-            })
-            .text_size(px(14.5))
-            .text_color(move || theme().muted_foreground),
-        )
-        .child(
-            text(move || t!("more.appearance.about_core", core = app.core_version.get()))
-                .text_size(px(14.5))
-                .text_color(move || theme().muted_foreground),
-        )
 }
 
 fn switch_row(

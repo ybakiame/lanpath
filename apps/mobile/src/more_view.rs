@@ -1,34 +1,27 @@
-//! 更多页：面向日常用户的分组功能入口列表（常用 / 分流 / 诊断与高级），
+//! 更多页：面向日常用户的分组功能入口列表（常用 / 分流 / 诊断与高级 / 其他），
 //! 点击任意项进入对应子页，顶部提供返回条，并响应 Android 返回手势。
-
-use std::fs;
-use std::path::Path;
 
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 
+use crate::about_section::{about_section, disclaimer_section};
 use crate::app_routing_view::app_routing_section;
 use crate::app_state::{MobileState, MoreSection};
 use crate::backup_section::{BackupUiState, backup_section};
 use crate::connections_view::connections_section;
 use crate::diagnostics_view::diagnostics_section;
-use crate::platform::current_platform;
+use crate::logs_section::{
+    LogPreviewTab, logs_section, read_last_start_config, read_libbox_log_tail,
+};
 use crate::rules_view::rules_section;
 use crate::rulesets_view::rulesets_section;
 use crate::settings_section::settings_section;
 use crate::subscriptions_view::subscriptions_section;
-use crate::ui::{card, show_toast, subpage_header};
-use crate::ui_compact::{compact_chip, icon_button};
+use crate::ui::subpage_header;
 use crate::ui_motion::{
-    ICON_ACTIVITY, ICON_APPS, ICON_ARCHIVE, ICON_CHECK_CIRCLE, ICON_CODE, ICON_PALETTE,
-    ICON_REFRESH, ICON_RULES, ICON_SHARE, ICON_SHIELD, INSTANT_MS, duration, icon_badge,
+    ICON_ACTIVITY, ICON_APPS, ICON_ARCHIVE, ICON_CHECK_CIRCLE, ICON_CODE, ICON_INFO, ICON_PALETTE,
+    ICON_RULES, ICON_SHIELD, ICON_SHIELD_ALERT, INSTANT_MS, duration, icon_badge,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LogPreviewTab {
-    LibboxLog,
-    ComposedConfig,
-}
 
 pub fn more_page(app: MobileState) -> AnyElement {
     let backup = BackupUiState::init();
@@ -56,105 +49,128 @@ fn menu_hub(
     logs_text: Signal<String>,
     config_text: Signal<String>,
 ) -> impl IntoElement {
-    scroll().flex_1().min_h(px(0.0)).child(
-        view()
-            .flex_col()
-            .gap_4()
-            .p_4()
-            .pb(move || px(108.0) + safe_area().bottom)
-            .child(
-                view()
-                    .flex_col()
-                    .gap_1()
-                    .pt_1()
-                    .child(
-                        text(|| t!("more.title"))
-                            .text_size(px(26.0))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(move || theme().foreground),
-                    )
-                    .child(
-                        text(|| t!("more.subtitle"))
-                            .text_size(px(14.0))
-                            .text_color(move || theme().muted_foreground),
-                    ),
-            )
-            .child(menu_group(
-                || t!("more.group_common"),
-                vec![
-                    menu_row(
-                        "mobile-more-tab-appearance",
-                        ICON_PALETTE,
-                        || t!("more.tabs.appearance"),
-                        || t!("more.menu.appearance_desc"),
-                        move || open_section(app, MoreSection::Appearance),
-                    ),
-                    menu_row(
-                        "mobile-more-tab-backup",
-                        ICON_ARCHIVE,
-                        || t!("more.tabs.backup"),
-                        || t!("more.menu.backup_desc"),
-                        move || open_section(app, MoreSection::Backup),
-                    ),
-                    menu_row(
-                        "mobile-more-tab-connections",
-                        ICON_ACTIVITY,
-                        || t!("more.tabs.connections"),
-                        || t!("more.menu.connections_desc"),
-                        move || open_section(app, MoreSection::Connections),
-                    ),
-                ],
-            ))
-            .child(menu_group(
-                || t!("more.group_routing"),
-                vec![
-                    menu_row(
-                        "mobile-more-tab-app-routing",
-                        ICON_APPS,
-                        || t!("more.tabs.app_routing"),
-                        || t!("more.menu.app_routing_desc"),
-                        move || open_section(app, MoreSection::AppRouting),
-                    ),
-                    menu_row(
-                        "mobile-more-tab-rules",
-                        ICON_RULES,
-                        || t!("more.tabs.rules"),
-                        || t!("more.menu.rules_desc"),
-                        move || open_section(app, MoreSection::Rules),
-                    ),
-                    menu_row(
-                        "mobile-more-tab-rulesets",
-                        ICON_SHIELD,
-                        || t!("more.tabs.rulesets"),
-                        || t!("more.menu.rulesets_desc"),
-                        move || open_section(app, MoreSection::RuleSets),
-                    ),
-                ],
-            ))
-            .child(menu_group(
-                || t!("more.group_advanced"),
-                vec![
-                    menu_row(
-                        "mobile-more-tab-diagnostics",
-                        ICON_CHECK_CIRCLE,
-                        || t!("more.tabs.diagnostics"),
-                        || t!("more.menu.diagnostics_desc"),
-                        move || open_section(app, MoreSection::Diagnostics),
-                    ),
-                    menu_row(
-                        "mobile-more-tab-logs",
-                        ICON_CODE,
-                        || t!("more.tabs.logs"),
-                        || t!("more.menu.logs_desc"),
-                        move || {
-                            logs_text.set(read_libbox_log_tail(&app.data_dir()));
-                            config_text.set(read_last_start_config(&app.data_dir()));
-                            open_section(app, MoreSection::Logs);
-                        },
-                    ),
-                ],
-            )),
-    )
+    scroll()
+        .test_id("mobile-more-scroll")
+        .flex_1()
+        .min_h(px(0.0))
+        .child(
+            view()
+                .flex_col()
+                .gap_4()
+                .p_4()
+                .pb(move || px(108.0) + safe_area().bottom)
+                .child(
+                    view()
+                        .flex_col()
+                        .gap_1()
+                        .pt_1()
+                        .child(
+                            text(|| t!("more.title"))
+                                .text_size(px(26.0))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(move || theme().foreground),
+                        )
+                        .child(
+                            text(|| t!("more.subtitle"))
+                                .text_size(px(14.0))
+                                .text_color(move || theme().muted_foreground),
+                        ),
+                )
+                .child(menu_group(
+                    || t!("more.group_common"),
+                    vec![
+                        menu_row(
+                            "mobile-more-tab-appearance",
+                            ICON_PALETTE,
+                            || t!("more.tabs.appearance"),
+                            || t!("more.menu.appearance_desc"),
+                            move || open_section(app, MoreSection::Appearance),
+                        ),
+                        menu_row(
+                            "mobile-more-tab-backup",
+                            ICON_ARCHIVE,
+                            || t!("more.tabs.backup"),
+                            || t!("more.menu.backup_desc"),
+                            move || open_section(app, MoreSection::Backup),
+                        ),
+                        menu_row(
+                            "mobile-more-tab-connections",
+                            ICON_ACTIVITY,
+                            || t!("more.tabs.connections"),
+                            || t!("more.menu.connections_desc"),
+                            move || open_section(app, MoreSection::Connections),
+                        ),
+                    ],
+                ))
+                .child(menu_group(
+                    || t!("more.group_routing"),
+                    vec![
+                        menu_row(
+                            "mobile-more-tab-app-routing",
+                            ICON_APPS,
+                            || t!("more.tabs.app_routing"),
+                            || t!("more.menu.app_routing_desc"),
+                            move || open_section(app, MoreSection::AppRouting),
+                        ),
+                        menu_row(
+                            "mobile-more-tab-rules",
+                            ICON_RULES,
+                            || t!("more.tabs.rules"),
+                            || t!("more.menu.rules_desc"),
+                            move || open_section(app, MoreSection::Rules),
+                        ),
+                        menu_row(
+                            "mobile-more-tab-rulesets",
+                            ICON_SHIELD,
+                            || t!("more.tabs.rulesets"),
+                            || t!("more.menu.rulesets_desc"),
+                            move || open_section(app, MoreSection::RuleSets),
+                        ),
+                    ],
+                ))
+                .child(menu_group(
+                    || t!("more.group_advanced"),
+                    vec![
+                        menu_row(
+                            "mobile-more-tab-diagnostics",
+                            ICON_CHECK_CIRCLE,
+                            || t!("more.tabs.diagnostics"),
+                            || t!("more.menu.diagnostics_desc"),
+                            move || open_section(app, MoreSection::Diagnostics),
+                        ),
+                        menu_row(
+                            "mobile-more-tab-logs",
+                            ICON_CODE,
+                            || t!("more.tabs.logs"),
+                            || t!("more.menu.logs_desc"),
+                            move || {
+                                logs_text.set(read_libbox_log_tail(&app.data_dir()));
+                                config_text.set(read_last_start_config(&app.data_dir()));
+                                open_section(app, MoreSection::Logs);
+                            },
+                        ),
+                    ],
+                ))
+                .child(menu_group(
+                    || t!("more.group_other"),
+                    vec![
+                        menu_row(
+                            "mobile-more-tab-about",
+                            ICON_INFO,
+                            || t!("more.tabs.about"),
+                            || t!("more.menu.about_desc"),
+                            move || open_section(app, MoreSection::About),
+                        ),
+                        menu_row(
+                            "mobile-more-tab-disclaimer",
+                            ICON_SHIELD_ALERT,
+                            || t!("more.tabs.disclaimer"),
+                            || t!("more.menu.disclaimer_desc"),
+                            move || open_section(app, MoreSection::Disclaimer),
+                        ),
+                    ],
+                )),
+        )
 }
 
 fn open_section(app: MobileState, section: MoreSection) {
@@ -312,6 +328,14 @@ fn subpage_shell(
                     .child(when(
                         move || app.more_section.get() == Some(MoreSection::Appearance),
                         move || settings_section(app),
+                    ))
+                    .child(when(
+                        move || app.more_section.get() == Some(MoreSection::About),
+                        move || about_section(app),
+                    ))
+                    .child(when(
+                        move || app.more_section.get() == Some(MoreSection::Disclaimer),
+                        disclaimer_section,
                     )),
             ),
         )
@@ -328,157 +352,7 @@ fn section_title(section: MoreSection) -> String {
         MoreSection::Backup => t!("more.tabs.backup"),
         MoreSection::Logs => t!("more.tabs.logs"),
         MoreSection::Appearance => t!("more.tabs.appearance"),
-    }
-}
-
-fn logs_section(
-    app: MobileState,
-    logs_text: Signal<String>,
-    config_text: Signal<String>,
-    log_tab: Signal<LogPreviewTab>,
-) -> impl IntoElement {
-    view()
-        .test_id("mobile-logs-card")
-        .flex_col()
-        .gap(px(10.0))
-        .child(
-            view()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    view()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(6.0))
-                        .child(compact_chip(
-                            "mobile-logs-view-libbox",
-                            move || log_tab.get() == LogPreviewTab::LibboxLog,
-                            || t!("more.logs.tab_log"),
-                            move || log_tab.set(LogPreviewTab::LibboxLog),
-                        ))
-                        .child(compact_chip(
-                            "mobile-logs-view-config",
-                            move || log_tab.get() == LogPreviewTab::ComposedConfig,
-                            || t!("more.logs.tab_config"),
-                            move || {
-                                config_text.set(read_last_start_config(&app.data_dir()));
-                                log_tab.set(LogPreviewTab::ComposedConfig);
-                            },
-                        )),
-                )
-                .child(
-                    view()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(2.0))
-                        .child(icon_button(
-                            "mobile-logs-refresh",
-                            ICON_REFRESH,
-                            || t!("common.refresh"),
-                            || false,
-                            move || {
-                                logs_text.set(read_libbox_log_tail(&app.data_dir()));
-                                config_text.set(read_last_start_config(&app.data_dir()));
-                            },
-                        ))
-                        .child(icon_button(
-                            "mobile-logs-export",
-                            ICON_SHARE,
-                            || t!("more.logs.export"),
-                            || false,
-                            || match current_platform().export_logs() {
-                                Ok(path) => {
-                                    haptic(Haptic::Notification(HapticNotification::Success));
-                                    show_toast(t!("more.logs.toast.exported", path = path));
-                                }
-                                Err(err) => {
-                                    haptic(Haptic::Notification(HapticNotification::Error));
-                                    show_toast(err.to_string());
-                                }
-                            },
-                        )),
-                ),
-        )
-        .child(
-            card().p_3().child(
-                text(move || match log_tab.get() {
-                    LogPreviewTab::LibboxLog => {
-                        let content = logs_text.get();
-                        if content.is_empty() {
-                            t!("more.logs.empty")
-                        } else {
-                            content
-                        }
-                    }
-                    LogPreviewTab::ComposedConfig => {
-                        let content = config_text.get();
-                        if content.is_empty() {
-                            t!("more.logs.config_empty")
-                        } else {
-                            content
-                        }
-                    }
-                })
-                .text_size(px(12.0))
-                .text_color(move || theme().foreground),
-            ),
-        )
-}
-
-fn read_libbox_log_tail(root: &Path) -> String {
-    let path = root.join("logs/libbox.log");
-    let Ok(content) = fs::read_to_string(path) else {
-        return String::new();
-    };
-    let lines: Vec<&str> = content.lines().collect();
-    let start = lines.len().saturating_sub(120);
-    strip_ansi_csi(&lines[start..].join("\n"))
-}
-
-fn read_last_start_config(root: &Path) -> String {
-    let path = root.join("logs/last_start_config.json");
-    let Ok(content) = fs::read_to_string(path) else {
-        return String::new();
-    };
-    let lines: Vec<&str> = content.lines().collect();
-    if lines.len() > 260 {
-        format!(
-            "{}\n… ({} lines total)",
-            lines[..260].join("\n"),
-            lines.len()
-        )
-    } else {
-        content
-    }
-}
-
-fn strip_ansi_csi(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    let mut chars = input.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch == '\x1b' && chars.peek() == Some(&'[') {
-            chars.next();
-            for next in chars.by_ref() {
-                if next.is_ascii_alphabetic() {
-                    break;
-                }
-            }
-            continue;
-        }
-        out.push(ch);
-    }
-    out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::strip_ansi_csi;
-
-    #[test]
-    fn strip_ansi_csi_removes_sgr_sequences() {
-        let raw = "[2026-11-23] \x1b[36mINFO\x1b[0m[0000] \x1b[38;5;101m123\x1b[0m ok";
-        assert_eq!(strip_ansi_csi(raw), "[2026-11-23] INFO[0000] 123 ok");
+        MoreSection::About => t!("more.tabs.about"),
+        MoreSection::Disclaimer => t!("more.tabs.disclaimer"),
     }
 }

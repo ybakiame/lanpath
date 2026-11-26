@@ -139,6 +139,7 @@ more:
   group_common: "常用功能"
   group_routing: "分流与规则"
   group_advanced: "诊断与高级"
+  group_other: "其他"
   menu:
     appearance_desc: "主题配色、深浅模式、语言、IPv6 / FakeIP 与请求代理"
     backup_desc: "与桌面端互通的 .zip.age 加密备份导入与导出"
@@ -149,6 +150,8 @@ more:
     diagnostics_desc: "一键检查订阅缓存、配置合成、VPN 与 Clash API 状态"
     logs_desc: "查看 libbox 运行日志、合成配置并打包导出"
     overwrite_desc: "高级用户编辑 overwrite/sing-box/*.json 配置切片"
+    about_desc: "应用版本、核心信息、开源协议与项目地址"
+    disclaimer_desc: "合法合规使用须知、本地隐私边界与免责条款"
   tabs:
     app_routing: "应用分流"
     rules: "规则"
@@ -159,6 +162,8 @@ more:
     backup: "备份"
     logs: "日志"
     appearance: "设置"
+    about: "关于"
+    disclaimer: "免责声明"
   app_routing:
     title: "应用包名分流"
     hint: "为指定应用设置独立分流动作（写入 rules.toml，经 Android 连接归属实时匹配，下次启动 VPN 生效）。"
@@ -435,9 +440,6 @@ more:
     language_label: "界面语言"
     lang_zh: "简体中文"
     lang_en: "English"
-    about_title: "关于 Lanpath"
-    about_version: "应用版本：v%{version}"
-    about_core: "内置核心：sing-box / libbox %{core}"
     network_title: "VPN 与网络"
     ipv6_label: "启用 IPv6"
     ipv6_hint: "为 TUN 与 DNS 解析启用 IPv6 双栈（下次启动 VPN 生效）"
@@ -446,3 +448,24 @@ more:
     toast:
       saved: "外观设置已生效"
       network_saved: "网络偏好已保存，将在下次启动 VPN 时生效"
+  about:
+    version_label: "应用版本"
+    core_label: "内置核心"
+    license_label: "开源协议"
+    repo_label: "项目地址"
+    copy_repo: "复制项目地址"
+    toast:
+      repo_copied: "已复制项目地址到剪贴板"
+  disclaimer:
+    heading: "使用须知与免责声明"
+    intro: "请在使用 Lanpath 前仔细阅读以下条款；继续使用即视为您已理解并同意本声明。"
+    c1_title: "合法合规使用"
+    c1_body: "本软件仅作为本地网络路由与代理配置管理工具，供合法的学习研究、开发测试及网络质量优化使用。请严格遵守您所在国家与地区的法律法规，切勿用于任何违法违规用途。"
+    c2_title: "不提供任何代理服务"
+    c2_body: "Lanpath 不提供、不托管也不内置任何代理节点、订阅链接或加速服务。所有订阅源、节点配置与规则集均由用户自行添加与维护，其合法性、稳定性与可用性由用户及第三方提供方自行承担。"
+    c3_title: "本地隐私与数据边界"
+    c3_body: "本应用的全部配置、订阅缓存、分流规则、运行日志与统计数据均保存在本机私有数据目录中，不会主动向开发者或第三方上报您的个人隐私与流量记录。联网请求仅在您主动刷新订阅、更新规则集或执行诊断测速时触发。"
+    c4_title: "开源授权与风险自担"
+    c4_body: "本软件依据 AGPL-3.0-or-later 许可协议以“按原样（AS IS）”形式提供，不附带任何明示或暗示的担保。因配置变更、第三方订阅/规则集异常或网络环境差异造成的任何直接或间接损失，开发者不承担赔偿责任。"
+    c5_title: "第三方开源组件"
+    c5_body: "本应用集成了 sing-box / libbox、NSH 等第三方开源组件，其商标、版权与开源协议均归各自原作者与开源社区所有。"

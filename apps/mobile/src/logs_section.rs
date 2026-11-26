@@ -1,0 +1,171 @@
+//! 日志与合成配置预览页区：读取清洗后的 `libbox.log` 与最近一次启动配置快照，支持一键打包导出。
+
+use std::fs;
+use std::path::Path;
+
+use nsh_base::theme;
+use nsh_core::prelude::*;
+
+use crate::app_state::MobileState;
+use crate::platform::current_platform;
+use crate::ui::{card, show_toast};
+use crate::ui_compact::{compact_chip, icon_button};
+use crate::ui_motion::{ICON_REFRESH, ICON_SHARE};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogPreviewTab {
+    LibboxLog,
+    ComposedConfig,
+}
+
+pub fn logs_section(
+    app: MobileState,
+    logs_text: Signal<String>,
+    config_text: Signal<String>,
+    log_tab: Signal<LogPreviewTab>,
+) -> impl IntoElement {
+    view()
+        .test_id("mobile-logs-card")
+        .flex_col()
+        .gap(px(10.0))
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .child(
+                    view()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(6.0))
+                        .child(compact_chip(
+                            "mobile-logs-view-libbox",
+                            move || log_tab.get() == LogPreviewTab::LibboxLog,
+                            || t!("more.logs.tab_log"),
+                            move || log_tab.set(LogPreviewTab::LibboxLog),
+                        ))
+                        .child(compact_chip(
+                            "mobile-logs-view-config",
+                            move || log_tab.get() == LogPreviewTab::ComposedConfig,
+                            || t!("more.logs.tab_config"),
+                            move || {
+                                config_text.set(read_last_start_config(&app.data_dir()));
+                                log_tab.set(LogPreviewTab::ComposedConfig);
+                            },
+                        )),
+                )
+                .child(
+                    view()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(2.0))
+                        .child(icon_button(
+                            "mobile-logs-refresh",
+                            ICON_REFRESH,
+                            || t!("common.refresh"),
+                            || false,
+                            move || {
+                                logs_text.set(read_libbox_log_tail(&app.data_dir()));
+                                config_text.set(read_last_start_config(&app.data_dir()));
+                            },
+                        ))
+                        .child(icon_button(
+                            "mobile-logs-export",
+                            ICON_SHARE,
+                            || t!("more.logs.export"),
+                            || false,
+                            || match current_platform().export_logs() {
+                                Ok(path) => {
+                                    haptic(Haptic::Notification(HapticNotification::Success));
+                                    show_toast(t!("more.logs.toast.exported", path = path));
+                                }
+                                Err(err) => {
+                                    haptic(Haptic::Notification(HapticNotification::Error));
+                                    show_toast(err.to_string());
+                                }
+                            },
+                        )),
+                ),
+        )
+        .child(
+            card().p_3().child(
+                text(move || match log_tab.get() {
+                    LogPreviewTab::LibboxLog => {
+                        let content = logs_text.get();
+                        if content.is_empty() {
+                            t!("more.logs.empty")
+                        } else {
+                            content
+                        }
+                    }
+                    LogPreviewTab::ComposedConfig => {
+                        let content = config_text.get();
+                        if content.is_empty() {
+                            t!("more.logs.config_empty")
+                        } else {
+                            content
+                        }
+                    }
+                })
+                .text_size(px(12.0))
+                .text_color(move || theme().foreground),
+            ),
+        )
+}
+
+pub fn read_libbox_log_tail(root: &Path) -> String {
+    let path = root.join("logs/libbox.log");
+    let Ok(content) = fs::read_to_string(path) else {
+        return String::new();
+    };
+    let lines: Vec<&str> = content.lines().collect();
+    let start = lines.len().saturating_sub(120);
+    strip_ansi_csi(&lines[start..].join("\n"))
+}
+
+pub fn read_last_start_config(root: &Path) -> String {
+    let path = root.join("logs/last_start_config.json");
+    let Ok(content) = fs::read_to_string(path) else {
+        return String::new();
+    };
+    let lines: Vec<&str> = content.lines().collect();
+    if lines.len() > 260 {
+        format!(
+            "{}\n… ({} lines total)",
+            lines[..260].join("\n"),
+            lines.len()
+        )
+    } else {
+        content
+    }
+}
+
+fn strip_ansi_csi(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' && chars.peek() == Some(&'[') {
+            chars.next();
+            for next in chars.by_ref() {
+                if next.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+            continue;
+        }
+        out.push(ch);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::strip_ansi_csi;
+
+    #[test]
+    fn strip_ansi_csi_removes_sgr_sequences() {
+        let raw = "[2026-11-23] \x1b[36mINFO\x1b[0m[0000] \x1b[38;5;101m123\x1b[0m ok";
+        assert_eq!(strip_ansi_csi(raw), "[2026-11-23] INFO[0000] 123 ok");
+    }
+}

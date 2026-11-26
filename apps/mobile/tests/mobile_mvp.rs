@@ -274,12 +274,34 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     assert_eq!(state.lock().unwrap().exported_logs, 1);
 
     app.press("id:mobile-more-back").unwrap();
+    // 5.5 「更多 → 其他」独立承载「关于」与「免责声明」两个二级页，「设置」内不再混排关于卡片。
+    app.press("id:mobile-more-tab-about").unwrap();
+    app.wait_for("id:mobile-about-hero").unwrap();
+    app.wait_for("循径而行,径达悠远").unwrap();
+    app.wait_for("text:https://github.com/ybakiame/lanpath")
+        .unwrap();
+    assert!(!app.screen().matches("id:mobile-bottom-nav").unwrap());
+    app.press("id:mobile-more-back").unwrap();
+    app.wait_for("id:mobile-bottom-nav").unwrap();
+
+    app.press("id:mobile-more-tab-disclaimer").unwrap();
+    app.wait_for("id:mobile-disclaimer-clauses").unwrap();
+    app.wait_for("使用须知与免责声明").unwrap();
+    app.press("id:mobile-more-back").unwrap();
+    app.wait_for("id:mobile-bottom-nav").unwrap();
+
     app.press("id:mobile-more-tab-appearance").unwrap();
+    assert!(!app.screen().matches("id:mobile-about-card").unwrap());
     app.press("id:mobile-lang-en").unwrap();
     app.wait_for_within("Appearance & Language", Duration::from_secs(5))
         .unwrap();
-    // 二级页自动收起底部导航栏，返回「更多」列表后恢复显示。
+    // 二级页自动收起底部导航栏，返回「更多」列表后恢复显示，并验证英文关于页 slogan。
     app.press("id:mobile-more-back").unwrap();
     app.wait_for_within("Overview", Duration::from_secs(5))
         .unwrap();
+    app.scroll("id:mobile-more-scroll", Points(360.0)).unwrap();
+    app.press("id:mobile-more-tab-about").unwrap();
+    app.wait_for_within("Follow the Path, Reach the Far", Duration::from_secs(5))
+        .unwrap();
+    app.press("id:mobile-more-back").unwrap();
 }

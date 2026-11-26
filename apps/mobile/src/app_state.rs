@@ -37,6 +37,8 @@ pub enum MoreSection {
     Backup,
     Logs,
     Appearance,
+    About,
+    Disclaimer,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -457,9 +459,7 @@ impl MobileState {
                 self.replayed_for_session.set(true);
                 let root = self.data_dir();
                 run_async(
-                    async move {
-                        vpn_service::replay_saved_selections(&root).await;
-                    },
+                    async move { vpn_service::replay_saved_selections(&root).await },
                     |_| {},
                 );
             }
@@ -479,12 +479,7 @@ impl MobileState {
                 snap.active_upload_total = 0;
                 snap.active_download_total = 0;
                 self.traffic.set(snap);
-                run_async(
-                    async move {
-                        telemetry::stop_tracker().await;
-                    },
-                    |_| {},
-                );
+                run_async(telemetry::stop_tracker(), |_| {});
                 self.refresh_traffic_db();
             }
             if status.last_error.is_some() {

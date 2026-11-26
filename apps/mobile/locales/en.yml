@@ -139,6 +139,7 @@ more:
   group_common: "Essentials"
   group_routing: "Routing & Rules"
   group_advanced: "Diagnostics & Advanced"
+  group_other: "Other"
   menu:
     appearance_desc: "Theme, color scheme, language, IPv6 / FakeIP & request proxy"
     backup_desc: "Import & export .zip.age encrypted backups compatible with desktop"
@@ -149,6 +150,8 @@ more:
     diagnostics_desc: "Check subscription cache, config composition, VPN & Clash API"
     logs_desc: "View cleaned libbox.log, composed config & export archive"
     overwrite_desc: "Edit advanced overwrite/sing-box/*.json slices"
+    about_desc: "App version, embedded core, license & project repository"
+    disclaimer_desc: "Lawful use notice, local privacy boundary & liability terms"
   tabs:
     app_routing: "Per-App Routing"
     rules: "Rules"
@@ -159,6 +162,8 @@ more:
     backup: "Backup"
     logs: "Logs"
     appearance: "Settings"
+    about: "About"
+    disclaimer: "Disclaimer"
   app_routing:
     title: "Per-App Package Routing"
     hint: "Assign proxy, direct, or block per Android app (saved to rules.toml and matched via Android UID/package lookup on next VPN start)."
@@ -435,9 +440,6 @@ more:
     language_label: "Language"
     lang_zh: "简体中文"
     lang_en: "English"
-    about_title: "About Lanpath"
-    about_version: "App Version: v%{version}"
-    about_core: "Embedded Core: sing-box / libbox %{core}"
     network_title: "VPN & Network"
     ipv6_label: "Enable IPv6"
     ipv6_hint: "Enable IPv6 dual-stack for TUN and DNS (applies on next VPN start)"
@@ -446,3 +448,24 @@ more:
     toast:
       saved: "Appearance updated"
       network_saved: "Network preference saved; applies on next VPN start"
+  about:
+    version_label: "App Version"
+    core_label: "Embedded Core"
+    license_label: "License"
+    repo_label: "Project Repository"
+    copy_repo: "Copy repository URL"
+    toast:
+      repo_copied: "Repository URL copied to clipboard"
+  disclaimer:
+    heading: "Terms of Use & Disclaimer"
+    intro: "Please read the following terms carefully before using Lanpath. Continued use indicates your acceptance."
+    c1_title: "Lawful & Compliant Use"
+    c1_body: "This application is a local network routing and proxy configuration tool intended for lawful learning, development testing, and network optimization. Users must comply with all applicable local laws and regulations."
+    c2_title: "No Proxy Service Provided"
+    c2_body: "Lanpath does not provide, host, or bundle any proxy nodes, subscriptions, or tunnel services. All subscriptions, nodes, and rule sets are supplied and managed solely by the user."
+    c3_title: "Local Privacy & Data Boundary"
+    c3_body: "All configurations, subscription caches, routing rules, logs, and statistics remain stored locally on your device. No personal data or traffic history is uploaded to the developers or third parties; outbound requests occur only when you refresh subscriptions, update rule sets, or run diagnostics."
+    c4_title: "Open-Source & Limitation of Liability"
+    c4_body: "Distributed under the AGPL-3.0-or-later license on an \"AS IS\" basis without warranties of any kind. Developers assume no liability for direct or indirect damages arising from configuration errors, third-party subscriptions or rule sets, or network changes."
+    c5_title: "Third-Party Components"
+    c5_body: "Lanpath integrates third-party open-source software including sing-box / libbox and NSH. All respective copyrights, trademarks, and licenses remain with their original authors and communities."

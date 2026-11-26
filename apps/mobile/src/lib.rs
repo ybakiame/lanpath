@@ -1,5 +1,6 @@
 //! Lanpath Android 纯 Rust NSH 应用核心库（`libnsh.so`）。
 
+mod about_section;
 #[cfg(target_os = "android")]
 mod android_jni;
 mod app_routing_logic;
@@ -12,6 +13,7 @@ mod connections_view;
 mod diagnostics_view;
 mod format;
 pub mod i18n;
+mod logs_section;
 mod more_view;
 mod overview_analytics;
 mod overview_hero;
