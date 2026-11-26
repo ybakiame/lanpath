@@ -11,8 +11,8 @@ name = "nsh"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-nsh-core = "0.7.0"
-nsh-base = "0.7.0"
+nsh-core = "0.7.1"
+nsh-base = "0.7.1"
 chrono = "0.4"
 lanpath-client = { path = "../../crates/lanpath-client", default-features = false, features = ["scripts"] }
 lanpath-common = { path = "../../crates/lanpath-common" }
@@ -25,12 +25,12 @@ tracing = "0.1"
 uuid = { version = "1", features = ["serde", "v4"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-nsh-android = { package = "nsh-platform-android", version = "0.7.0", default-features = false, features = ["svg", "shader"] }
+nsh-android = { package = "nsh-platform-android", version = "0.7.1", default-features = false, features = ["svg", "shader"] }
 jni = "0.21"
 
 [dev-dependencies]
-nsh-engine = { version = "0.7.0", default-features = false }
-nsh-testing = { version = "0.7.0", default-features = false }
+nsh-engine = { version = "0.7.1", default-features = false }
+nsh-testing = { version = "0.7.1", default-features = false }
 tempfile = "3"
 tokio = { version = "1", default-features = false, features = ["macros", "rt", "time"] }
 
