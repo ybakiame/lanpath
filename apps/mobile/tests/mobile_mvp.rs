@@ -202,8 +202,21 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-overwrite-cat-route").unwrap();
     app.wait_for("id:mobile-overwrite-route-final").unwrap();
     assert!(!app.screen().matches("id:mobile-bottom-nav").unwrap());
-    // 默认未定制切片不在顶栏显示恢复默认图标；产生改动后显现并弹出确认框。
-    assert!(!app.screen().matches("id:mobile-overwrite-reset").unwrap());
+    // 默认未定制切片在顶栏展示「更多」锚定菜单（查看 sing-box 文档 + 禁用的恢复默认）；产生改动后恢复默认可用并弹出确认框。
+    app.wait_for("id:mobile-overwrite-more").unwrap();
+    app.press("id:mobile-overwrite-more").unwrap();
+    app.wait_for("id:mobile-overwrite-more-menu").unwrap();
+    app.wait_for("id:mobile-overwrite-docs").unwrap();
+    app.wait_for("id:mobile-overwrite-reset").unwrap();
+    let _ = app.press("id:mobile-overwrite-reset");
+    assert!(
+        !app.screen()
+            .matches("id:mobile-overwrite-reset-modal")
+            .unwrap()
+    );
+    app.press("id:mobile-overwrite-more").unwrap();
+    app.wait_for_gone("id:mobile-overwrite-more-menu", Duration::from_secs(5))
+        .unwrap();
     app.wait_for("id:mobile-overwrite-route-resolver").unwrap();
     app.press("id:mobile-overwrite-route-final").unwrap();
     app.wait_for("id:mobile-overwrite-route-final-modal")
@@ -215,7 +228,8 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
         Duration::from_secs(5),
     )
     .unwrap();
-    app.wait_for("id:mobile-overwrite-reset").unwrap();
+    app.press("id:mobile-overwrite-more").unwrap();
+    app.wait_for("id:mobile-overwrite-more-menu").unwrap();
     app.press("id:mobile-overwrite-reset").unwrap();
     app.wait_for("id:mobile-overwrite-reset-modal").unwrap();
     app.press("id:mobile-overwrite-reset-cancel").unwrap();

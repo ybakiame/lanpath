@@ -326,6 +326,8 @@ more:
     outbounds_filter_hits: "Matched %{hits} / %{total} cached nodes"
     outbounds_members_label: "Static Members (optional)"
     format: "Format"
+    more_actions: "More actions"
+    view_docs: "View sing-box Config Docs"
     reset: "Reset Default"
     reset_confirm_title: "Reset to Default?"
     reset_confirm_body: "Restores %{file} to the built-in default baseline and discards customizations. Applies on next VPN start."

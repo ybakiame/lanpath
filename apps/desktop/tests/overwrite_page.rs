@@ -29,8 +29,17 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     app.wait_for("id:overwrite-mixed-port").unwrap();
     app.wait_for("id:overwrite-slice-group").unwrap();
 
-    // 1. 修改受管端口并保存到 app.toml；默认未定制切片不显示顶部恢复默认图标。
-    assert!(!app.screen().matches("id:overwrite-reset").unwrap());
+    // 1. 修改受管端口并保存到 app.toml；默认未定制切片顶栏展示「更多」菜单，内置文档入口与禁用的恢复默认项。
+    app.wait_for("id:overwrite-more").unwrap();
+    app.press("id:overwrite-more").unwrap();
+    app.wait_for("id:overwrite-more-menu").unwrap();
+    app.wait_for("id:overwrite-docs").unwrap();
+    app.wait_for("id:overwrite-reset").unwrap();
+    let _ = app.press("id:overwrite-reset");
+    assert!(!app.screen().matches("id:overwrite-reset-dialog").unwrap());
+    app.press("id:overwrite-more").unwrap();
+    app.wait_for_gone("id:overwrite-more-menu", std::time::Duration::from_secs(3))
+        .unwrap();
     app.clear("id:overwrite-mixed-port").unwrap();
     app.type_text("id:overwrite-mixed-port", "17911").unwrap();
     app.press("id:overwrite-bindings-save").unwrap();
@@ -98,8 +107,9 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     assert!(dns_text.contains("\"dnspod-doh\""), "{dns_text}");
     assert!(dns_text.contains("\"udp\""), "{dns_text}");
 
-    // 4. 已定制切片在右上角展示轻量恢复默认图标，点击弹出二次确认，恢复后自动收起。
-    app.wait_for("id:overwrite-reset").unwrap();
+    // 4. 已定制切片从右上角「更多」菜单可触发恢复默认，弹出二次确认；恢复后菜单关闭且弹窗收起。
+    app.press("id:overwrite-more").unwrap();
+    app.wait_for("id:overwrite-more-menu").unwrap();
     app.press("id:overwrite-reset").unwrap();
     app.wait_for("id:overwrite-reset-dialog").unwrap();
     app.press("id:overwrite-reset-confirm").unwrap();
@@ -107,7 +117,7 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     let dns_after =
         std::fs::read_to_string(dir.path().join("overwrite/sing-box/dns.json")).unwrap();
     assert!(!dns_after.contains("\"1.1.1.1\""), "{dns_after}");
-    assert!(!app.screen().matches("id:overwrite-reset").unwrap());
+    assert!(!app.screen().matches("id:overwrite-more-menu").unwrap());
 
     // 5. 切到出站切片：一键添加 HK 地区分组、自定义带正则筛选的 AI 策略组并保存。
     app.press("id:overwrite-slice-outbounds >> text:出站")

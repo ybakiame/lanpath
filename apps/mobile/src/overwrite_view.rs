@@ -10,8 +10,8 @@ use serde_json::{Map, Value};
 use crate::app_state::MobileState;
 pub use crate::overwrite_data::{
     format_current, load_active_node_tags, load_dns_server_tags, load_outbound_tags,
-    load_route_final_tags, load_slice, mutate_section, parse_active_json, read_bool, read_str,
-    reset_confirm_modal, save_current, toggle_row,
+    load_route_final_tags, load_slice, mutate_section, overwrite_more_menu, parse_active_json,
+    read_bool, read_str, reset_confirm_modal, save_current, toggle_row,
 };
 use crate::overwrite_dns::dns_form;
 use crate::overwrite_forms::{log_form, route_form};
@@ -20,10 +20,9 @@ use crate::ui::{
     Tone, card, live_text_field, pill, primary_button, secondary_button, segment_chip,
     subpage_header,
 };
-use crate::ui_compact::icon_button;
 use crate::ui_motion::{
-    ICON_ARROWS, ICON_DATABASE, ICON_FILE_TEXT, ICON_GLOBE, ICON_MAP, ICON_REFRESH, INSTANT_MS,
-    duration, icon_badge,
+    ICON_ARROWS, ICON_DATABASE, ICON_FILE_TEXT, ICON_GLOBE, ICON_MAP, INSTANT_MS, duration,
+    icon_badge,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -202,8 +201,8 @@ fn category_card(
 }
 
 fn slice_detail_shell(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
+    let menu_open = signal(false);
     let confirm_reset = signal(false);
-    let can_reset = move || ui.customized.get() || ui.editor_text.get() != ui.saved_text.get();
     let header_trailing = view()
         .flex_row()
         .items_center()
@@ -212,15 +211,7 @@ fn slice_detail_shell(app: MobileState, ui: OverwriteUiState) -> impl IntoElemen
             move || ui.editor_text.get() != ui.saved_text.get(),
             || pill(Tone::Warning, || t!("more.overwrite.unsaved")),
         ))
-        .child(when(can_reset, move || {
-            icon_button(
-                "mobile-overwrite-reset",
-                ICON_REFRESH,
-                || t!("more.overwrite.reset"),
-                || false,
-                move || confirm_reset.set(true),
-            )
-        }))
+        .child(overwrite_more_menu(ui, menu_open, confirm_reset))
         .into_element();
 
     view()
@@ -231,7 +222,10 @@ fn slice_detail_shell(app: MobileState, ui: OverwriteUiState) -> impl IntoElemen
             "mobile-overwrite-back",
             move || slice_card_title(ui.selected.get()),
             Some(header_trailing),
-            move || app.close_overwrite_slice(),
+            move || {
+                menu_open.set(false);
+                app.close_overwrite_slice();
+            },
         ))
         .child(
             view()

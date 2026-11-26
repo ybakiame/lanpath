@@ -4,7 +4,7 @@ use lanpath_client::SubscriptionStore;
 use lanpath_client::singbox_overwrite::{
     SingboxOverwriteStore, SingboxSliceKind, format_json, parse_and_validate_slice,
 };
-use nsh_base::theme;
+use nsh_base::{PopoverEvent, button, popover as base_popover, theme};
 use nsh_core::prelude::*;
 use serde_json::Value;
 
@@ -12,6 +12,10 @@ use crate::app_state::MobileState;
 use crate::overwrite_view::OverwriteUiState;
 use crate::storage::load_config;
 use crate::ui::{danger_button, mobile_switch, secondary_button, show_toast};
+use crate::ui_motion::{
+    ICON_EXTERNAL_LINK, ICON_MORE_HORIZONTAL, ICON_REFRESH, INSTANT_MS, PRESS_SCALE_COMPACT,
+    duration, vector_icon,
+};
 use crate::ui_overlays::mobile_modal;
 
 pub fn parse_active_json(ui: OverwriteUiState) -> Option<Value> {
@@ -261,4 +265,155 @@ pub fn reset_confirm_modal(
         body,
         Some(footer),
     )
+}
+
+/// 顶栏右上角 `···` 点击点锚定弹出菜单：查看当前切片 sing-box 配置文档与恢复默认。
+pub fn overwrite_more_menu(
+    ui: OverwriteUiState,
+    menu_open: Signal<bool>,
+    confirm_reset: Signal<bool>,
+) -> AnyElement {
+    let can_reset = move || ui.customized.get() || ui.editor_text.get() != ui.saved_text.get();
+    let trigger = button()
+        .test_id("mobile-overwrite-more")
+        .accessibility_label(|| Some(SharedString::from(t!("more.overwrite.more_actions"))))
+        .size(px(40.0))
+        .flex_none()
+        .rounded_full()
+        .items_center()
+        .justify_center()
+        .bg(move || {
+            if menu_open.get() {
+                theme().primary.opacity(0.16_f32)
+            } else {
+                theme().background.opacity(0.0_f32)
+            }
+        })
+        .transition_transform()
+        .transition_colors()
+        .duration(move || duration(INSTANT_MS))
+        .active(|s| {
+            s.scale(if reduce_motion() {
+                1.0
+            } else {
+                PRESS_SCALE_COMPACT
+            })
+            .bg(move || theme().accent.opacity(0.45_f32))
+        })
+        .child(vector_icon(ICON_MORE_HORIZONTAL, 20.0, move || {
+            if menu_open.get() {
+                theme().primary
+            } else {
+                theme().foreground
+            }
+        }));
+
+    let popup_content = view()
+        .test_id("mobile-overwrite-more-menu")
+        .flex_col()
+        .gap(px(2.0))
+        .child(
+            button()
+                .test_id("mobile-overwrite-docs")
+                .on_press(move || {
+                    menu_open.set(false);
+                    haptic(Haptic::Selection);
+                    drop(open_url(ui.selected.get().docs_url()));
+                })
+                .w_full()
+                .min_h(px(44.0))
+                .px(px(12.0))
+                .py(px(8.0))
+                .rounded(px(10.0))
+                .flex_row()
+                .items_center()
+                .gap(px(10.0))
+                .transition_colors()
+                .duration(move || duration(INSTANT_MS))
+                .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
+                .child(vector_icon(ICON_EXTERNAL_LINK, 16.0, move || {
+                    theme().muted_foreground
+                }))
+                .child(
+                    text(|| t!("more.overwrite.view_docs"))
+                        .text_size(px(14.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(move || theme().popover_foreground),
+                ),
+        )
+        .child(
+            view()
+                .h(px(1.0))
+                .mx_2()
+                .my(px(2.0))
+                .bg(move || theme().border.opacity(0.32_f32)),
+        )
+        .child(
+            button()
+                .test_id("mobile-overwrite-reset")
+                .disabled(move || !can_reset())
+                .on_press(move || {
+                    if !can_reset() {
+                        return;
+                    }
+                    menu_open.set(false);
+                    haptic(Haptic::Selection);
+                    confirm_reset.set(true);
+                })
+                .w_full()
+                .min_h(px(44.0))
+                .px(px(12.0))
+                .py(px(8.0))
+                .rounded(px(10.0))
+                .flex_row()
+                .items_center()
+                .gap(px(10.0))
+                .transition_colors()
+                .duration(move || duration(INSTANT_MS))
+                .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
+                .child(vector_icon(ICON_REFRESH, 16.0, move || {
+                    if can_reset() {
+                        theme().destructive
+                    } else {
+                        theme().muted_foreground.opacity(0.55_f32)
+                    }
+                }))
+                .child(
+                    text(|| t!("more.overwrite.reset"))
+                        .text_size(px(14.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(move || {
+                            if can_reset() {
+                                theme().destructive
+                            } else {
+                                theme().muted_foreground.opacity(0.55_f32)
+                            }
+                        }),
+                ),
+        );
+
+    base_popover()
+        .open(move || Some(menu_open.get()))
+        .placement(Placement::Bottom)
+        .align(Align::End)
+        .offset(px(6.0))
+        .margin(px(12.0))
+        .on_open_change(move |ev: &PopoverEvent| {
+            if let PopoverEvent::OpenChange(next, _) = ev {
+                menu_open.set(*next);
+            }
+        })
+        .popup_style(|s| {
+            s.p(px(6.0))
+                .min_w(px(200.0))
+                .rounded(px(16.0))
+                .border(px(1.0))
+                .border_color(move || theme().border.opacity(0.42_f32))
+                .bg(move || theme().popover)
+                .text_color(move || theme().popover_foreground)
+                .shadow_lg()
+        })
+        .trigger(trigger)
+        .child(popup_content)
+        .into_element()
 }

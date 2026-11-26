@@ -186,3 +186,4 @@ pub const ICON_COPY: &str = "<rect x='9' y='9' width='13' height='13' rx='2'/><p
 pub const ICON_CHECK_CIRCLE: &str = "<circle cx='12' cy='12' r='9'/><path d='M9 12l2 2 4-4'/>";
 pub const ICON_CODE: &str =
     "<polyline points='8 6 2 12 8 18'/><polyline points='16 6 22 12 16 18'/>";
+pub const ICON_MORE_HORIZONTAL: &str = "<circle cx='5' cy='12' r='1.3'/><circle cx='12' cy='12' r='1.3'/><circle cx='19' cy='12' r='1.3'/>";

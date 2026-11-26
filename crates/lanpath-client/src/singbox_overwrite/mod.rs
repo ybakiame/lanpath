@@ -79,6 +79,17 @@ impl SingboxSliceKind {
     }
 
     #[must_use]
+    pub const fn docs_url(self) -> &'static str {
+        match self {
+            Self::Log => "https://sing-box.sagernet.org/configuration/log/",
+            Self::Dns => "https://sing-box.sagernet.org/configuration/dns/",
+            Self::Route => "https://sing-box.sagernet.org/configuration/route/",
+            Self::Outbounds => "https://sing-box.sagernet.org/configuration/outbound/",
+            Self::Experimental => "https://sing-box.sagernet.org/configuration/experimental/",
+        }
+    }
+
+    #[must_use]
     pub fn from_file_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.file_name() == name)
     }

@@ -14,7 +14,7 @@ mod state;
 
 use lanpath_client::singbox_overwrite::SingboxSliceKind;
 use lanpath_common::CoreType;
-use nsh_base::theme;
+use nsh_base::{PopoverEvent, button as base_button, popover as base_popover, theme};
 use nsh_core::prelude::*;
 
 use crate::singbox_overwrite::SingboxOverwriteService;
@@ -23,7 +23,9 @@ use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::layout::{
     AlertTone, SurfaceLevel, alert_banner, page_header, section_title, surface,
 };
-use crate::ui::select::{segmented_group, segmented_radio};
+use crate::ui::select::{
+    popup_ending, popup_starting, popup_surface, segmented_group, segmented_radio,
+};
 use state::{EditMode, OverwriteState};
 
 pub(crate) fn slice_label(kind: SingboxSliceKind) -> String {
@@ -50,6 +52,7 @@ pub(crate) fn overwrite_page() -> impl IntoElement {
     let active_slice = state.active_slice;
     let edit_mode = state.edit_mode;
     let error = state.error;
+    let more_open = signal(false);
     let confirm_reset = state.confirm_reset;
     let reset_confirm_state = state.clone();
     let save_state = state.clone();
@@ -166,32 +169,11 @@ pub(crate) fn overwrite_page() -> impl IntoElement {
                                                     .into_element(),
                                                 ],
                                             ))
-                                            .child(when(
-                                                move || {
-                                                    let idx = OverwriteState::slice_index(
-                                                        reset_vis_state.active_slice.get(),
-                                                    );
-                                                    let is_custom =
-                                                        reset_vis_state.customized.with(|f| {
-                                                            f.get(idx).copied().unwrap_or(false)
-                                                        });
-                                                    is_custom
-                                                        || reset_vis_state.is_active_slice_dirty()
-                                                },
-                                                move || {
-                                                    crate::ui::icon_button()
-                                                        .tool_size()
-                                                        .test_id("overwrite-reset")
-                                                        .accessibility_label(|| {
-                                                            t!("overwrite.reset_slice").into()
-                                                        })
-                                                        .child(icon_sized(
-                                                            Icon::Refresh,
-                                                            Tone::Muted,
-                                                            15.0,
-                                                        ))
-                                                        .on_press(move || confirm_reset.set(true))
-                                                },
+                                            .child(slice_more_menu(
+                                                active_slice,
+                                                more_open,
+                                                confirm_reset,
+                                                reset_vis_state,
                                             )),
                                     ),
                             )
@@ -303,4 +285,140 @@ pub(crate) fn overwrite_page() -> impl IntoElement {
                 .on_cancel(move || confirm_reset.set(false))
                 .on_confirm(move || reset_confirm_state.reset_active_slice()),
         )
+}
+
+fn slice_more_menu(
+    active_slice: Signal<SingboxSliceKind>,
+    more_open: Signal<bool>,
+    confirm_reset: Signal<bool>,
+    state: OverwriteState,
+) -> AnyElement {
+    let reduced = crate::ui::prefs::prefs().reduced;
+    let can_reset = move || {
+        let idx = OverwriteState::slice_index(state.active_slice.get());
+        let is_custom = state
+            .customized
+            .with(|f| f.get(idx).copied().unwrap_or(false));
+        is_custom || state.is_active_slice_dirty()
+    };
+    let can_reset_disabled = can_reset.clone();
+    let can_reset_press = can_reset.clone();
+    let can_reset_color = can_reset.clone();
+    let can_reset_hover_bg = can_reset.clone();
+    let can_reset_hover_fg = can_reset.clone();
+
+    let trigger = crate::ui::icon_button()
+        .tool_size()
+        .test_id("overwrite-more")
+        .accessibility_label(|| t!("overwrite.more_actions").into())
+        .child(icon_sized(Icon::More, Tone::Muted, 15.0));
+
+    let popup_content = view()
+        .test_id("overwrite-more-menu")
+        .flex_col()
+        .gap(px(2.0))
+        .child(
+            base_button()
+                .test_id("overwrite-docs")
+                .on_press(move || {
+                    more_open.set(false);
+                    drop(open_url(active_slice.get().docs_url()));
+                })
+                .w_full()
+                .px_3()
+                .py_2()
+                .min_h(px(32.0))
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .cursor(Cursor::Default)
+                .rounded(move || theme().number("radius-sm").map(px).unwrap_or(px(4.0)))
+                .transition_colors()
+                .duration(move || {
+                    crate::ui::motion::motion_duration(crate::ui::motion::INSTANT_MS, reduced.get())
+                })
+                .text_color(move || theme().popover_foreground)
+                .hover(|s| {
+                    s.bg(move || theme().accent)
+                        .text_color(move || theme().accent_foreground)
+                })
+                .child(icon_sized(Icon::ExternalLink, Tone::Muted, 14.0))
+                .child(text(|| t!("overwrite.view_docs")).text_size(px(13.0))),
+        )
+        .child(view().h(px(1.0)).my_1().bg(move || theme().border))
+        .child(
+            base_button()
+                .test_id("overwrite-reset")
+                .disabled(move || !can_reset_disabled())
+                .on_press(move || {
+                    if !can_reset_press() {
+                        return;
+                    }
+                    more_open.set(false);
+                    confirm_reset.set(true);
+                })
+                .w_full()
+                .px_3()
+                .py_2()
+                .min_h(px(32.0))
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .cursor(Cursor::Default)
+                .rounded(move || theme().number("radius-sm").map(px).unwrap_or(px(4.0)))
+                .transition_colors()
+                .duration(move || {
+                    crate::ui::motion::motion_duration(crate::ui::motion::INSTANT_MS, reduced.get())
+                })
+                .text_color(move || {
+                    if can_reset_color() {
+                        theme().destructive
+                    } else {
+                        theme().muted_foreground.opacity(0.5_f32)
+                    }
+                })
+                .hover(move |s| {
+                    let can_reset_bg = can_reset_hover_bg.clone();
+                    let can_reset_fg = can_reset_hover_fg.clone();
+                    s.bg(move || {
+                        if can_reset_bg() {
+                            theme()
+                                .color("danger-surface")
+                                .unwrap_or_else(|| theme().accent)
+                        } else {
+                            transparent_black().into()
+                        }
+                    })
+                    .text_color(move || {
+                        if can_reset_fg() {
+                            theme().destructive
+                        } else {
+                            theme().muted_foreground.opacity(0.5_f32)
+                        }
+                    })
+                })
+                .child(
+                    when(can_reset, || icon_sized(Icon::Refresh, Tone::Danger, 14.0))
+                        .otherwise(|| icon_sized(Icon::Refresh, Tone::Muted, 14.0)),
+                )
+                .child(text(|| t!("overwrite.reset_slice")).text_size(px(13.0))),
+        );
+
+    base_popover()
+        .open(move || Some(more_open.get()))
+        .placement(Placement::Bottom)
+        .align(Align::End)
+        .offset(px(4.0))
+        .margin(px(8.0))
+        .on_open_change(move |ev: &PopoverEvent| {
+            if let PopoverEvent::OpenChange(next, _) = ev {
+                more_open.set(*next);
+            }
+        })
+        .popup_style(|s| popup_surface(s).min_w(px(196.0)))
+        .popup_starting_style(popup_starting)
+        .popup_ending_style(popup_ending)
+        .trigger(trigger)
+        .child(popup_content)
+        .into_element()
 }

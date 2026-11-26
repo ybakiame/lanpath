@@ -223,3 +223,19 @@ fn validate_rejects_invalid_outbound_filter_regex() {
     }"#;
     assert!(parse_and_validate_slice(SingboxSliceKind::Outbounds, bad).is_err());
 }
+
+#[test]
+fn slice_docs_urls_point_to_official_singbox_configuration_sections() {
+    let urls: std::collections::HashSet<&str> = SingboxSliceKind::ALL
+        .into_iter()
+        .map(SingboxSliceKind::docs_url)
+        .collect();
+    assert_eq!(urls.len(), SingboxSliceKind::ALL.len());
+    for kind in SingboxSliceKind::ALL {
+        let url = kind.docs_url();
+        assert!(
+            url.starts_with("https://sing-box.sagernet.org/configuration/") && url.ends_with('/'),
+            "unexpected docs url for {kind:?}: {url}"
+        );
+    }
+}

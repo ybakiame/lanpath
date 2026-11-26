@@ -326,6 +326,8 @@ more:
     outbounds_filter_hits: "当前订阅命中 %{hits} / %{total} 个节点"
     outbounds_members_label: "静态成员（可选）"
     format: "格式化"
+    more_actions: "更多操作"
+    view_docs: "查看 sing-box 配置文档"
     reset: "恢复默认"
     reset_confirm_title: "恢复默认配置？"
     reset_confirm_body: "将把 %{file} 还原为内置默认基线并覆盖当前修改，下次启动 VPN 生效。"
