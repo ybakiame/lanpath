@@ -124,6 +124,7 @@ fn page_icon(page: Page) -> Icon {
         Page::Logs => Icon::Logs,
         Page::Backup => Icon::Backup,
         Page::Appearance => Icon::Appearance,
+        Page::About => Icon::Info,
     }
 }
 
@@ -207,7 +208,7 @@ fn expanded_sidebar(active: Signal<Page>, requested: Signal<Page>) -> AnyElement
                     .py_2()
                     .gap(px(2.0))
                     .child(when(
-                        move || active.get() != Page::Appearance,
+                        move || !matches!(active.get(), Page::Appearance | Page::About),
                         move || {
                             view()
                                 .test_id("sidebar-selection")
@@ -250,10 +251,13 @@ fn expanded_sidebar(active: Signal<Page>, requested: Signal<Page>) -> AnyElement
         .child(
             view()
                 .flex_none()
+                .flex_col()
+                .gap(px(2.0))
                 .p_3()
                 .border_t(px(1.0))
                 .border_color(move || theme().sidebar_border)
-                .child(nav_item(active, requested, positions, Page::Appearance)),
+                .child(nav_item(active, requested, positions, Page::Appearance))
+                .child(nav_item(active, requested, positions, Page::About)),
         )
         .into_element()
 }
@@ -298,7 +302,7 @@ fn nav_item(
         .transition_colors()
         .duration(move || ui::motion::motion_duration(ui::motion::INSTANT_MS, reduced.get()))
         .bg(move || {
-            if selected() && target == Page::Appearance {
+            if selected() && matches!(target, Page::Appearance | Page::About) {
                 theme().sidebar_accent
             } else {
                 transparent_black().into()

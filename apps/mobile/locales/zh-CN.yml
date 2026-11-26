@@ -454,8 +454,17 @@ more:
     license_label: "开源协议"
     repo_label: "项目地址"
     copy_repo: "复制项目地址"
+    check_update: "检查更新"
+    checking: "正在检查…"
+    open_download: "前往下载"
+    up_to_date: "当前已是最新版本（v%{version}）"
+    up_to_date_none: "当前版本 v%{version}，暂未检测到远端发布版本"
+    available: "发现新版本 v%{latest}"
+    prerelease: "预发布"
     toast:
       repo_copied: "已复制项目地址到剪贴板"
+      up_to_date: "当前已是最新版本"
+      available: "发现新版本 v%{version}"
   disclaimer:
     heading: "使用须知与免责声明"
     intro: "请在使用 Lanpath 前仔细阅读以下条款；继续使用即视为您已理解并同意本声明。"

@@ -2,6 +2,7 @@ use nsh_base::theme;
 use nsh_core::element::Root;
 use nsh_core::prelude::*;
 
+mod about_view;
 mod backup;
 mod backup_view;
 mod config_composer;
@@ -124,6 +125,7 @@ pub(crate) enum Page {
     Logs,
     Backup,
     Appearance,
+    About,
 }
 
 impl Page {
@@ -145,6 +147,7 @@ impl Page {
             Page::Logs => "nav.logs",
             Page::Backup => "nav.backup",
             Page::Appearance => "nav.appearance",
+            Page::About => "nav.about",
         }
     }
 
@@ -165,6 +168,7 @@ impl Page {
             Page::Logs => "nav-logs",
             Page::Backup => "nav-backup",
             Page::Appearance => "nav-appearance",
+            Page::About => "nav-about",
         }
     }
 }
@@ -311,6 +315,10 @@ pub fn App() -> impl IntoElement {
                                         .child(when(
                                             move || page.get() == Page::Appearance,
                                             ui::appearance_page::appearance_page,
+                                        ))
+                                        .child(when(
+                                            move || page.get() == Page::About,
+                                            about_view::about_page,
                                         )),
                                 ),
                         )

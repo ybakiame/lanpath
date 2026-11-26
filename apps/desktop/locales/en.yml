@@ -1,7 +1,8 @@
 _version: 1
 
 app.title: Lanpath NSH Desktop
-app.tagline: Follow the path. Keep every route clear.
+app.brand_name: Lanpath
+app.tagline: Follow the Path, Reach the Far
 
 nav.subscriptions: Subscriptions
 nav.request_settings: Request Settings
@@ -11,6 +12,7 @@ nav.config: Configuration preview
 nav.logs: Logs
 nav.backup: Backup
 nav.appearance: Appearance
+nav.about: About
 nav.overview: Overview
 nav.group.workspace: Use
 nav.group.core_config: Configure
@@ -776,3 +778,34 @@ rulesets.picker.empty_group: No rule set groups yet. Create one in Manage Groups
 rulesets.picker.all_configured: All items in this tab are already configured.
 rulesets.picker.no_match: No rule sets or groups match your search.
 rulesets.picker.already_configured: "%{target} is already configured."
+
+about.title: About
+about.subtitle: Application version, update check, repository links, and legal disclaimer.
+about.version_label: App Version
+about.license_label: License
+about.repo_label: Project Repository
+about.open_repo: Open Repository
+about.copy_repo: Copy URL
+about.repo_copied: Repository URL copied to clipboard
+about.check_update: Check for Updates
+about.checking: Checking…
+about.open_releases: Open Download Page
+about.status.up_to_date: "You are up to date (v%{version})"
+about.status.up_to_date_none: "Current version v%{version}; no published remote releases found yet"
+about.status.available: "New version v%{latest} available (current v%{current})"
+about.status.prerelease_tag: Pre-release
+about.status.published_at: "Published %{date}"
+about.toast.up_to_date: You are already on the latest version
+about.toast.available: "New version v%{version} available"
+about.disclaimer.title: Disclaimer
+about.disclaimer.intro: Please read the following terms carefully before using Lanpath. Continued use indicates your acceptance.
+about.disclaimer.c1_title: Lawful & Compliant Use
+about.disclaimer.c1_body: This application is a local network routing and proxy configuration tool intended for lawful learning, development testing, and network optimization. Users must comply with all applicable local laws and regulations.
+about.disclaimer.c2_title: No Proxy Service Provided
+about.disclaimer.c2_body: Lanpath does not provide, host, or bundle any proxy nodes, subscriptions, or tunnel services. All subscriptions, nodes, and rule sets are supplied and managed solely by the user.
+about.disclaimer.c3_title: Local Privacy & Data Boundary
+about.disclaimer.c3_body: All configurations, subscription caches, routing rules, logs, and statistics remain stored locally on your device. No personal data or traffic history is uploaded to the developers or third parties; outbound requests occur only when you refresh subscriptions, download cores, update rule sets, check updates, or run diagnostics.
+about.disclaimer.c4_title: Open-Source & Limitation of Liability
+about.disclaimer.c4_body: Distributed under the AGPL-3.0-or-later license on an "AS IS" basis without warranties of any kind. Developers assume no liability for direct or indirect damages arising from configuration errors, third-party subscriptions or rule sets, or network changes.
+about.disclaimer.c5_title: Third-Party Components
+about.disclaimer.c5_body: Lanpath integrates third-party open-source software including sing-box, Mihomo, and NSH. All respective copyrights, trademarks, and licenses remain with their original authors and communities.

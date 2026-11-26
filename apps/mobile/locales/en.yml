@@ -454,8 +454,17 @@ more:
     license_label: "License"
     repo_label: "Project Repository"
     copy_repo: "Copy repository URL"
+    check_update: "Check for Updates"
+    checking: "Checking…"
+    open_download: "Download"
+    up_to_date: "You are up to date (v%{version})"
+    up_to_date_none: "Current v%{version}; no remote releases published yet"
+    available: "New version v%{latest} available"
+    prerelease: "Pre-release"
     toast:
       repo_copied: "Repository URL copied to clipboard"
+      up_to_date: "You are already on the latest version"
+      available: "New version v%{version} available"
   disclaimer:
     heading: "Terms of Use & Disclaimer"
     intro: "Please read the following terms carefully before using Lanpath. Continued use indicates your acceptance."

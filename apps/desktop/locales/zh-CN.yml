@@ -1,7 +1,8 @@
 _version: 1
 
 app.title: Lanpath NSH Desktop
-app.tagline: 循径而行，径达悠远。
+app.brand_name: 岚径 · Lanpath
+app.tagline: 循径而行,径达悠远
 
 nav.subscriptions: 订阅
 nav.request_settings: 请求设置
@@ -11,6 +12,7 @@ nav.config: 配置预览
 nav.logs: 日志
 nav.backup: 备份
 nav.appearance: 外观
+nav.about: 关于
 nav.overview: 概览
 nav.group.workspace: 使用
 nav.group.core_config: 配置
@@ -776,3 +778,34 @@ rulesets.picker.empty_group: 暂无规则集分组，请先在「分组管理」
 rulesets.picker.all_configured: 当前分类的项均已配置，无需重复添加。
 rulesets.picker.no_match: 没有匹配当前搜索词的规则集或分组。
 rulesets.picker.already_configured: "已配置过 %{target}，无需重复添加。"
+
+about.title: 关于
+about.subtitle: 应用版本、更新检查、项目仓库与使用免责声明。
+about.version_label: 应用版本
+about.license_label: 开源协议
+about.repo_label: 项目地址
+about.open_repo: 访问仓库
+about.copy_repo: 复制地址
+about.repo_copied: 已复制项目地址到剪贴板
+about.check_update: 检查更新
+about.checking: 正在检查…
+about.open_releases: 前往下载
+about.status.up_to_date: "当前已是最新版本（v%{version}）"
+about.status.up_to_date_none: "当前版本 v%{version}，暂未检测到已发布的远端版本"
+about.status.available: "发现新版本 v%{latest}（当前 v%{current}）"
+about.status.prerelease_tag: 预发布
+about.status.published_at: "发布于 %{date}"
+about.toast.up_to_date: 当前已是最新版本
+about.toast.available: "发现新版本 v%{version}"
+about.disclaimer.title: 免责声明
+about.disclaimer.intro: 请在使用 Lanpath 前仔细阅读以下条款；继续使用即视为您已理解并同意本声明。
+about.disclaimer.c1_title: 合法合规使用
+about.disclaimer.c1_body: 本软件仅作为本地网络路由与代理配置管理工具，供合法的学习研究、开发测试及网络质量优化使用。请严格遵守您所在国家与地区的法律法规，切勿用于任何违法违规用途。
+about.disclaimer.c2_title: 不提供任何代理服务
+about.disclaimer.c2_body: Lanpath 不提供、不托管也不内置任何代理节点、订阅链接或加速服务。所有订阅源、节点配置与规则集均由用户自行添加与维护，其合法性、稳定性与可用性由用户及第三方提供方自行承担。
+about.disclaimer.c3_title: 本地隐私与数据边界
+about.disclaimer.c3_body: 本应用的全部配置、订阅缓存、分流规则、运行日志与统计数据均保存在本机数据目录中，不会主动向开发者或第三方上报您的个人隐私与流量记录。联网请求仅在您主动刷新订阅、下载核心、更新规则集、检查更新或执行诊断时触发。
+about.disclaimer.c4_title: 开源授权与风险自担
+about.disclaimer.c4_body: 本软件依据 AGPL-3.0-or-later 许可协议以“按原样（AS IS）”形式提供，不附带任何明示或暗示的担保。因配置变更、第三方订阅/规则集异常或网络环境差异造成的任何直接或间接损失，开发者不承担赔偿责任。
+about.disclaimer.c5_title: 第三方开源组件
+about.disclaimer.c5_body: 本应用集成了 sing-box、Mihomo、NSH 等第三方开源组件，其商标、版权与开源协议均归各自原作者与开源社区所有。

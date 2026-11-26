@@ -7,6 +7,7 @@
 //! MITM 构建（[`mitm`]）与运行状态编排（[`state`]）。桌面支持 sing-box/Mihomo，
 //! Android 桥保持 sing-box。
 
+pub mod app_update;
 pub mod backup;
 pub mod config;
 pub mod config_slices;

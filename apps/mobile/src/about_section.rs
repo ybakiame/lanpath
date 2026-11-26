@@ -1,29 +1,84 @@
-//! 「更多 → 其他」子页：独立「关于」品牌信息页与「免责声明」条款页。
+//! 「更多 → 其他」子页：独立「关于」品牌信息与阶段 A 版本检查页，以及「免责声明」条款页。
 
+use lanpath_client::app_update::{
+    AppUpdateCheck, PROJECT_LICENSE, PROJECT_REPO_URL, check_latest_release,
+};
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 
 use crate::app_state::MobileState;
-use crate::ui::{card, show_toast};
+use crate::runtime::run_async;
+use crate::ui::{card, primary_button, secondary_button, show_toast};
 use crate::ui_compact::icon_button;
 use crate::ui_motion::{
     ICON_COPY, ICON_EXTERNAL_LINK, ICON_SHIELD_ALERT, INSTANT_MS, brand_logo_badge, duration,
     icon_badge, vector_icon,
 };
 
-pub const PROJECT_URL: &str = "https://github.com/ybakiame/lanpath";
-const LICENSE_NAME: &str = "AGPL-3.0-or-later";
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum UpdateUiStatus {
+    Idle,
+    Result(AppUpdateCheck),
+    Error(String),
+}
 
 pub fn about_section(app: MobileState) -> impl IntoElement {
+    let checking = signal(false);
+    let update_status = signal(UpdateUiStatus::Idle);
     view()
         .test_id("mobile-about-page")
         .flex_col()
         .gap_4()
-        .child(brand_hero_card())
+        .child(brand_hero_card(app, checking, update_status))
+        .child(update_result_banner(update_status))
         .child(info_list_card(app))
 }
 
-fn brand_hero_card() -> impl IntoElement {
+fn trigger_update_check(
+    app: MobileState,
+    checking: Signal<bool>,
+    update_status: Signal<UpdateUiStatus>,
+) {
+    if checking.get() {
+        return;
+    }
+    checking.set(true);
+    update_status.set(UpdateUiStatus::Idle);
+    let root = app.data_dir();
+    run_async(
+        async move { check_latest_release(&root, env!("CARGO_PKG_VERSION")).await },
+        move |res| {
+            checking.set(false);
+            match res {
+                Ok(check) => {
+                    match &check {
+                        AppUpdateCheck::UpdateAvailable { release, .. } => {
+                            haptic(Haptic::Notification(HapticNotification::Success));
+                            show_toast(t!("more.about.toast.available", version = release.version));
+                        }
+                        AppUpdateCheck::UpToDate { .. } => {
+                            haptic(Haptic::Selection);
+                            show_toast(t!("more.about.toast.up_to_date"));
+                        }
+                    }
+                    update_status.set(UpdateUiStatus::Result(check));
+                }
+                Err(err) => {
+                    let msg = err.to_string();
+                    haptic(Haptic::Notification(HapticNotification::Error));
+                    show_toast(msg.clone());
+                    update_status.set(UpdateUiStatus::Error(msg));
+                }
+            }
+        },
+    );
+}
+
+fn brand_hero_card(
+    app: MobileState,
+    checking: Signal<bool>,
+    update_status: Signal<UpdateUiStatus>,
+) -> impl IntoElement {
     card()
         .test_id("mobile-about-hero")
         .items_center()
@@ -70,6 +125,111 @@ fn brand_hero_card() -> impl IntoElement {
                         .text_color(move || theme().primary),
                 ),
         )
+        .child(view().w_full().pt_1().child(secondary_button(
+            "mobile-about-check-update",
+            move || {
+                if checking.get() {
+                    t!("more.about.checking")
+                } else {
+                    t!("more.about.check_update")
+                }
+            },
+            move || checking.get(),
+            move || trigger_update_check(app, checking, update_status),
+        )))
+}
+
+fn update_result_banner(update_status: Signal<UpdateUiStatus>) -> impl IntoElement {
+    when(
+        move || !matches!(update_status.get(), UpdateUiStatus::Idle),
+        move || match update_status.get() {
+            UpdateUiStatus::Idle => view().into_element(),
+            UpdateUiStatus::Error(err) => card()
+                .test_id("mobile-about-update-error")
+                .p_3()
+                .child(
+                    text(move || err.clone())
+                        .text_size(px(13.0))
+                        .text_color(move || theme().destructive),
+                )
+                .into_element(),
+            UpdateUiStatus::Result(AppUpdateCheck::UpToDate { current, latest }) => card()
+                .test_id("mobile-about-update-ok")
+                .p_3()
+                .child(
+                    text(move || {
+                        if latest.is_some() {
+                            t!("more.about.up_to_date", version = current)
+                        } else {
+                            t!("more.about.up_to_date_none", version = current)
+                        }
+                    })
+                    .text_size(px(13.5))
+                    .text_color(move || theme().muted_foreground),
+                )
+                .into_element(),
+            UpdateUiStatus::Result(AppUpdateCheck::UpdateAvailable { release, .. }) => {
+                let latest = release.version.clone();
+                let notes = release.notes.clone();
+                let url = release.html_url.clone();
+                let prerelease = release.prerelease;
+                card()
+                    .test_id("mobile-about-update-available")
+                    .gap_2()
+                    .child(
+                        view()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .child(
+                                text(move || t!("more.about.available", latest = latest))
+                                    .text_size(px(15.0))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(move || theme().foreground),
+                            )
+                            .child(when(
+                                move || prerelease,
+                                || {
+                                    view()
+                                        .px_2()
+                                        .py(px(2.0))
+                                        .rounded_full()
+                                        .bg(move || theme().primary.opacity(0.14_f32))
+                                        .child(
+                                            text(|| t!("more.about.prerelease"))
+                                                .text_size(px(11.0))
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_color(move || theme().primary),
+                                        )
+                                },
+                            )),
+                    )
+                    .child(when(
+                        {
+                            let notes = notes.clone();
+                            move || !notes.is_empty()
+                        },
+                        move || {
+                            let notes = notes.clone();
+                            text(move || notes.clone())
+                                .text_size(px(12.5))
+                                .text_color(move || theme().muted_foreground)
+                        },
+                    ))
+                    .child(primary_button(
+                        "mobile-about-open-download",
+                        || t!("more.about.open_download"),
+                        || false,
+                        move || {
+                            haptic(Haptic::Selection);
+                            drop(open_url(url.clone()));
+                        },
+                    ))
+                    .into_element()
+            }
+        },
+    )
 }
 
 fn info_list_card(app: MobileState) -> impl IntoElement {
@@ -93,7 +253,7 @@ fn info_list_card(app: MobileState) -> impl IntoElement {
         .child(hairline_divider())
         .child(info_row(
             || t!("more.about.license_label"),
-            || LICENSE_NAME.to_owned(),
+            || PROJECT_LICENSE.to_owned(),
         ))
         .child(hairline_divider())
         .child(repo_row())
@@ -141,7 +301,7 @@ fn repo_row() -> impl IntoElement {
                 .test_id("mobile-about-repo-open")
                 .on_press(|| {
                     haptic(Haptic::Selection);
-                    drop(open_url(PROJECT_URL));
+                    drop(open_url(PROJECT_REPO_URL));
                 })
                 .flex_1()
                 .min_w(px(0.0))
@@ -167,7 +327,7 @@ fn repo_row() -> impl IntoElement {
                                 .text_color(move || theme().foreground),
                         )
                         .child(
-                            text(|| PROJECT_URL.to_owned())
+                            text(|| PROJECT_REPO_URL.to_owned())
                                 .text_size(px(12.5))
                                 .text_color(move || theme().primary)
                                 .truncate(),
@@ -183,7 +343,7 @@ fn repo_row() -> impl IntoElement {
             || t!("more.about.copy_repo"),
             || false,
             || {
-                drop(set_clipboard(PROJECT_URL));
+                drop(set_clipboard(PROJECT_REPO_URL));
                 haptic(Haptic::Selection);
                 show_toast(t!("more.about.toast.repo_copied"));
             },

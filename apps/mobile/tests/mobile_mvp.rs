@@ -277,6 +277,7 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     // 5.5 「更多 → 其他」独立承载「关于」与「免责声明」两个二级页，「设置」内不再混排关于卡片。
     app.press("id:mobile-more-tab-about").unwrap();
     app.wait_for("id:mobile-about-hero").unwrap();
+    app.wait_for("id:mobile-about-check-update").unwrap();
     app.wait_for("循径而行,径达悠远").unwrap();
     app.wait_for("text:https://github.com/ybakiame/lanpath")
         .unwrap();
