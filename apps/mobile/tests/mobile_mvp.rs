@@ -260,8 +260,18 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-overwrite-back").unwrap();
     app.wait_for("id:mobile-bottom-nav").unwrap();
     app.press("id:mobile-overwrite-cat-dns").unwrap();
+    app.wait_for("优先 IPv4").unwrap();
     app.wait_for("直连模式 (direct)").unwrap();
     app.wait_for("全局模式 (global)").unwrap();
+    app.press("id:mobile-overwrite-dns-presets-open").unwrap();
+    app.wait_for("id:mobile-overwrite-dns-presets-modal")
+        .unwrap();
+    app.press("id:mobile-overwrite-dns-presets-done").unwrap();
+    app.wait_for_gone(
+        "id:mobile-overwrite-dns-presets-modal",
+        Duration::from_secs(5),
+    )
+    .unwrap();
     app.wait_for("id:mobile-overwrite-dns-srv-add-toggle")
         .unwrap();
     app.press("id:mobile-overwrite-dns-srv-add-toggle").unwrap();

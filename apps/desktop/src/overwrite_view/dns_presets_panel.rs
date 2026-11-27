@@ -1,31 +1,31 @@
-//! 国内外推荐 DNS 预设面板：支持延迟探测、一键添加到 `dns.servers` 以及
-//! 一键替换当前正在编辑的上游（包含内置 `local` / `proxy` 固定项）。
+//! 国内外推荐 DNS 预设按需弹窗：支持延迟探测、一键添加与直接替换 `local` / `proxy`。
 
 use std::collections::HashMap;
 
 use lanpath_client::dns_probe::DnsProbeInput;
 use lanpath_client::singbox_overwrite::{
-    DnsPresetRegion, DnsPresetSpec, SingboxSliceKind, recommended_dns_presets,
+    DnsPresetRegion, DnsPresetSpec, SingboxSliceKind, dns_protocol_label, recommended_dns_presets,
 };
 use nsh_base::theme;
 use nsh_core::prelude::*;
 use serde_json::Value;
 
-use super::dns_servers::{DnsEditorDraft, ProbeState, probe_badge, spawn_probe};
+use super::dns_servers::{ProbeState, probe_badge, spawn_probe};
 use super::forms::{mutate_section, parse_active_json};
 use super::state::OverwriteState;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
+use crate::ui::dialog::{DialogSize, form_dialog};
+use crate::ui::feedback::show_toast;
 use crate::ui::icon::{Icon, Tone, icon_sized};
-use crate::ui::layout::{SurfaceLevel, surface};
 use crate::ui::select::{segmented_group, segmented_radio};
 use crate::ui::{BadgeVariant, badge};
 
-pub(super) fn recommended_dns_panel(
+pub(super) fn recommended_dns_dialog(
     state: OverwriteState,
-    draft: DnsEditorDraft,
     owner: Owner,
     tasks: Stored<Vec<Spawned<()>>>,
     probes: Signal<HashMap<String, ProbeState>>,
+    open: Signal<bool>,
 ) -> AnyElement {
     let region = signal(DnsPresetRegion::Domestic);
     let filtered = computed(move || {
@@ -38,8 +38,8 @@ pub(super) fn recommended_dns_panel(
     });
     let card_state = state;
 
-    surface(SurfaceLevel::Card)
-        .p_4()
+    let body = view()
+        .test_id("overwrite-dns-presets-dialog")
         .flex_col()
         .gap_3()
         .child(
@@ -50,19 +50,9 @@ pub(super) fn recommended_dns_panel(
                 .justify_between()
                 .gap_2()
                 .child(
-                    view()
-                        .flex_col()
-                        .gap(px(2.0))
-                        .child(
-                            text(|| t!("overwrite.dns.presets_title"))
-                                .text_size(px(13.5))
-                                .font_weight(FontWeight::SEMIBOLD),
-                        )
-                        .child(
-                            text(|| t!("overwrite.dns.presets_hint"))
-                                .text_size(px(12.0))
-                                .text_color(move || theme().muted_foreground),
-                        ),
+                    text(|| t!("overwrite.dns.presets_hint"))
+                        .text_size(px(12.0))
+                        .text_color(move || theme().muted_foreground),
                 )
                 .child(segmented_group(
                     "overwrite-dns-preset-region",
@@ -88,26 +78,45 @@ pub(super) fn recommended_dns_panel(
             move |spec, _| {
                 preset_card(
                     card_state.clone(),
-                    draft,
                     owner,
                     tasks,
                     probes,
                     spec.get_untracked(),
                 )
             },
-        )))
-        .into_element()
+        )));
+
+    let footer = view().flex_row().justify_end().child(
+        button(ButtonVariant::Primary)
+            .test_id("overwrite-dns-presets-close")
+            .size(ButtonSize::Md)
+            .label(|| t!("common.close"))
+            .on_press(move || open.set(false)),
+    );
+
+    form_dialog(
+        || t!("overwrite.dns.presets_title"),
+        DialogSize::Form,
+        element_ref(),
+        move || open.set(false),
+        body,
+        footer,
+    )
+    .into_element()
 }
 
 fn preset_card(
     state: OverwriteState,
-    draft: DnsEditorDraft,
     owner: Owner,
     tasks: Stored<Vec<Spawned<()>>>,
     probes: Signal<HashMap<String, ProbeState>>,
     spec: DnsPresetSpec,
 ) -> AnyElement {
     let zh = move || t!("nav.overwrite") == "配置切片";
+    let replace_tag = match spec.region {
+        DnsPresetRegion::Domestic => "local",
+        DnsPresetRegion::International => "proxy",
+    };
     let probe_key = format!("preset:{}", spec.id);
     let probe_key_check = probe_key.clone();
     let probe_key_badge = probe_key.clone();
@@ -125,12 +134,11 @@ fn preset_card(
                 })
             })
     });
-    let editing_idx = draft.editing_index;
-    let apply_draft = draft;
-    let add_state = state;
+    let add_state = state.clone();
+    let replace_state = state;
 
     view()
-        .w(px(300.0))
+        .w(px(280.0))
         .flex_grow(1.0)
         .p_3()
         .rounded(move || theme().radius)
@@ -150,6 +158,9 @@ fn preset_card(
                         .flex_wrap()
                         .items_center()
                         .gap_2()
+                        .child(badge(BadgeVariant::Outline, move || {
+                            dns_protocol_label(spec.server_type).to_owned()
+                        }))
                         .child(
                             text(move || {
                                 if zh() {
@@ -161,9 +172,6 @@ fn preset_card(
                             .text_size(px(13.0))
                             .font_weight(FontWeight::MEDIUM),
                         )
-                        .child(badge(BadgeVariant::Default, move || {
-                            spec.server_type.to_owned()
-                        }))
                         .child(when(
                             move || probes.with(|m| m.contains_key(&probe_key_check)),
                             move || probe_badge(probes, probe_key_badge.clone()),
@@ -192,6 +200,7 @@ fn preset_card(
         .child(
             view()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .justify_end()
                 .gap_2()
@@ -217,40 +226,61 @@ fn preset_card(
                         }),
                 )
                 .child(
+                    button(ButtonVariant::Outline)
+                        .test_id(format!("overwrite-dns-preset-replace-{}", spec.id))
+                        .size(ButtonSize::Sm)
+                        .label(move || t!("overwrite.dns.replace_tag", tag = replace_tag))
+                        .on_press(move || {
+                            let entry = spec.to_server_json(Some(replace_tag));
+                            mutate_section(&replace_state, SingboxSliceKind::Dns, |s| {
+                                if let Some(root) = s.as_object_mut() {
+                                    let arr = root
+                                        .entry("servers")
+                                        .or_insert_with(|| Value::Array(Vec::new()));
+                                    if let Some(arr) = arr.as_array_mut() {
+                                        if let Some(slot) = arr.iter_mut().find(|item| {
+                                            item.get("tag").and_then(Value::as_str)
+                                                == Some(replace_tag)
+                                        }) {
+                                            *slot = entry;
+                                        } else {
+                                            arr.push(entry);
+                                        }
+                                    }
+                                }
+                            });
+                            show_toast(t!("overwrite.dns.preset_replaced", tag = replace_tag));
+                        }),
+                )
+                .child(
                     button(ButtonVariant::Secondary)
                         .test_id(format!("overwrite-dns-preset-add-{}", spec.id))
                         .size(ButtonSize::Sm)
-                        .disabled(move || editing_idx.get().is_none() && already_added.get())
+                        .disabled(move || already_added.get())
                         .label(move || {
-                            if editing_idx.get().is_some() {
-                                t!("overwrite.dns.apply_to_edit")
-                            } else if already_added.get() {
+                            if already_added.get() {
                                 t!("rulesets.market.added")
                             } else {
                                 t!("overwrite.dns.quick_add")
                             }
                         })
                         .on_press(move || {
-                            if apply_draft.editing_index.get().is_some() {
-                                // 保留正在编辑的内置/自定义 tag，仅替换上游协议、地址、端口与 detour。
-                                apply_draft.server_type.set(spec.server_type.to_owned());
-                                apply_draft.server.set(spec.server.to_owned());
-                                apply_draft.port.set(spec.server_port.to_string());
-                                apply_draft
-                                    .detour
-                                    .set(spec.detour.unwrap_or_default().to_owned());
-                            } else {
-                                mutate_section(&add_state, SingboxSliceKind::Dns, |s| {
-                                    if let Some(root) = s.as_object_mut() {
-                                        let arr = root
-                                            .entry("servers")
-                                            .or_insert_with(|| Value::Array(Vec::new()));
-                                        if let Some(arr) = arr.as_array_mut() {
-                                            arr.push(spec.to_server_json(None));
-                                        }
+                            mutate_section(&add_state, SingboxSliceKind::Dns, |s| {
+                                if let Some(root) = s.as_object_mut() {
+                                    let arr = root
+                                        .entry("servers")
+                                        .or_insert_with(|| Value::Array(Vec::new()));
+                                    if let Some(arr) = arr.as_array_mut()
+                                        && !arr.iter().any(|item| {
+                                            item.get("tag")
+                                                .and_then(Value::as_str)
+                                                .is_some_and(|t| t.eq_ignore_ascii_case(spec.tag))
+                                        })
+                                    {
+                                        arr.push(spec.to_server_json(None));
                                     }
-                                });
-                            }
+                                }
+                            });
                         }),
                 ),
         )

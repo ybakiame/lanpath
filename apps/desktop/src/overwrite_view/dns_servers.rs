@@ -1,22 +1,18 @@
-//! DNS 上游服务器行、内联编辑器与实时连通性探测辅助。
+//! DNS 上游服务器列表行、草稿状态与实时连通性探测辅助。
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lanpath_client::dns_probe::{DnsProbeInput, probe_dns_server};
-use lanpath_client::singbox_overwrite::SingboxSliceKind;
-use nsh_base::{SelectItem, theme};
+use lanpath_client::singbox_overwrite::{SingboxSliceKind, dns_protocol_label};
+use nsh_base::theme;
 use nsh_core::prelude::*;
 use serde_json::{Map, Value, json};
 
 use super::forms::mutate_section;
 use super::state::OverwriteState;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
-use crate::ui::icon::{Icon, Tone, icon_sized};
-use crate::ui::input::input;
-use crate::ui::layout::{SurfaceLevel, surface};
-use crate::ui::select::select;
 use crate::ui::{BadgeVariant, badge};
 
 const PROBE_POLL: Duration = Duration::from_millis(80);
@@ -31,6 +27,7 @@ pub(super) enum ProbeState {
 
 #[derive(Clone, Copy)]
 pub(super) struct DnsEditorDraft {
+    pub(super) open: Signal<bool>,
     pub(super) editing_index: Signal<Option<usize>>,
     pub(super) tag: Signal<String>,
     pub(super) server_type: Signal<String>,
@@ -42,6 +39,7 @@ pub(super) struct DnsEditorDraft {
 impl DnsEditorDraft {
     pub(super) fn new() -> Self {
         Self {
+            open: signal(false),
             editing_index: signal(None),
             tag: signal(String::new()),
             server_type: signal("https".to_owned()),
@@ -51,7 +49,12 @@ impl DnsEditorDraft {
         }
     }
 
-    pub(super) fn load_server(&self, index: usize, value: &Value) {
+    pub(super) fn open_add(self) {
+        self.clear();
+        self.open.set(true);
+    }
+
+    pub(super) fn open_edit(self, index: usize, value: &Value) {
         let kind = value
             .get("type")
             .and_then(Value::as_str)
@@ -87,9 +90,15 @@ impl DnsEditorDraft {
                 .unwrap_or_default()
                 .to_owned(),
         );
+        self.open.set(true);
     }
 
-    pub(super) fn clear(&self) {
+    pub(super) fn close(self) {
+        self.clear();
+        self.open.set(false);
+    }
+
+    pub(super) fn clear(self) {
         self.editing_index.set(None);
         self.tag.set(String::new());
         self.server_type.set("https".to_owned());
@@ -98,7 +107,7 @@ impl DnsEditorDraft {
         self.detour.set(String::new());
     }
 
-    fn build_server_value(&self) -> Option<Value> {
+    pub(super) fn build_server_value(self) -> Option<Value> {
         let tag = self.tag.get().trim().to_owned();
         let kind = self.server_type.get().trim().to_owned();
         let server = self.server.get().trim().to_owned();
@@ -203,15 +212,32 @@ pub(super) fn spawn_probe(
     });
 }
 
-pub(super) fn dns_server_row(
-    state: OverwriteState,
-    draft: DnsEditorDraft,
-    owner: Owner,
-    tasks: Stored<Vec<Spawned<()>>>,
-    probes: Signal<HashMap<String, ProbeState>>,
-    item: ReadSignal<Value>,
-    index: ReadSignal<usize>,
-) -> impl IntoElement {
+pub(super) struct DnsServerRowCtx {
+    pub(super) state: OverwriteState,
+    pub(super) draft: DnsEditorDraft,
+    pub(super) owner: Owner,
+    pub(super) tasks: Stored<Vec<Spawned<()>>>,
+    pub(super) probes: Signal<HashMap<String, ProbeState>>,
+    pub(super) final_memo: Memo<String>,
+    pub(super) resolver_tag: String,
+    pub(super) total_servers: usize,
+    pub(super) item: ReadSignal<Value>,
+    pub(super) index: ReadSignal<usize>,
+}
+
+pub(super) fn dns_server_row(ctx: DnsServerRowCtx) -> impl IntoElement {
+    let DnsServerRowCtx {
+        state,
+        draft,
+        owner,
+        tasks,
+        probes,
+        final_memo,
+        resolver_tag,
+        total_servers,
+        item,
+        index,
+    } = ctx;
     let obj = item.get_untracked();
     let tag = obj
         .get("tag")
@@ -223,6 +249,7 @@ pub(super) fn dns_server_row(
         .and_then(Value::as_str)
         .unwrap_or("unknown")
         .to_owned();
+    let proto = dns_protocol_label(&kind).to_owned();
     let server = obj
         .get("server")
         .and_then(Value::as_str)
@@ -242,9 +269,12 @@ pub(super) fn dns_server_row(
     let edit_obj = obj;
     let tag_id = tag.clone();
     let tag_edit_id = tag.clone();
+    let tag_final_chk = tag.clone();
+    let is_resolver = !resolver_tag.is_empty() && resolver_tag == tag;
 
     let address_line = match (server.is_empty(), port, detour.is_empty()) {
-        (true, _, _) => String::new(),
+        (true, _, true) => kind,
+        (true, _, false) => format!("{kind} · detour: {detour}"),
         (false, Some(p), true) => format!("{server}:{p}"),
         (false, None, true) => server,
         (false, Some(p), false) => format!("{server}:{p} · detour: {detour}"),
@@ -260,30 +290,46 @@ pub(super) fn dns_server_row(
         .px_3()
         .py_2()
         .rounded(move || theme().radius)
-        .bg(move || theme().muted.opacity(0.4))
+        .bg(move || theme().muted.opacity(0.35))
         .border(px(1.0))
         .border_color(move || theme().border)
         .child(
             view()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .gap_2()
-                .child(badge(BadgeVariant::Default, move || kind.clone()))
+                .flex_1()
+                .min_w(px(0.0))
+                .flex_col()
+                .gap(px(3.0))
                 .child(
-                    text(move || tag.clone())
-                        .text_size(px(13.5))
-                        .font_weight(FontWeight::MEDIUM),
+                    view()
+                        .flex_row()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .child(badge(BadgeVariant::Outline, move || proto.clone()))
+                        .child(
+                            text(move || tag.clone())
+                                .text_size(px(13.5))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(move || theme().foreground),
+                        )
+                        .child(when(
+                            move || final_memo.get() == tag_final_chk,
+                            || badge(BadgeVariant::Default, || t!("overwrite.dns.role_final")),
+                        ))
+                        .child(when(
+                            move || is_resolver,
+                            || badge(BadgeVariant::Outline, || t!("overwrite.dns.role_resolver")),
+                        ))
+                        .child(when(
+                            move || probes.with(|m| m.contains_key(&probe_key_check)),
+                            move || probe_badge(probes, probe_key_badge.clone()),
+                        )),
                 )
                 .child(
                     text(move || address_line.clone())
-                        .text_size(px(12.5))
+                        .text_size(px(11.5))
                         .text_color(move || theme().muted_foreground),
-                )
-                .child(when(
-                    move || probes.with(|m| m.contains_key(&probe_key_check)),
-                    move || probe_badge(probes, probe_key_badge.clone()),
-                )),
+                ),
         )
         .child(
             view()
@@ -306,17 +352,19 @@ pub(super) fn dns_server_row(
                         .test_id(format!("overwrite-dns-edit-{tag_edit_id}"))
                         .size(ButtonSize::Sm)
                         .label(|| t!("rulesets.edit"))
-                        .on_press(move || draft.load_server(index.get(), &edit_obj)),
+                        .on_press(move || draft.open_edit(index.get(), &edit_obj)),
                 )
                 .child(
                     button(ButtonVariant::Ghost)
                         .size(ButtonSize::Sm)
+                        .disabled(move || total_servers <= 1)
                         .label(|| t!("rules.delete"))
                         .on_press(move || {
                             mutate_section(&state, SingboxSliceKind::Dns, |s| {
                                 let idx = index.get();
                                 if let Some(arr) =
                                     s.get_mut("servers").and_then(Value::as_array_mut)
+                                    && arr.len() > 1
                                     && idx < arr.len()
                                 {
                                     arr.remove(idx);
@@ -355,135 +403,4 @@ pub(super) fn probe_badge(probes: Signal<HashMap<String, ProbeState>>, key: Stri
             }),
         )
         .into_element()
-}
-
-pub(super) fn dns_server_editor(state: OverwriteState, draft: DnsEditorDraft) -> impl IntoElement {
-    let editing_index = draft.editing_index;
-    let tag_sig = draft.tag;
-    let type_sig = draft.server_type;
-    let server_sig = draft.server;
-    let port_sig = draft.port;
-    let detour_sig = draft.detour;
-    let save_draft = draft;
-    let cancel_draft = draft;
-
-    surface(SurfaceLevel::Card)
-        .p_3()
-        .flex_col()
-        .gap_2()
-        .child(when(
-            move || editing_index.get().is_some(),
-            move || {
-                text(move || t!("overwrite.dns.editing_hint", tag = tag_sig.get()))
-                    .text_size(px(12.0))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(move || theme().primary)
-            },
-        ))
-        .child(
-            view()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .gap_2()
-                .child(
-                    view().w(px(115.0)).child(
-                        input(tag_sig)
-                            .test_id("overwrite-dns-new-tag")
-                            .placeholder(|| "tag".into())
-                            .accessible_name(|| "DNS tag".into())
-                            .on_change(move |v| tag_sig.set(v)),
-                    ),
-                )
-                .child(select(
-                    ["https", "tls", "udp", "quic", "h3", "local"]
-                        .iter()
-                        .map(|k| SelectItem::new(*k, *k))
-                        .collect(),
-                    move || Some(type_sig.get().into()),
-                    move |v| {
-                        if let Some(v) = v {
-                            let kind = v.to_string();
-                            if let Some(p) = default_port_for(&kind) {
-                                port_sig.set(p.to_string());
-                            } else {
-                                port_sig.set(String::new());
-                            }
-                            type_sig.set(kind);
-                        }
-                    },
-                ))
-                .child(
-                    view().flex_1().min_w(px(140.0)).child(
-                        input(server_sig)
-                            .test_id("overwrite-dns-new-server")
-                            .placeholder(|| "1.1.1.1".into())
-                            .accessible_name(|| "DNS server".into())
-                            .on_change(move |v| server_sig.set(v)),
-                    ),
-                )
-                .child(
-                    view().w(px(80.0)).child(
-                        input(port_sig)
-                            .test_id("overwrite-dns-new-port")
-                            .placeholder(|| "443".into())
-                            .accessible_name(|| "DNS port".into())
-                            .on_change(move |v| port_sig.set(v)),
-                    ),
-                )
-                .child(
-                    view().w(px(105.0)).child(
-                        input(detour_sig)
-                            .test_id("overwrite-dns-new-detour")
-                            .placeholder(|| "detour".into())
-                            .accessible_name(|| "DNS detour".into())
-                            .on_change(move |v| detour_sig.set(v)),
-                    ),
-                )
-                .child(
-                    button(ButtonVariant::Outline)
-                        .size(ButtonSize::Md)
-                        .test_id("overwrite-dns-add")
-                        .prefix(|| icon_sized(Icon::Plus, Tone::Muted, 14.0))
-                        .label(move || {
-                            if editing_index.get().is_some() {
-                                t!("overwrite.dns.save_server")
-                            } else {
-                                t!("overwrite.dns.add_server")
-                            }
-                        })
-                        .on_press(move || {
-                            let Some(entry) = save_draft.build_server_value() else {
-                                return;
-                            };
-                            let target_idx = save_draft.editing_index.get();
-                            mutate_section(&state, SingboxSliceKind::Dns, |s| {
-                                if let Some(root) = s.as_object_mut() {
-                                    let arr = root
-                                        .entry("servers")
-                                        .or_insert_with(|| Value::Array(Vec::new()));
-                                    if let Some(arr) = arr.as_array_mut() {
-                                        if let Some(idx) = target_idx
-                                            && idx < arr.len()
-                                        {
-                                            arr[idx] = entry;
-                                        } else {
-                                            arr.push(entry);
-                                        }
-                                    }
-                                }
-                            });
-                            save_draft.clear();
-                        }),
-                )
-                .child(when(
-                    move || editing_index.get().is_some(),
-                    move || {
-                        button(ButtonVariant::Ghost)
-                            .size(ButtonSize::Md)
-                            .label(|| t!("common.cancel"))
-                            .on_press(move || cancel_draft.clear())
-                    },
-                )),
-        )
 }

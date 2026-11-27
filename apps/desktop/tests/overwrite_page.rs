@@ -87,20 +87,27 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     app.press("id:overwrite-mode-form >> text:可视化表单")
         .unwrap();
     app.press("id:overwrite-slice-dns >> text:DNS").unwrap();
-    app.wait_for("id:overwrite-dns-new-tag").unwrap();
-    // 一键添加国内推荐 DNS 预设
+    app.wait_for("id:overwrite-dns-presets-open").unwrap();
+    // 从「推荐…」弹窗一键添加国内 DNS 预设并替换内置 local 上游
+    app.press("id:overwrite-dns-presets-open").unwrap();
+    app.wait_for("id:overwrite-dns-presets-dialog").unwrap();
     app.wait_for("id:overwrite-dns-preset-add-dnspod-doh")
         .unwrap();
     app.press("id:overwrite-dns-preset-add-dnspod-doh").unwrap();
-    // 修改内置 local 上游并使用推荐预设填入替换
-    app.press("id:overwrite-dns-edit-local").unwrap();
-    app.press("id:overwrite-dns-preset-add-ali-udp").unwrap();
-    app.press("id:overwrite-dns-add").unwrap();
-    // 手动添加自定义上游
+    app.press("id:overwrite-dns-preset-replace-ali-udp")
+        .unwrap();
+    app.press("id:overwrite-dns-presets-close").unwrap();
+    app.wait_for_gone("id:overwrite-dns-presets-dialog", Duration::from_secs(5))
+        .unwrap();
+    // 从「添加上游」弹窗手动添加自定义上游
+    app.press("id:overwrite-dns-add-open").unwrap();
+    app.wait_for("id:overwrite-dns-server-dialog").unwrap();
     app.type_text("id:overwrite-dns-new-tag", "cf").unwrap();
     app.type_text("id:overwrite-dns-new-server", "1.1.1.1")
         .unwrap();
     app.press("id:overwrite-dns-add").unwrap();
+    app.wait_for_gone("id:overwrite-dns-server-dialog", Duration::from_secs(5))
+        .unwrap();
     app.press("id:overwrite-save").unwrap();
     app.wait_for("已保存 dns.json，下次启动或重启核心时应用。")
         .unwrap();

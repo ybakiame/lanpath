@@ -1,16 +1,17 @@
-//! `dns.json` 切片可视化工作台：基础策略、可编辑上游列表、国内外推荐 DNS 与规则集分流。
+//! `dns.json` 切片可视化工作台：可读 IP 策略、结构化上游列表、按需推荐预设与规则集分流。
 
 use std::collections::HashMap;
 
 use lanpath_client::singbox_overwrite::SingboxSliceKind;
-use nsh_base::SelectItem;
+use nsh_base::{SelectItem, theme};
 use nsh_core::prelude::*;
 use serde_json::Value;
 
-use super::dns_presets_panel::recommended_dns_panel;
+use super::dns_presets_panel::recommended_dns_dialog;
 use super::dns_rules::dns_ruleset_rules_section;
+use super::dns_server_dialog::dns_server_dialog;
 use super::dns_servers::{
-    DnsEditorDraft, ProbeState, dns_server_editor, dns_server_row, probe_input_from_server,
+    DnsEditorDraft, DnsServerRowCtx, ProbeState, dns_server_row, probe_input_from_server,
     spawn_probe,
 };
 use super::forms::{mutate_section, parse_active_json, read_bool, read_str, toggle_row};
@@ -19,16 +20,44 @@ use crate::rulesets::RuleSetsService;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::input::field;
+use crate::ui::layout::section_title;
 use crate::ui::select::select;
+use crate::ui::{BadgeVariant, badge};
+
+fn dns_strategy_label(strategy: &str) -> String {
+    match strategy {
+        "prefer_ipv4" => t!("overwrite.dns.strategy_prefer_ipv4"),
+        "prefer_ipv6" => t!("overwrite.dns.strategy_prefer_ipv6"),
+        "ipv4_only" => t!("overwrite.dns.strategy_ipv4_only"),
+        "ipv6_only" => t!("overwrite.dns.strategy_ipv6_only"),
+        other => other.to_owned(),
+    }
+}
 
 pub(super) fn dns_form(state: OverwriteState) -> impl IntoElement {
     let owner = Owner::current();
     let probes = signal(HashMap::<String, ProbeState>::new());
     let probe_tasks = stored(Vec::<Spawned<()>>::new());
     let draft = DnsEditorDraft::new();
+    let presets_open = signal(false);
     let rs_snapshot = RuleSetsService::open()
         .ok()
         .and_then(|s| s.list_snapshot().ok())
+        .unwrap_or_default();
+
+    let route_idx = SingboxSliceKind::ALL
+        .iter()
+        .position(|k| *k == SingboxSliceKind::Route)
+        .unwrap_or(0);
+    let resolver_tag = state
+        .drafts
+        .with_untracked(|d| d.get(route_idx).cloned())
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .and_then(|v| {
+            v.pointer("/route/default_domain_resolver/server")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
         .unwrap_or_default();
 
     let strategies = ["prefer_ipv4", "prefer_ipv6", "ipv4_only", "ipv6_only"];
@@ -81,65 +110,86 @@ pub(super) fn dns_form(state: OverwriteState) -> impl IntoElement {
 
     view()
         .flex_col()
-        .gap_5()
+        .gap_4()
         .child(
             view()
-                .flex_row()
-                .flex_wrap()
-                .items_start()
-                .gap_4()
+                .flex_col()
+                .gap_1()
                 .child(
-                    field()
-                        .label(|| t!("overwrite.dns.strategy"))
-                        .control(select(
-                            strategies.iter().map(|s| SelectItem::new(*s, *s)).collect(),
-                            move || Some(strat_memo.get().into()),
-                            move |v| {
-                                if let Some(strategy) = v {
-                                    mutate_section(&strat_write, SingboxSliceKind::Dns, |s| {
-                                        if let Some(obj) = s.as_object_mut() {
-                                            obj.insert(
-                                                "strategy".into(),
-                                                Value::String(strategy.to_string()),
+                    view()
+                        .flex_row()
+                        .flex_wrap()
+                        .items_start()
+                        .gap_4()
+                        .child(
+                            field()
+                                .label(|| t!("overwrite.dns.strategy"))
+                                .control(select(
+                                    strategies
+                                        .iter()
+                                        .map(|s| SelectItem::new(*s, dns_strategy_label(s)))
+                                        .collect(),
+                                    move || Some(strat_memo.get().into()),
+                                    move |v| {
+                                        if let Some(strategy) = v {
+                                            mutate_section(
+                                                &strat_write,
+                                                SingboxSliceKind::Dns,
+                                                |s| {
+                                                    if let Some(obj) = s.as_object_mut() {
+                                                        obj.insert(
+                                                            "strategy".into(),
+                                                            Value::String(strategy.to_string()),
+                                                        );
+                                                    }
+                                                },
                                             );
                                         }
-                                    });
-                                }
-                            },
-                        )),
-                )
-                .child(view().w(px(200.0)).child(
-                    field().label(|| t!("overwrite.dns.final")).control(
-                        view().test_id("overwrite-dns-final").child(each(
-                            final_options_memo,
-                            |tags: &Vec<String>| tags.join("|"),
-                            move |tags_sig, _| {
-                                let fw = final_write.clone();
-                                let items = tags_sig
-                                    .get_untracked()
-                                    .into_iter()
-                                    .map(|tag| SelectItem::new(tag.clone(), tag))
-                                    .collect();
-                                select(
-                                    items,
-                                    move || Some(final_memo.get().into()),
-                                    move |chosen| {
-                                        if let Some(val) = chosen {
-                                            mutate_section(&fw, SingboxSliceKind::Dns, |s| {
-                                                if let Some(obj) = s.as_object_mut() {
-                                                    obj.insert(
-                                                        "final".into(),
-                                                        Value::String(val.to_string()),
+                                    },
+                                )),
+                        )
+                        .child(view().w(px(200.0)).child(
+                            field().label(|| t!("overwrite.dns.final")).control(
+                                view().test_id("overwrite-dns-final").child(each(
+                                    final_options_memo,
+                                    |tags: &Vec<String>| tags.join("|"),
+                                    move |tags_sig, _| {
+                                        let fw = final_write.clone();
+                                        let items = tags_sig
+                                            .get_untracked()
+                                            .into_iter()
+                                            .map(|tag| SelectItem::new(tag.clone(), tag))
+                                            .collect();
+                                        select(
+                                            items,
+                                            move || Some(final_memo.get().into()),
+                                            move |chosen| {
+                                                if let Some(val) = chosen {
+                                                    mutate_section(
+                                                        &fw,
+                                                        SingboxSliceKind::Dns,
+                                                        |s| {
+                                                            if let Some(obj) = s.as_object_mut() {
+                                                                obj.insert(
+                                                                    "final".into(),
+                                                                    Value::String(val.to_string()),
+                                                                );
+                                                            }
+                                                        },
                                                     );
                                                 }
-                                            });
-                                        }
+                                            },
+                                        )
                                     },
-                                )
-                            },
+                                )),
+                            ),
                         )),
-                    ),
-                )),
+                )
+                .child(
+                    text(|| t!("overwrite.dns.final_hint"))
+                        .text_size(px(12.0))
+                        .text_color(move || theme().muted_foreground),
+                ),
         )
         .child(
             view()
@@ -179,74 +229,123 @@ pub(super) fn dns_form(state: OverwriteState) -> impl IntoElement {
                 .child(
                     view()
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .justify_between()
                         .gap_2()
                         .child(
-                            text(|| t!("overwrite.dns.servers"))
-                                .text_size(px(13.0))
-                                .font_weight(FontWeight::MEDIUM),
+                            view()
+                                .flex_row()
+                                .items_center()
+                                .gap_2()
+                                .child(section_title(|| t!("overwrite.dns.servers")))
+                                .child(badge(BadgeVariant::Outline, move || {
+                                    servers_memo.with(Vec::len).to_string()
+                                })),
                         )
                         .child(
-                            button(ButtonVariant::Secondary)
-                                .test_id("overwrite-dns-probe-all")
-                                .size(ButtonSize::Sm)
-                                .prefix(|| {
-                                    icon_sized(Icon::Activity, Tone::Foreground, 13.0)
-                                        .into_element()
-                                })
-                                .label(|| t!("overwrite.dns.probe_all"))
-                                .on_press(move || {
-                                    let servers = parse_active_json(&probe_all_state)
-                                        .and_then(|v| {
-                                            v.pointer("/dns/servers")
-                                                .and_then(Value::as_array)
-                                                .cloned()
+                            view()
+                                .flex_row()
+                                .items_center()
+                                .gap_2()
+                                .child(
+                                    button(ButtonVariant::Ghost)
+                                        .test_id("overwrite-dns-probe-all")
+                                        .size(ButtonSize::Sm)
+                                        .prefix(|| {
+                                            icon_sized(Icon::Activity, Tone::Muted, 13.0)
+                                                .into_element()
                                         })
-                                        .unwrap_or_default();
-                                    for srv in servers {
-                                        if let Some((key, input)) = probe_input_from_server(&srv) {
-                                            spawn_probe(owner, probe_tasks, probes, key, input);
-                                        }
-                                    }
-                                }),
+                                        .label(|| t!("overwrite.dns.probe_all"))
+                                        .on_press(move || {
+                                            let servers = parse_active_json(&probe_all_state)
+                                                .and_then(|v| {
+                                                    v.pointer("/dns/servers")
+                                                        .and_then(Value::as_array)
+                                                        .cloned()
+                                                })
+                                                .unwrap_or_default();
+                                            for srv in servers {
+                                                if let Some((key, input)) =
+                                                    probe_input_from_server(&srv)
+                                                {
+                                                    spawn_probe(
+                                                        owner,
+                                                        probe_tasks,
+                                                        probes,
+                                                        key,
+                                                        input,
+                                                    );
+                                                }
+                                            }
+                                        }),
+                                )
+                                .child(
+                                    button(ButtonVariant::Outline)
+                                        .test_id("overwrite-dns-presets-open")
+                                        .size(ButtonSize::Sm)
+                                        .prefix(|| icon_sized(Icon::Layers, Tone::Muted, 13.0))
+                                        .label(|| t!("overwrite.dns.presets_btn"))
+                                        .on_press(move || presets_open.set(true)),
+                                )
+                                .child(
+                                    button(ButtonVariant::Primary)
+                                        .test_id("overwrite-dns-add-open")
+                                        .size(ButtonSize::Sm)
+                                        .prefix(|| icon_sized(Icon::Plus, Tone::OnPrimary, 13.0))
+                                        .label(|| t!("overwrite.dns.add_server"))
+                                        .on_press(move || draft.open_add()),
+                                ),
                         ),
                 )
                 .child(each(
                     servers_memo,
                     |s: &Value| {
                         format!(
-                            "{}:{}:{}:{}",
+                            "{}:{}:{}:{}:{}",
                             s.get("tag").and_then(Value::as_str).unwrap_or(""),
                             s.get("type").and_then(Value::as_str).unwrap_or(""),
                             s.get("server").and_then(Value::as_str).unwrap_or(""),
+                            s.get("server_port").and_then(Value::as_u64).unwrap_or(0),
                             s.get("detour").and_then(Value::as_str).unwrap_or("")
                         )
                     },
                     move |item, index| {
-                        dns_server_row(
-                            row_state.clone(),
+                        let total_servers = servers_memo.with(Vec::len);
+                        dns_server_row(DnsServerRowCtx {
+                            state: row_state.clone(),
                             draft,
                             owner,
-                            probe_tasks,
+                            tasks: probe_tasks,
                             probes,
+                            final_memo,
+                            resolver_tag: resolver_tag.clone(),
+                            total_servers,
                             item,
                             index,
-                        )
+                        })
                     },
-                ))
-                .child(dns_server_editor(save_draft_state, draft)),
+                )),
         )
-        .child(recommended_dns_panel(
-            presets_state,
-            draft,
-            owner,
-            probe_tasks,
-            probes,
-        ))
         .child(dns_ruleset_rules_section(
             dns_rules_state,
             rs_snapshot,
             server_tags_memo,
+        ))
+        .child(when(
+            move || presets_open.get(),
+            move || {
+                recommended_dns_dialog(
+                    presets_state.clone(),
+                    owner,
+                    probe_tasks,
+                    probes,
+                    presets_open,
+                )
+            },
+        ))
+        .child(when(
+            move || draft.open.get(),
+            move || dns_server_dialog(save_draft_state.clone(), draft),
         ))
 }

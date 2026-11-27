@@ -23,6 +23,7 @@ mod overview_view;
 mod overwrite_data;
 mod overwrite_dns;
 mod overwrite_dns_extra;
+mod overwrite_dns_modal;
 mod overwrite_dns_rules;
 mod overwrite_forms;
 mod overwrite_outbounds;
