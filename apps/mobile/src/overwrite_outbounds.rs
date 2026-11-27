@@ -53,41 +53,46 @@ pub fn outbounds_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
                 .test_id("mobile-overwrite-outbounds-list")
                 .child(
                     view()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
+                        .flex_col()
                         .gap_2()
                         .child(
                             view()
                                 .flex_row()
                                 .items_center()
+                                .justify_between()
                                 .gap_2()
                                 .child(
-                                    text(|| t!("more.overwrite.outbounds_groups_title"))
-                                        .text_size(px(15.5))
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(move || theme().foreground),
+                                    view()
+                                        .flex_row()
+                                        .items_center()
+                                        .gap_2()
+                                        .child(
+                                            text(|| t!("more.overwrite.outbounds_groups_title"))
+                                                .text_size(px(15.5))
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .text_color(move || theme().foreground),
+                                        )
+                                        .child(pill(Tone::Neutral, move || {
+                                            group_entries().len().to_string()
+                                        })),
                                 )
-                                .child(pill(Tone::Neutral, move || {
-                                    group_entries().len().to_string()
-                                })),
+                                .child(primary_button(
+                                    "mobile-overwrite-outbound-add",
+                                    || t!("more.overwrite.outbounds_add_group"),
+                                    || false,
+                                    move || draft.open_add(),
+                                )),
                         )
                         .child(
                             view()
                                 .flex_row()
-                                .items_center()
+                                .flex_wrap()
                                 .gap_2()
                                 .child(secondary_button(
                                     "mobile-overwrite-region-open",
                                     || t!("more.overwrite.outbounds_region_btn"),
                                     || false,
                                     move || region_modal.set(true),
-                                ))
-                                .child(primary_button(
-                                    "mobile-overwrite-outbound-add",
-                                    || t!("more.overwrite.outbounds_add_group"),
-                                    || false,
-                                    move || draft.open_add(),
                                 )),
                         ),
                 )
