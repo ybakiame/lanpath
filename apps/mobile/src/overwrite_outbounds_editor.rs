@@ -1,4 +1,4 @@
-//! `outbounds.json` 策略组可视化编辑器：`$nodes`、`_filter` 正则实时命中预览与成员勾选。
+//! `outbounds.json` 策略组可视化编辑器：明确字段标签、`$nodes` 与 `_filter` 命中样本预览及默认成员选择。
 
 use lanpath_client::singbox_overwrite::{NODES_PLACEHOLDER, NodeFilterSpec, SingboxSliceKind};
 use nsh_base::theme;
@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 
 use crate::overwrite_view::{OverwriteUiState, mutate_section, toggle_row};
 use crate::ui::{primary_button, secondary_button, segment_chip, show_toast, text_field};
-use crate::ui_overlays::mobile_modal;
+use crate::ui_overlays::{mobile_modal, mobile_select};
 
 #[derive(Clone, Copy)]
 pub struct GroupDraft {
@@ -15,6 +15,7 @@ pub struct GroupDraft {
     pub editing_index: Signal<Option<usize>>,
     pub tag: Signal<String>,
     pub kind: Signal<String>,
+    pub default_member: Signal<String>,
     pub include_nodes: Signal<bool>,
     pub filter_include: Signal<String>,
     pub filter_exclude: Signal<String>,
@@ -31,6 +32,7 @@ impl GroupDraft {
             editing_index: signal(None),
             tag: signal(String::new()),
             kind: signal("selector".to_owned()),
+            default_member: signal(String::new()),
             include_nodes: signal(true),
             filter_include: signal(String::new()),
             filter_exclude: signal(String::new()),
@@ -45,6 +47,7 @@ impl GroupDraft {
         self.editing_index.set(None);
         self.tag.set(String::new());
         self.kind.set("selector".to_owned());
+        self.default_member.set(String::new());
         self.include_nodes.set(true);
         self.filter_include.set(String::new());
         self.filter_exclude.set(String::new());
@@ -83,6 +86,12 @@ impl GroupDraft {
                 .unwrap_or("selector")
                 .to_owned(),
         );
+        self.default_member.set(
+            obj.and_then(|o| o.get("default"))
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+        );
         self.include_nodes
             .set(raw_members.iter().any(|m| m == NODES_PLACEHOLDER));
         self.members.set(
@@ -115,6 +124,22 @@ impl GroupDraft {
     }
 }
 
+fn labeled(
+    label_fn: impl Fn() -> String + 'static,
+    control: impl IntoElement + 'static,
+) -> impl IntoElement {
+    view()
+        .flex_col()
+        .gap(px(5.0))
+        .child(
+            text(label_fn)
+                .text_size(px(12.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(move || theme().muted_foreground),
+        )
+        .child(control)
+}
+
 pub fn group_editor_panel(
     ui: OverwriteUiState,
     draft: GroupDraft,
@@ -138,29 +163,60 @@ pub fn group_editor_panel(
     let body = view()
         .flex_col()
         .gap_3()
-        .child(text_field(
-            "mobile-overwrite-ob-tag",
-            draft.tag,
-            || t!("more.overwrite.outbounds_tag_placeholder"),
-            false,
+        .child(labeled(
+            || t!("more.overwrite.outbounds_tag_label"),
+            text_field(
+                "mobile-overwrite-ob-tag",
+                draft.tag,
+                || t!("more.overwrite.outbounds_tag_placeholder"),
+                false,
+            ),
         ))
-        .child(
+        .child(labeled(
+            || t!("more.overwrite.outbounds_type_label"),
             view()
                 .flex_row()
                 .gap_2()
                 .child(view().flex_1().child(segment_chip(
                     "mobile-overwrite-ob-selector",
                     move || draft.kind.get() == "selector",
-                    || "Selector".into(),
+                    || t!("more.overwrite.outbounds_type_selector"),
                     move || draft.kind.set("selector".to_owned()),
                 )))
                 .child(view().flex_1().child(segment_chip(
                     "mobile-overwrite-ob-urltest",
                     move || draft.kind.get() == "urltest",
-                    || "URLTest".into(),
+                    || t!("more.overwrite.outbounds_type_urltest"),
                     move || draft.kind.set("urltest".to_owned()),
                 ))),
-        )
+        ))
+        .child(when(
+            move || draft.kind.get() == "selector",
+            move || {
+                labeled(
+                    || t!("more.overwrite.outbounds_default_label"),
+                    mobile_select(
+                        "mobile-overwrite-ob-default",
+                        || t!("more.overwrite.outbounds_default_label"),
+                        || t!("more.overwrite.outbounds_default_label"),
+                        move || {
+                            let mut opts =
+                                vec![(String::new(), t!("more.overwrite.outbounds_default_auto"))];
+                            for m in draft.members.get() {
+                                opts.push((m.clone(), m));
+                            }
+                            let cur = draft.default_member.get();
+                            if !cur.is_empty() && !opts.iter().any(|(v, _)| v == &cur) {
+                                opts.push((cur.clone(), cur));
+                            }
+                            opts
+                        },
+                        move || draft.default_member.get(),
+                        move |v| draft.default_member.set(v),
+                    ),
+                )
+            },
+        ))
         .child(toggle_row(
             "mobile-overwrite-ob-nodes",
             || t!("more.overwrite.outbounds_include_nodes"),
@@ -173,17 +229,23 @@ pub fn group_editor_panel(
                 view()
                     .flex_col()
                     .gap_2()
-                    .child(text_field(
-                        "mobile-overwrite-ob-include",
-                        draft.filter_include,
-                        || t!("more.overwrite.outbounds_filter_include"),
-                        false,
+                    .child(labeled(
+                        || t!("more.overwrite.outbounds_filter_include_label"),
+                        text_field(
+                            "mobile-overwrite-ob-include",
+                            draft.filter_include,
+                            || t!("more.overwrite.outbounds_filter_include"),
+                            false,
+                        ),
                     ))
-                    .child(text_field(
-                        "mobile-overwrite-ob-exclude",
-                        draft.filter_exclude,
-                        || t!("more.overwrite.outbounds_filter_exclude"),
-                        false,
+                    .child(labeled(
+                        || t!("more.overwrite.outbounds_filter_exclude_label"),
+                        text_field(
+                            "mobile-overwrite-ob-exclude",
+                            draft.filter_exclude,
+                            || t!("more.overwrite.outbounds_filter_exclude"),
+                            false,
+                        ),
                     ))
                     .child(
                         text(move || {
@@ -194,12 +256,32 @@ pub fn group_editor_panel(
                             };
                             match spec.compile() {
                                 Ok(compiled) => {
-                                    let hits = nodes.iter().filter(|n| compiled.matches(n)).count();
-                                    t!(
+                                    let matched: Vec<&str> = nodes
+                                        .iter()
+                                        .map(String::as_str)
+                                        .filter(|n| compiled.matches(n))
+                                        .collect();
+                                    let summary = t!(
                                         "more.overwrite.outbounds_filter_hits",
-                                        hits = hits,
+                                        hits = matched.len(),
                                         total = nodes.len()
-                                    )
+                                    );
+                                    if matched.is_empty() {
+                                        summary
+                                    } else {
+                                        let samples = matched
+                                            .into_iter()
+                                            .take(3)
+                                            .collect::<Vec<_>>()
+                                            .join("、");
+                                        format!(
+                                            "{summary} · {}",
+                                            t!(
+                                                "more.overwrite.outbounds_filter_samples",
+                                                samples = samples
+                                            )
+                                        )
+                                    }
                                 }
                                 Err(err) => err.to_string(),
                             }
@@ -215,27 +297,36 @@ pub fn group_editor_panel(
                 view()
                     .flex_col()
                     .gap_2()
-                    .child(text_field(
-                        "mobile-overwrite-ob-url",
-                        draft.url,
-                        || "https://www.gstatic.com/generate_204".into(),
-                        false,
+                    .child(labeled(
+                        || t!("more.overwrite.outbounds_url_label"),
+                        text_field(
+                            "mobile-overwrite-ob-url",
+                            draft.url,
+                            || "https://www.gstatic.com/generate_204".into(),
+                            false,
+                        ),
                     ))
                     .child(
                         view()
                             .flex_row()
                             .gap_2()
-                            .child(view().flex_1().child(text_field(
-                                "mobile-overwrite-ob-interval",
-                                draft.interval,
-                                || "5m".into(),
-                                false,
+                            .child(view().flex_1().child(labeled(
+                                || t!("more.overwrite.outbounds_interval_label"),
+                                text_field(
+                                    "mobile-overwrite-ob-interval",
+                                    draft.interval,
+                                    || "5m".into(),
+                                    false,
+                                ),
                             )))
-                            .child(view().flex_1().child(text_field(
-                                "mobile-overwrite-ob-tolerance",
-                                draft.tolerance,
-                                || "150".into(),
-                                false,
+                            .child(view().flex_1().child(labeled(
+                                || t!("more.overwrite.outbounds_tolerance_label"),
+                                text_field(
+                                    "mobile-overwrite-ob-tolerance",
+                                    draft.tolerance,
+                                    || "150".into(),
+                                    false,
+                                ),
                             ))),
                     )
             },
@@ -243,6 +334,7 @@ pub fn group_editor_panel(
         .child(
             text(|| t!("more.overwrite.outbounds_members_label"))
                 .text_size(px(12.5))
+                .font_weight(FontWeight::MEDIUM)
                 .text_color(move || theme().muted_foreground),
         )
         .child(view().flex_row().flex_wrap().gap_2().child(each(
@@ -298,6 +390,9 @@ fn toggle_member(draft: GroupDraft, tag: &str) {
     let mut list = draft.members.get();
     if let Some(pos) = list.iter().position(|x| x == tag) {
         list.remove(pos);
+        if draft.default_member.get() == tag {
+            draft.default_member.set(String::new());
+        }
     } else {
         list.push(tag.to_owned());
     }
@@ -358,6 +453,11 @@ fn save_group(ui: OverwriteUiState, draft: GroupDraft) {
         }
         if let Ok(tol) = draft.tolerance.get().trim().parse::<u64>() {
             obj.insert("tolerance".into(), json!(tol));
+        }
+    } else {
+        let def = draft.default_member.get().trim().to_owned();
+        if !def.is_empty() {
+            obj.insert("default".into(), Value::String(def));
         }
     }
     let built = Value::Object(obj);

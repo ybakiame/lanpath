@@ -27,6 +27,7 @@ mod overwrite_dns_rules;
 mod overwrite_forms;
 mod overwrite_outbounds;
 mod overwrite_outbounds_editor;
+mod overwrite_outbounds_presets;
 mod overwrite_route_rules;
 mod overwrite_view;
 pub mod platform;

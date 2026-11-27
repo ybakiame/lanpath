@@ -3,6 +3,8 @@
 
 mod common;
 
+use std::time::Duration;
+
 use common::{data_root, start_app_desktop as start_app};
 
 #[test]
@@ -119,12 +121,23 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     assert!(!dns_after.contains("\"1.1.1.1\""), "{dns_after}");
     assert!(!app.screen().matches("id:overwrite-more-menu").unwrap());
 
-    // 5. 切到出站切片：一键添加 HK 地区分组、自定义带正则筛选的 AI 策略组并保存。
+    // 5. 切到出站切片：从「快捷地区…」弹窗添加 HK 地区分组、在弹窗编辑器新建带正则筛选的 AI 策略组并保存。
     app.press("id:overwrite-slice-outbounds >> text:出站")
+        .unwrap();
+    app.wait_for("id:overwrite-outbound-presets-open").unwrap();
+    app.press("id:overwrite-outbound-presets-open").unwrap();
+    app.wait_for("id:overwrite-outbound-presets-dialog")
         .unwrap();
     app.wait_for("id:overwrite-outbound-preset-HK").unwrap();
     app.press("id:overwrite-outbound-preset-HK").unwrap();
+    app.press("id:overwrite-outbound-presets-close").unwrap();
+    app.wait_for_gone(
+        "id:overwrite-outbound-presets-dialog",
+        Duration::from_secs(5),
+    )
+    .unwrap();
     app.press("id:overwrite-outbound-open-add").unwrap();
+    app.wait_for("id:overwrite-outbound-editor-dialog").unwrap();
     app.wait_for("id:overwrite-outbound-draft-tag").unwrap();
     app.type_text("id:overwrite-outbound-draft-tag", "AI")
         .unwrap();
@@ -132,6 +145,11 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
         .unwrap();
     app.press("id:overwrite-outbound-member-HK").unwrap();
     app.press("id:overwrite-outbound-editor-save").unwrap();
+    app.wait_for_gone(
+        "id:overwrite-outbound-editor-dialog",
+        Duration::from_secs(5),
+    )
+    .unwrap();
     app.press("id:overwrite-save").unwrap();
     app.wait_for("已保存 outbounds.json，下次启动或重启核心时应用。")
         .unwrap();

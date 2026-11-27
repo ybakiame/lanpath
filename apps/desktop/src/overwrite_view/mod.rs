@@ -11,6 +11,7 @@ mod forms_lists;
 mod managed_card;
 mod outbounds_editor;
 mod outbounds_form;
+mod outbounds_presets;
 mod state;
 
 use lanpath_client::singbox_overwrite::SingboxSliceKind;

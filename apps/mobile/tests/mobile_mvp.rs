@@ -271,6 +271,25 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
         .unwrap();
     app.press("id:mobile-overwrite-back").unwrap();
     app.wait_for("id:mobile-bottom-nav").unwrap();
+    app.press("id:mobile-overwrite-cat-outbounds").unwrap();
+    app.wait_for("id:mobile-overwrite-outbounds-list").unwrap();
+    app.wait_for("id:mobile-overwrite-outbounds-builtin")
+        .unwrap();
+    app.press("id:mobile-overwrite-region-open").unwrap();
+    app.wait_for("id:mobile-overwrite-region-modal").unwrap();
+    app.press("id:mobile-overwrite-region-done").unwrap();
+    app.wait_for_gone("id:mobile-overwrite-region-modal", Duration::from_secs(5))
+        .unwrap();
+    app.press("id:mobile-overwrite-outbound-add").unwrap();
+    app.wait_for("id:mobile-overwrite-outbound-editor").unwrap();
+    app.press("id:mobile-overwrite-ob-cancel").unwrap();
+    app.wait_for_gone(
+        "id:mobile-overwrite-outbound-editor",
+        Duration::from_secs(5),
+    )
+    .unwrap();
+    app.press("id:mobile-overwrite-back").unwrap();
+    app.wait_for("id:mobile-bottom-nav").unwrap();
 
     // 4.7 规则集页的新增/编辑、规则集市场与新建分组均采用统一弹窗，二级页顶部纯返回图标可正常返回。
     app.press("id:mobile-nav-more").unwrap();
