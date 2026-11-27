@@ -1,10 +1,14 @@
 //! 移动端高密度交互组件：顶栏纯图标按钮、紧凑筛选胶囊、行内操作胶囊与居中空态视图。
 
-use nsh_base::{button, theme};
+use std::rc::Rc;
+
+use nsh_base::{PopoverEvent, button, popover as base_popover, theme};
 use nsh_core::prelude::*;
 
 use crate::ui::Tone;
-use crate::ui_motion::{FAST_MS, INSTANT_MS, PRESS_SCALE_COMPACT, duration, vector_icon};
+use crate::ui_motion::{
+    FAST_MS, ICON_MORE_HORIZONTAL, INSTANT_MS, PRESS_SCALE_COMPACT, duration, vector_icon,
+};
 
 /// 40×40dp 无底色圆形图标按钮（供顶栏搜索、清空、排序、刷新、新增等高频操作使用）。
 pub fn icon_button(
@@ -205,4 +209,125 @@ pub fn empty_state(
         );
     }
     box_el.into_element()
+}
+
+/// 列表行尾 `···` 弹出菜单的单条动作定义。
+pub struct RowAction {
+    pub test_id: String,
+    pub label: String,
+    pub destructive: bool,
+    pub disabled: bool,
+    pub on_press: Rc<dyn Fn()>,
+}
+
+/// 列表行尾点击点锚定 `···` 弹出菜单（替代全列表行内实心红色删除大按钮）。
+pub fn row_more_popover(
+    trigger_id: String,
+    menu_id: String,
+    actions: Vec<RowAction>,
+) -> AnyElement {
+    let open = signal(false);
+    let trigger = button()
+        .test_id(&trigger_id)
+        .accessibility_label(|| Some(SharedString::from(t!("more.overwrite.more_actions"))))
+        .size(px(36.0))
+        .flex_none()
+        .rounded_full()
+        .items_center()
+        .justify_center()
+        .bg(move || {
+            if open.get() {
+                theme().primary.opacity(0.14_f32)
+            } else {
+                theme().background.opacity(0.0_f32)
+            }
+        })
+        .transition_transform()
+        .transition_colors()
+        .duration(move || duration(INSTANT_MS))
+        .active(|s| {
+            s.scale(if reduce_motion() {
+                1.0
+            } else {
+                PRESS_SCALE_COMPACT
+            })
+            .bg(move || theme().accent.opacity(0.45_f32))
+        })
+        .child(vector_icon(ICON_MORE_HORIZONTAL, 18.0, move || {
+            if open.get() {
+                theme().primary
+            } else {
+                theme().muted_foreground
+            }
+        }));
+
+    let mut list = view().test_id(&menu_id).flex_col().gap(px(2.0));
+    for action in actions {
+        let disabled = action.disabled;
+        let destructive = action.destructive;
+        let cb = action.on_press;
+        let label = action.label;
+        list = list.child(
+            button()
+                .test_id(&action.test_id)
+                .disabled(move || disabled)
+                .on_press(move || {
+                    if disabled {
+                        return;
+                    }
+                    open.set(false);
+                    haptic(Haptic::Selection);
+                    cb();
+                })
+                .w_full()
+                .min_h(px(40.0))
+                .px(px(12.0))
+                .py(px(6.0))
+                .rounded(px(10.0))
+                .flex_row()
+                .items_center()
+                .transition_colors()
+                .duration(move || duration(INSTANT_MS))
+                .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
+                .child(
+                    text(move || label.clone())
+                        .text_size(px(13.5))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(move || {
+                            if disabled {
+                                theme().muted_foreground.opacity(0.45_f32)
+                            } else if destructive {
+                                theme().destructive
+                            } else {
+                                theme().popover_foreground
+                            }
+                        }),
+                ),
+        );
+    }
+
+    base_popover()
+        .open(move || Some(open.get()))
+        .placement(Placement::Bottom)
+        .align(Align::End)
+        .offset(px(4.0))
+        .margin(px(12.0))
+        .on_open_change(move |ev: &PopoverEvent| {
+            if let PopoverEvent::OpenChange(next, _) = ev {
+                open.set(*next);
+            }
+        })
+        .popup_style(|s| {
+            s.p(px(6.0))
+                .min_w(px(148.0))
+                .rounded(px(14.0))
+                .border(px(1.0))
+                .border_color(move || theme().border.opacity(0.42_f32))
+                .bg(move || theme().popover)
+                .text_color(move || theme().popover_foreground)
+                .shadow_lg()
+        })
+        .trigger(trigger)
+        .child(list)
+        .into_element()
 }

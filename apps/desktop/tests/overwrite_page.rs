@@ -218,9 +218,16 @@ fn route_and_dns_ruleset_pickers_separate_tabs_filter_search_and_exclude_configu
     app.press("id:overwrite-slice-route >> text:路由").unwrap();
     app.wait_for("id:overwrite-route-final").unwrap();
     app.wait_for("id:overwrite-route-resolver").unwrap();
-    app.wait_for("id:overwrite-route-picker-trigger").unwrap();
+    app.wait_for("id:overwrite-route-rule-open-add").unwrap();
 
-    // 常态以 Popover 触发按钮收起，不平铺占用页面空间。
+    // 常态无内联规则选择器，点击「添加规则」打开弹窗，再点规则集触发器弹出 Popover。
+    assert!(
+        !app.screen()
+            .matches("id:overwrite-route-rule-dialog")
+            .unwrap()
+    );
+    app.press("id:overwrite-route-rule-open-add").unwrap();
+    app.wait_for("id:overwrite-route-picker-trigger").unwrap();
     assert!(!app.screen().matches("id:overwrite-route-picker").unwrap());
 
     // 点击触发按钮弹出 Popover：默认「单个规则集」Tab 只显示单个规则集，不混入 @分组。
@@ -250,7 +257,7 @@ fn route_and_dns_ruleset_pickers_separate_tabs_filter_search_and_exclude_configu
     app.wait_for("id:overwrite-route-pick-set-geosite-cn")
         .unwrap();
 
-    // 点选 geosite-cn 后 Popover 自动收起；添加到路由规则后再打开，geosite-cn 已自动排除。
+    // 点选 geosite-cn 后 Popover 自动收起；保存添加到列表并以结构化名称展示。
     app.press("id:overwrite-route-pick-set-geosite-cn").unwrap();
     app.wait_for_gone(
         "id:overwrite-route-picker",
@@ -258,8 +265,16 @@ fn route_and_dns_ruleset_pickers_separate_tabs_filter_search_and_exclude_configu
     )
     .unwrap();
     app.press("id:overwrite-route-rule-add").unwrap();
-    app.wait_for("rule_set: geosite-cn  →  direct").unwrap();
+    app.wait_for_gone(
+        "id:overwrite-route-rule-dialog",
+        std::time::Duration::from_secs(3),
+    )
+    .unwrap();
+    app.wait_for("geosite-cn · 中国大陆").unwrap();
 
+    // 再次打开「添加规则」弹窗：geosite-cn 已自动排除；切到「规则集分组」Tab 添加 @direct-cn。
+    app.press("id:overwrite-route-rule-open-add").unwrap();
+    app.wait_for("id:overwrite-route-picker-trigger").unwrap();
     app.press("id:overwrite-route-picker-trigger").unwrap();
     app.wait_for("id:overwrite-route-picker").unwrap();
     app.wait_for("id:overwrite-route-pick-set-geosite-openai")
@@ -270,7 +285,6 @@ fn route_and_dns_ruleset_pickers_separate_tabs_filter_search_and_exclude_configu
             .unwrap()
     );
 
-    // 切到「规则集分组」Tab：只展示 @direct-cn，不混入单个规则集；选中并添加后再打开已自动排除。
     app.press("id:overwrite-route-picker-tab-group").unwrap();
     app.wait_for("id:overwrite-route-pick-group-direct-cn")
         .unwrap();
@@ -287,15 +301,20 @@ fn route_and_dns_ruleset_pickers_separate_tabs_filter_search_and_exclude_configu
     )
     .unwrap();
     app.press("id:overwrite-route-rule-add").unwrap();
-    app.wait_for("rule_set: @direct-cn  →  direct").unwrap();
+    app.wait_for_gone(
+        "id:overwrite-route-rule-dialog",
+        std::time::Duration::from_secs(3),
+    )
+    .unwrap();
+    app.wait_for("@direct-cn · 直连合集").unwrap();
 
-    app.press("id:overwrite-route-picker-trigger").unwrap();
-    app.wait_for("id:overwrite-route-picker").unwrap();
-    assert!(
-        !app.screen()
-            .matches("id:overwrite-route-pick-group-direct-cn")
-            .unwrap()
-    );
-    app.wait_for("当前分类的项均已配置，无需重复添加。")
+    // 切到 DNS 切片：默认内置 clash_mode 分流展示可读模式文案而非原始 JSON，且弹窗内选择器排除已配置项。
+    app.press("id:overwrite-slice-dns >> text:DNS").unwrap();
+    app.wait_for("直连模式 (direct)").unwrap();
+    app.wait_for("全局模式 (global)").unwrap();
+    app.press("id:overwrite-dns-rule-open-add").unwrap();
+    app.wait_for("id:overwrite-dns-picker-trigger").unwrap();
+    app.press("id:overwrite-dns-picker-trigger").unwrap();
+    app.wait_for("id:overwrite-dns-pick-set-geosite-cn")
         .unwrap();
 }

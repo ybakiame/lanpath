@@ -3,6 +3,7 @@
 
 mod dns_form;
 mod dns_presets_panel;
+mod dns_rules;
 mod dns_servers;
 mod editor;
 mod forms;

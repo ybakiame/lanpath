@@ -6,16 +6,13 @@ use nsh_core::prelude::*;
 use serde_json::{Value, json};
 
 use crate::app_state::MobileState;
+use crate::overwrite_route_rules::route_rules_card;
 use crate::overwrite_view::{
-    OverwriteUiState, load_dns_server_tags, load_outbound_tags, load_route_final_tags,
-    mutate_section, parse_active_json, read_bool, read_str, toggle_row,
+    OverwriteUiState, load_dns_server_tags, load_route_final_tags, mutate_section,
+    parse_active_json, read_bool, read_str, toggle_row,
 };
-use crate::ruleset_picker::{contains_token, extract_used_rule_sets, ruleset_picker_field};
-use crate::ui::{
-    card, danger_button, live_text_field, primary_button, secondary_button, segment_chip,
-    show_toast,
-};
-use crate::ui_overlays::{mobile_modal, mobile_select};
+use crate::ui::{card, live_text_field, segment_chip};
+use crate::ui_overlays::mobile_select;
 
 pub fn log_form(ui: OverwriteUiState) -> AnyElement {
     let output_sig = signal(read_str(ui, "/log/output", ""));
@@ -129,9 +126,19 @@ pub fn route_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
             card()
                 .test_id("mobile-overwrite-route-form")
                 .child(
-                    text(|| t!("more.overwrite.route_final"))
-                        .text_size(px(13.5))
-                        .text_color(move || theme().muted_foreground),
+                    view()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .child(
+                            text(|| t!("more.overwrite.route_final"))
+                                .text_size(px(13.5))
+                                .text_color(move || theme().foreground),
+                        )
+                        .child(
+                            text(|| t!("more.overwrite.route_final_hint"))
+                                .text_size(px(12.0))
+                                .text_color(move || theme().muted_foreground),
+                        ),
                 )
                 .child(mobile_select(
                     "mobile-overwrite-route-final",
@@ -166,9 +173,19 @@ pub fn route_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
                     },
                 ))
                 .child(
-                    text(|| t!("more.overwrite.route_resolver"))
-                        .text_size(px(13.5))
-                        .text_color(move || theme().muted_foreground),
+                    view()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .child(
+                            text(|| t!("more.overwrite.route_resolver"))
+                                .text_size(px(13.5))
+                                .text_color(move || theme().foreground),
+                        )
+                        .child(
+                            text(|| t!("more.overwrite.route_resolver_hint"))
+                                .text_size(px(12.0))
+                                .text_color(move || theme().muted_foreground),
+                        ),
                 )
                 .child(mobile_select(
                     "mobile-overwrite-route-resolver",
@@ -222,201 +239,4 @@ pub fn route_form(app: MobileState, ui: OverwriteUiState) -> AnyElement {
             draft_out,
         ))
         .into_element()
-}
-
-fn route_rules_card(
-    ui: OverwriteUiState,
-    data_dir: std::path::PathBuf,
-    route_rules: impl Fn() -> Vec<Value> + Copy + 'static,
-    draft_rs: Signal<String>,
-    draft_out: Signal<String>,
-) -> impl IntoElement {
-    let add_open = signal(false);
-    let out_dir = data_dir.clone();
-    card()
-        .child(
-            view()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    text(|| t!("more.overwrite.route_rules_title"))
-                        .text_size(px(15.5))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(move || theme().foreground),
-                )
-                .child(secondary_button(
-                    "mobile-overwrite-route-rule-add-toggle",
-                    || t!("more.overwrite.route_add_rule"),
-                    || false,
-                    move || {
-                        draft_rs.set(String::new());
-                        add_open.set(true);
-                        haptic(Haptic::Selection);
-                    },
-                )),
-        )
-        .child(each(
-            route_rules,
-            |r: &Value| r.to_string(),
-            move |rule_sig, idx| {
-                let summary = format_route_rule_summary(&rule_sig.get_untracked());
-                view()
-                    .flex_row()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .p_2()
-                    .rounded(px(12.0))
-                    .bg(move || theme().background)
-                    .border(px(1.0))
-                    .border_color(move || theme().border.opacity(0.32_f32))
-                    .child(
-                        text(summary)
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .text_size(px(12.5))
-                            .text_color(move || theme().foreground),
-                    )
-                    .child(danger_button(
-                        "mobile-overwrite-route-rule-del",
-                        || t!("common.delete"),
-                        || false,
-                        move || {
-                            mutate_section(ui, SingboxSliceKind::Route, |s| {
-                                let i = idx.get();
-                                if let Some(arr) = s.get_mut("rules").and_then(Value::as_array_mut)
-                                    && i < arr.len()
-                                {
-                                    arr.remove(i);
-                                }
-                            });
-                            haptic(Haptic::Selection);
-                        },
-                    ))
-            },
-        ))
-        .child(when(
-            move || add_open.get(),
-            move || {
-                let dir_rs = data_dir.clone();
-                let dir_out = out_dir.clone();
-                let body = view()
-                    .flex_col()
-                    .gap_3()
-                    .child(ruleset_picker_field(
-                        "mobile-overwrite-route-picker",
-                        dir_rs,
-                        draft_rs,
-                        move || extract_used_rule_sets(&route_rules()),
-                        move |tok| draft_rs.set(tok),
-                    ))
-                    .child(mobile_select(
-                        "mobile-overwrite-route-out-select",
-                        || t!("more.overwrite.route_select_outbound"),
-                        || t!("more.overwrite.route_select_outbound"),
-                        move || {
-                            load_outbound_tags(&dir_out)
-                                .into_iter()
-                                .map(|tag| {
-                                    let label = match tag.as_str() {
-                                        "direct" => {
-                                            format!("direct ({})", t!("more.rules.action_direct"))
-                                        }
-                                        "proxy" => {
-                                            format!("proxy ({})", t!("more.rules.action_proxy"))
-                                        }
-                                        "reject" => {
-                                            format!("reject ({})", t!("more.rules.action_reject"))
-                                        }
-                                        _ => tag.clone(),
-                                    };
-                                    (tag, label)
-                                })
-                                .collect()
-                        },
-                        move || draft_out.get(),
-                        move |val| draft_out.set(val),
-                    ));
-                let footer = view()
-                    .flex_row()
-                    .gap_3()
-                    .child(view().flex_1().child(secondary_button(
-                        "mobile-overwrite-route-rule-cancel",
-                        || t!("common.cancel"),
-                        || false,
-                        move || add_open.set(false),
-                    )))
-                    .child(view().flex_1().child(primary_button(
-                        "mobile-overwrite-route-rule-add",
-                        || t!("common.save"),
-                        || false,
-                        move || {
-                            let target = draft_rs.get().trim().to_owned();
-                            if target.is_empty() {
-                                show_toast(t!("more.rules.toast.invalid"));
-                                return;
-                            }
-                            if contains_token(&extract_used_rule_sets(&route_rules()), &target) {
-                                show_toast(t!(
-                                    "more.rulesets.picker_already_configured",
-                                    target = target
-                                ));
-                                return;
-                            }
-                            let out = draft_out.get();
-                            let entry = if out == "reject" {
-                                json!({ "rule_set": target, "action": "reject" })
-                            } else {
-                                json!({ "rule_set": target, "outbound": out })
-                            };
-                            mutate_section(ui, SingboxSliceKind::Route, |s| {
-                                if let Some(obj) = s.as_object_mut() {
-                                    let arr = obj
-                                        .entry("rules")
-                                        .or_insert_with(|| Value::Array(Vec::new()));
-                                    if let Some(arr) = arr.as_array_mut() {
-                                        arr.push(entry);
-                                    }
-                                }
-                            });
-                            draft_rs.set(String::new());
-                            add_open.set(false);
-                            haptic(Haptic::Selection);
-                        },
-                    )))
-                    .into_element();
-                mobile_modal(
-                    "mobile-overwrite-route-rule-modal",
-                    || t!("more.overwrite.route_add_rule"),
-                    move || add_open.set(false),
-                    body,
-                    Some(footer),
-                )
-            },
-        ))
-}
-
-fn format_route_rule_summary(rule: &Value) -> String {
-    let target = rule
-        .get("rule_set")
-        .map(|v| match v {
-            Value::String(s) => format!("rule_set: {s}"),
-            Value::Array(arr) => format!(
-                "rule_set: {}",
-                arr.iter()
-                    .filter_map(Value::as_str)
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-            _ => v.to_string(),
-        })
-        .unwrap_or_else(|| rule.to_string());
-    let dest = rule
-        .get("outbound")
-        .and_then(Value::as_str)
-        .or_else(|| rule.get("action").and_then(Value::as_str))
-        .unwrap_or("—");
-    format!("{target} → {dest}")
 }

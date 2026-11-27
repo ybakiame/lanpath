@@ -6,7 +6,8 @@ use nsh_core::prelude::*;
 use serde_json::{Value, json};
 
 use crate::app_state::MobileState;
-use crate::overwrite_dns_extra::{dns_rules_card, presets_card};
+use crate::overwrite_dns_extra::presets_card;
+use crate::overwrite_dns_rules::dns_rules_card;
 use crate::overwrite_view::{
     OverwriteUiState, load_outbound_tags, mutate_section, parse_active_json, read_bool, read_str,
     toggle_row,

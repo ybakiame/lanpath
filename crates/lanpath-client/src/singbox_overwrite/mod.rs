@@ -7,6 +7,7 @@
 
 mod compose;
 mod defaults;
+mod display;
 mod dns_presets;
 mod outbound_presets;
 #[cfg(test)]
@@ -20,6 +21,11 @@ use serde_json::Value;
 
 pub use compose::{build_core_config_from_overwrite, compose_from_overwrite, extract_dns_servers};
 pub use defaults::{default_slice_pretty, default_slice_value};
+pub use display::{
+    ParsedRuleSummary, RuleMatchKind, dns_protocol_label, is_builtin_base_outbound,
+    match_outbound_nodes, parse_dns_rule_summary, parse_route_rule_summary,
+    resolve_ruleset_display_name,
+};
 pub use dns_presets::{DnsPresetRegion, DnsPresetSpec, recommended_dns_presets};
 pub use outbound_presets::{
     CompiledNodeFilter, NodeFilterSpec, OUTBOUND_FILTER_KEY, RegionGroupPreset,
