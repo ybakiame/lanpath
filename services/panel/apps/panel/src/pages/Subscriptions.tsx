@@ -61,10 +61,14 @@ rules:
       return JSON.stringify(
         {
           log: { level: "info" },
-          dns: { servers: [{ tag: "local", address: "local" }] },
+          dns: { servers: [{ tag: "local", type: "local" }] },
           inbounds: [{ type: "mixed", tag: "mixed-in", listen: "127.0.0.1", listen_port: 7890 }],
-          outbounds: ["<OUTBOUND_REPLACE>", { type: "direct", tag: "direct" }],
-          route: { final: "Proxy" },
+          outbounds: [
+            "<OUTBOUND_REPLACE>",
+            { type: "selector", tag: "Proxy", outbounds: ["<NODE_REPLACE>", "direct"] },
+            { type: "direct", tag: "direct" },
+          ],
+          route: { final: "Proxy", default_domain_resolver: "local" },
         },
         null,
         2,

@@ -16,6 +16,17 @@ pub struct Model {
     pub updated_at: DateTimeWithTimeZone,
 }
 
+impl Model {
+    /// Built-in sing-box content ships with the Hub. The database retains
+    /// metadata and the user-selected enabled state.
+    pub fn effective_base_config(&self) -> Option<&str> {
+        if self.is_builtin && self.format == "sing-box" {
+            return Some(include_str!("../templates/singbox_builtin.json"));
+        }
+        self.base_config.as_deref()
+    }
+}
+
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {}
 

@@ -23,7 +23,7 @@ fn template_to_json(t: subscription_template::Model) -> Value {
         "id": t.id,
         "name": t.name,
         "format": t.format,
-        "base_config": t.base_config,
+        "base_config": t.effective_base_config(),
         "filter_rules": t.filter_rules,
         "custom_headers": t.custom_headers,
         "is_builtin": t.is_builtin,

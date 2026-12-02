@@ -3,7 +3,7 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use lanpath_panel_db::entities::{client, subscription};
+use lanpath_panel_db::entities::{client, subscription, subscription_template};
 use lanpath_panel_subscription::{SubscriptionFormat, generate_subscription};
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use std::collections::HashMap;
@@ -101,7 +101,9 @@ pub async fn serve_subscription(
         .await
         .map_err(ApiError::from)?;
 
-    let base_config = template.as_ref().and_then(|t| t.base_config.as_deref());
+    let base_config = template
+        .as_ref()
+        .and_then(subscription_template::Model::effective_base_config);
     let content = generate_subscription(target_format, &proxy_nodes, base_config).map_err(|e| {
         tracing::warn!("subscription generation error: {}", e);
         ApiError::internal(format!("subscription generation failed: {e}"))
