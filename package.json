@@ -11,6 +11,6 @@
     "husky": "^9.1.7"
   },
   "workspaces": [
-    "services/proxy-panel/apps/panel"
+    "services/panel/apps/panel"
   ]
 }

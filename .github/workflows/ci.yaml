@@ -3,12 +3,12 @@ on:
   push:
     branches: [main, dev]
     paths-ignore:
-      - 'services/proxy-panel/**'
-      - '.github/workflows/proxy-panel-*.yml'
+      - 'services/panel/**'
+      - '.github/workflows/panel-*.yml'
   pull_request:
     paths-ignore:
-      - 'services/proxy-panel/**'
-      - '.github/workflows/proxy-panel-*.yml'
+      - 'services/panel/**'
+      - '.github/workflows/panel-*.yml'
   workflow_dispatch:
 permissions:
   contents: read

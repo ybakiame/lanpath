@@ -1,0 +1,112 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/lanpath-panel-common",
+    "crates/lanpath-panel-db",
+    "crates/lanpath-panel-proto",
+    "crates/lanpath-panel-config",
+    "crates/lanpath-panel-subscription",
+    "crates/lanpath-panel-core",
+    "crates/lanpath-panel-hub",
+    "crates/lanpath-panel-agent",
+    "crates/lanpath-panel-cli",
+    # 管理 Web apps/panel 由 Bun workspace 管理，不是 Cargo 成员。
+]
+
+[workspace.package]
+version = "0.5.0-rc.6"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+authors = ["Lanpath and ProxyPanel Contributors"]
+repository = "https://github.com/ybakiame/lanpath"
+rust-version = "1.88"
+
+[workspace.dependencies]
+# Async runtime
+tokio = { version = "1.45", features = ["full"] }
+tokio-util = "0.7"
+tokio-stream = "0.1"
+
+# HTTP & web
+axum = { version = "0.8", features = ["macros", "ws", "json"] }
+tower = { version = "0.5", features = ["full"] }
+tower-http = { version = "0.6", features = ["trace", "cors", "auth", "fs"] }
+
+# gRPC
+tonic = { version = "0.13", features = ["transport", "tls-ring", "tls-native-roots"] }
+prost = "0.13"
+prost-types = "0.13"
+
+# Database
+sea-orm = { version = "1.1", features = [
+    "runtime-tokio-rustls",
+    "sqlx-postgres",
+    "sqlx-sqlite",
+    "uuid",
+    "chrono",
+    "with-json",
+    "macros",
+] }
+sea-orm-migration = { version = "1.1", features = [
+    "runtime-tokio-rustls",
+    "sqlx-postgres",
+    "sqlx-sqlite",
+] }
+
+# Serialization & data
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_yaml = "0.9"
+toml = "0.8"
+uuid = { version = "1.16", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+semver = { version = "1.0", features = ["serde"] }
+
+# CLI & config
+clap = { version = "4.5", features = ["derive", "env"] }
+config = "0.15"
+dialoguer = "0.11"
+
+# Utils & observability
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+metrics = "0.24"
+metrics-exporter-prometheus = "0.16"
+thiserror = "2.0"
+anyhow = "1.0"
+# HTTP 客户端统一 rustls，避免依赖宿主机 OpenSSL。
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+sysinfo = "0.34"
+notify = { version = "8.0", default-features = false, features = ["macos_fsevent"] }
+
+# Security
+jsonwebtoken = "9.3"
+argon2 = { version = "0.5", features = ["password-hash"] }
+rustls = "0.23"
+rustls-pemfile = "2"
+sha2 = "0.10"
+rand = "0.9"
+
+# TLS for HTTP
+tokio-rustls = "0.26"
+
+# Template / rendering
+tera = { version = "1.20", default-features = false }
+
+# JSON Schema validation
+jsonschema = "0.26"
+base64 = "0.22"
+url = "2.5"
+qrcode = "0.14"
+futures = "0.3"
+
+# Internal crates
+lanpath-panel-common = { path = "crates/lanpath-panel-common" }
+lanpath-panel-db = { path = "crates/lanpath-panel-db" }
+lanpath-panel-proto = { path = "crates/lanpath-panel-proto" }
+lanpath-panel-config = { path = "crates/lanpath-panel-config" }
+lanpath-panel-subscription = { path = "crates/lanpath-panel-subscription" }
+lanpath-panel-core = { path = "crates/lanpath-panel-core" }
+
+[profile.server-dev]
+inherits = "dev"

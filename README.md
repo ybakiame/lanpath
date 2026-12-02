@@ -14,9 +14,9 @@
 
 桌面版使用与便携模式说明见 [桌面说明](apps/desktop/README.md)。
 
-## ProxyPanel 服务端
+## Lanpath Panel 服务端
 
-[ProxyPanel](services/proxy-panel/README.md) 提供节点管理、订阅及流量统计，由 Hub、Agent 和 Web 管理面板组成。它在独立 Cargo workspace 中构建和版本化，使用 Linux 二进制与 systemd 部署。面板制品由独立的 `proxy-panel/v*` 标签触发，并发布到现有 ProxyPanel 发布仓库。
+[Lanpath Panel](services/panel/README.md) 提供节点管理、订阅及流量统计，由 Hub、Agent 和 Web 管理面板组成。它在独立 Cargo workspace 中构建和版本化，使用 Linux 二进制与 systemd 部署。面板制品由独立的 `panel/v*` 标签触发，并发布到现有 Lanpath Panel 发布仓库。
 
 ## 便携模式
 
@@ -53,4 +53,4 @@ devenv shell -- lanpath-build-android-debug
 
 ## 许可与来源
 
-AGPL-3.0-or-later，保留 ProxyPanel 与 Lanpath 贡献者归属。sing-box、wintun 等第三方组件许可随分发保留。
+AGPL-3.0-or-later，保留 Lanpath Panel 与 Lanpath 贡献者归属。sing-box、wintun 等第三方组件许可随分发保留。

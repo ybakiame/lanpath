@@ -1,0 +1,56 @@
+[package]
+name = "lanpath-panel-hub"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "lanpath-panel-hub"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { workspace = true }
+axum = { workspace = true }
+tower = { workspace = true }
+tower-http = { workspace = true }
+tonic = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+jsonwebtoken = { workspace = true }
+argon2 = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+async-stream = "0.3"
+tokio-stream = { workspace = true }
+clap = { workspace = true }
+config = { workspace = true }
+sea-orm = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+lanpath-panel-common = { workspace = true }
+lanpath-panel-db = { workspace = true }
+lanpath-panel-proto = { workspace = true }
+lanpath-panel-config = { workspace = true }
+lanpath-panel-subscription = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+sha2 = { workspace = true }
+hex = "0.4"
+hmac = "0.12"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+ipnet = "2.12.0"
+futures-util = "0.3.32"
+metrics = { workspace = true }
+metrics-exporter-prometheus = { workspace = true }
+tokio-rustls = { workspace = true }
+rustls = { workspace = true }
+rustls-pemfile = { workspace = true }
+hyper = "1.10"
+hyper-util = { version = "0.1", features = ["server", "tokio"] }
+qrcode = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
