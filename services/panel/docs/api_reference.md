@@ -1216,11 +1216,11 @@ POST 返回 `403`。授权安装步骤与风险说明见
     "current_version": "0.4.5",
     "latest_version": "0.4.5",
     "update_available": false,
-    "release_url": "https://github.com/ybakiame/multi-proxy-panel/releases/tag/v0.4.5",
+    "release_url": "https://github.com/ybakiame/lanpath/releases/tag/panel%2Fv0.4.5",
     "published_at": "2026-08-25T00:00:00Z",
     "checked_at": "2026-10-25T08:00:00Z",
     "execution_enabled": false,
-    "manual_command": "/usr/local/bin/lanpath-panel upgrade hub --version latest --repo ybakiame/multi-proxy-panel --status-file data/hub-update.json",
+    "manual_command": "/usr/local/bin/lanpath-panel upgrade hub --version latest --repo ybakiame/lanpath --status-file data/hub-update.json",
     "status": {
       "status": "idle",
       "stage": "idle",

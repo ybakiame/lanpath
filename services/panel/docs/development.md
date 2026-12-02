@@ -238,7 +238,7 @@ grep "BOOTSTRAP API KEY" scripts/.dev-logs/hub.log
 
 ### Release (`.github/workflows/panel-release.yml`)
 
-推送与面板 Cargo 版本匹配的 `panel/v*` 标签会构建并发布；手动触发仅构建制品。发布需要由仓库维护者配置 `LANPATH_PANEL_RELEASE_TOKEN`，用于将二进制发布到 `ybakiame/multi-proxy-panel`。
+推送与面板 Cargo 版本匹配的 `panel/v*` 标签会构建并发布；手动触发仅构建制品。制品随 `panel/v*` 标签发布到 `ybakiame/lanpath`，面板更新检测只选该命名空间的稳定版。
 
 1. `web`：构建管理 Web。
 2. `build`：在既有 x86_64 / aarch64 Linux runner 编译 Hub、Agent、CLI，打包 tar.gz。

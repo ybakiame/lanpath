@@ -74,7 +74,13 @@ pub async fn install_hub(version: &str, repo: &str) -> Result<()> {
         .context("failed to build HTTP client")?;
 
     let tmp_dir = tempfile::tempdir().context("failed to create temp dir")?;
-    let archive = download_and_verify(&client, repo, version, &asset, tmp_dir.path()).await?;
+    let releases = lanpath_panel_common::release::GitHubReleaseClient::new(repo)?;
+    let release = if version == "latest" {
+        releases.latest_stable().await?
+    } else {
+        releases.by_tag(version).await?
+    };
+    let archive = download_and_verify(&client, repo, &release.tag, &asset, tmp_dir.path()).await?;
 
     // Ensure directories
     ensure_dir(Path::new(BIN_DIR)).await?;
@@ -272,7 +278,13 @@ pub async fn install_agent(
         .context("failed to build HTTP client")?;
 
     let tmp_dir = tempfile::tempdir().context("failed to create temp dir")?;
-    let archive = download_and_verify(&client, repo, version, &asset, tmp_dir.path()).await?;
+    let releases = lanpath_panel_common::release::GitHubReleaseClient::new(repo)?;
+    let release = if version == "latest" {
+        releases.latest_stable().await?
+    } else {
+        releases.by_tag(version).await?
+    };
+    let archive = download_and_verify(&client, repo, &release.tag, &asset, tmp_dir.path()).await?;
 
     ensure_dir(Path::new(BIN_DIR)).await?;
     ensure_dir(Path::new(ETC_DIR)).await?;

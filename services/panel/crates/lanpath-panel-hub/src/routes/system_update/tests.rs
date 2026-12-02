@@ -44,7 +44,7 @@ fn command_arguments_are_fixed_and_version_is_validated() {
         "--version",
         "v99.1.2",
         "--repo",
-        "ybakiame/multi-proxy-panel",
+        "ybakiame/lanpath",
         "--status-file",
         "data/hub-update.json",
     ];

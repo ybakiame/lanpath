@@ -1,20 +1,11 @@
 //! Unit tests for ops modules.
 
 #[test]
-fn build_download_url_latest() {
-    let url = super::build_download_url("owner/repo", "latest", "asset.tar.gz");
-    assert_eq!(
-        url,
-        "https://github.com/owner/repo/releases/latest/download/asset.tar.gz"
-    );
-}
-
-#[test]
 fn build_download_url_tagged() {
     let url = super::build_download_url("owner/repo", "v1.2.3", "asset.tar.gz");
     assert_eq!(
         url,
-        "https://github.com/owner/repo/releases/download/v1.2.3/asset.tar.gz"
+        "https://github.com/owner/repo/releases/download/panel%2Fv1.2.3/asset.tar.gz"
     );
 }
 
@@ -23,7 +14,7 @@ fn build_download_url_tagged_no_v() {
     let url = super::build_download_url("owner/repo", "1.2.3", "asset.tar.gz");
     assert_eq!(
         url,
-        "https://github.com/owner/repo/releases/download/v1.2.3/asset.tar.gz"
+        "https://github.com/owner/repo/releases/download/panel%2Fv1.2.3/asset.tar.gz"
     );
 }
 

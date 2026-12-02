@@ -67,12 +67,7 @@ impl GitHubReleaseClient {
     /// Return a non-draft release by tag, accepting tags with or without `v`.
     /// Explicit prereleases are allowed for CLI testing; latest_stable remains stable-only.
     pub async fn by_tag(&self, tag: &str) -> PanelResult<Release> {
-        parse_version(tag)?;
-        let tag = if tag.starts_with('v') {
-            tag.to_string()
-        } else {
-            format!("v{tag}")
-        };
+        let tag = format!("panel%2Fv{}", parse_version(tag)?);
         let url = format!("{}/repos/{}/releases/tags/{tag}", self.api_base, self.repo);
         let response: ReleaseResponse = self.get_json(&url).await?;
         if response.draft {
@@ -101,6 +96,7 @@ impl GitHubReleaseClient {
 
 /// Parse a version, accepting the optional release-tag `v` prefix.
 pub fn parse_version(value: &str) -> PanelResult<Version> {
+    let value = value.strip_prefix("panel/").unwrap_or(value);
     let normalized = value.strip_prefix('v').unwrap_or(value);
     Version::parse(normalized).map_err(|error| {
         PanelError::Validation(format!("invalid semantic version '{value}': {error}"))
@@ -159,7 +155,9 @@ impl TryFrom<ReleaseResponse> for Release {
 fn select_latest_stable(responses: Vec<ReleaseResponse>) -> PanelResult<Release> {
     responses
         .into_iter()
-        .filter(|response| !response.draft && !response.prerelease)
+        .filter(|response| {
+            response.tag_name.starts_with("panel/v") && !response.draft && !response.prerelease
+        })
         .map(Release::try_from)
         .collect::<PanelResult<Vec<_>>>()?
         .into_iter()
@@ -184,9 +182,10 @@ mod tests {
     #[test]
     fn latest_stable_excludes_prereleases() {
         let release = select_latest_stable(vec![
-            response("v1.2.0", false),
-            response("v2.0.0-rc.1", true),
-            response("v1.3.0", false),
+            response("panel/v1.2.0", false),
+            response("v9.0.0", false),
+            response("panel/v2.0.0-rc.1", true),
+            response("panel/v1.3.0", false),
         ])
         .unwrap();
         assert_eq!(release.version, Version::new(1, 3, 0));

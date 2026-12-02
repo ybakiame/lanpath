@@ -16,7 +16,7 @@
 
 ## Lanpath Panel 服务端
 
-[Lanpath Panel](services/panel/README.md) 提供节点管理、订阅及流量统计，由 Hub、Agent 和 Web 管理面板组成。它在独立 Cargo workspace 中构建和版本化，使用 Linux 二进制与 systemd 部署。面板制品由独立的 `panel/v*` 标签触发，并发布到现有 Lanpath Panel 发布仓库。
+[Lanpath Panel](services/panel/README.md) 提供节点管理、订阅及流量统计，由 Hub、Agent 和 Web 管理面板组成。它在独立 Cargo workspace 中构建和版本化，使用 Linux 二进制与 systemd 部署。面板制品由独立的 `panel/v*` 标签触发，并发布到Lanpath 仓库。
 
 ## 便携模式
 

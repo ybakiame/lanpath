@@ -181,7 +181,7 @@ fn parse_ips(value: Option<&str>) -> Option<HashSet<IpAddr>> {
 }
 
 fn default_release_repo() -> String {
-    "ybakiame/multi-proxy-panel".to_owned()
+    "ybakiame/lanpath".to_owned()
 }
 
 fn validate_jwt_secret(secret: &str) -> Result<(), String> {

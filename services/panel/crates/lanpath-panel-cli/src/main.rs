@@ -81,7 +81,7 @@ enum Commands {
     CheckUpdate {
         /// Component to check: hub, agent, or cli (all if omitted)
         component: Option<String>,
-        #[arg(long, default_value = "ybakiame/multi-proxy-panel")]
+        #[arg(long, default_value = "ybakiame/lanpath")]
         repo: String,
         /// Emit a machine-readable JSON array
         #[arg(long)]
@@ -93,7 +93,7 @@ enum Commands {
         component: String,
         #[arg(long, default_value = "latest")]
         version: String,
-        #[arg(long, default_value = "ybakiame/multi-proxy-panel")]
+        #[arg(long, default_value = "ybakiame/lanpath")]
         repo: String,
         /// Atomically write running/succeeded/failed/rolled_back JSON status
         #[arg(long)]
@@ -138,7 +138,7 @@ enum InstallTarget {
     Hub {
         #[arg(long, default_value = "latest")]
         version: String,
-        #[arg(long, default_value = "ybakiame/multi-proxy-panel")]
+        #[arg(long, default_value = "ybakiame/lanpath")]
         repo: String,
     },
     /// Install the Agent
@@ -153,7 +153,7 @@ enum InstallTarget {
         name: Option<String>,
         #[arg(long, default_value = "latest")]
         version: String,
-        #[arg(long, default_value = "ybakiame/multi-proxy-panel")]
+        #[arg(long, default_value = "ybakiame/lanpath")]
         repo: String,
     },
 }

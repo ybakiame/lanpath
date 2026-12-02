@@ -108,7 +108,7 @@ log "检测到架构: $ARCH"
 # 3. Resolve repository
 # ---------------------------------------------------------------------------
 if [[ "$REPO" == *"__"* ]]; then
-    REPO="ybakiame/multi-proxy-panel"
+    REPO="ybakiame/lanpath"
     log "使用默认仓库: $REPO"
 fi
 
@@ -116,10 +116,19 @@ fi
 # 4. Compute download URLs
 # ---------------------------------------------------------------------------
 if [[ "$VERSION" == "latest" ]]; then
-    DOWNLOAD_BASE="https://github.com/${REPO}/releases/latest/download"
-else
-    DOWNLOAD_BASE="https://github.com/${REPO}/releases/download/${VERSION}"
+    command -v python3 >/dev/null || { log_error "自动选择稳定版需要 python3，或用 --version 指定版本"; exit 1; }
+    VERSION=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases?per_page=100" | python3 -c '
+import json, re, sys
+tags = [r["tag_name"] for r in json.load(sys.stdin) if not r["draft"] and not r["prerelease"] and re.fullmatch(r"panel/v[0-9]+\.[0-9]+\.[0-9]+", r["tag_name"])]
+if not tags:
+    sys.exit("未找到 Lanpath Panel 稳定版本，请使用 --version")
+print(max(tags, key=lambda tag: tuple(map(int, tag[7:].split(".")))))
+')
 fi
+PANEL_VERSION=${VERSION#panel/}
+PANEL_VERSION=${PANEL_VERSION#v}
+[[ "$PANEL_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { log_error "无效的 Lanpath Panel 版本"; exit 1; }
+DOWNLOAD_BASE="https://github.com/${REPO}/releases/download/panel%2Fv${PANEL_VERSION}"
 
 CLI_TARBALL="lanpath-panel-cli-linux-${ARCH}.tar.gz"
 SHA256_FILE="SHA256SUMS"

@@ -12,6 +12,8 @@
 
 ## [Unreleased]
 
+- 面板制品与更新源迁至 Lanpath 仓库，更新检测按 `panel/v*` 独立选择稳定版。
+
 - 生产 CLI、systemd 单元和 Linux 制品采用 `lanpath-panel` 命名，沿用配置与数据路径。
 
 - 服务端更名为 Lanpath Panel，Web 管理面板采用 Lanpath 品牌图标。

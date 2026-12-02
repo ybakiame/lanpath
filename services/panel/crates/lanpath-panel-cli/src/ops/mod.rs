@@ -38,22 +38,8 @@ pub const HUB_UNIT: &str = include_str!("../../../../deploy/lanpath-panel-hub.se
 
 /// Build the download URL for a release asset.
 pub fn build_download_url(repo: &str, version: &str, asset: &str) -> String {
-    if version == "latest" {
-        format!(
-            "https://github.com/{}/releases/latest/download/{}",
-            repo, asset
-        )
-    } else {
-        let tag = if version.starts_with('v') {
-            version.to_string()
-        } else {
-            format!("v{}", version)
-        };
-        format!(
-            "https://github.com/{}/releases/download/{}/{}",
-            repo, tag, asset
-        )
-    }
+    let version = version.trim_start_matches("panel/").trim_start_matches('v');
+    format!("https://github.com/{repo}/releases/download/panel%2Fv{version}/{asset}")
 }
 
 // ---------------------------------------------------------------------------

@@ -128,7 +128,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.ref_type == 'tag'
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -147,14 +147,14 @@ jobs:
 
       - name: Publish ProxyPanel binaries
         env:
-          GH_TOKEN: ${{ secrets.LANPATH_PANEL_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           PANEL_REF: ${{ github.ref_name }}
           SOURCE_COMMIT: ${{ github.sha }}
         run: |
-          tag=${PANEL_REF#panel/}
+          tag=$PANEL_REF
           flags=()
           if [[ "$tag" == *-* ]]; then
             flags+=(--prerelease)
           fi
-          gh release create "$tag" dist/* --repo ybakiame/multi-proxy-panel \
+          gh release create "$tag" dist/* --repo "${GITHUB_REPOSITORY}" --verify-tag --latest=false \
             --title "Lanpath Panel $tag" --notes "Built from Lanpath commit $SOURCE_COMMIT." "${flags[@]}"

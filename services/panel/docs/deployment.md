@@ -268,7 +268,7 @@ Hub 提供公开端点 `/install.sh` 与 `/install-hub.sh` 伺服 bootstrap 脚�
 |--------|----------|------|
 | `public_http_url` | `PROXYPANEL_PUBLIC_HTTP_URL` | Hub 对外 HTTP 地址，用于生成安装脚本 URL |
 | `public_grpc_url` | `PROXYPANEL_PUBLIC_GRPC_URL` | Hub 对外 gRPC 地址，用于 Agent 连接 |
-| `release_repo` | `PROXYPANEL_RELEASE_REPO` | GitHub 仓库地址，默认 `ybakiame/multi-proxy-panel` |
+| `release_repo` | `PROXYPANEL_RELEASE_REPO` | GitHub 仓库地址，默认 `ybakiame/lanpath` |
 
 ### 面板生成安装指令
 
@@ -308,7 +308,7 @@ curl -fsSL https://raw.githubusercontent.com/ybakiame/lanpath/main/services/pane
 | `--agent-id <uuid>` | ❌ | 节点 UUID（面板生成时会自动填入） |
 | `--name <name>` | ❌ | 节点显示名，默认取 `hostname` |
 | `--version <ver>` | ❌ | 版本，默认 `latest` |
-| `--repo <owner/repo>` | ❌ | GitHub 仓库，默认 `ybakiame/multi-proxy-panel` |
+| `--repo <owner/repo>` | ❌ | GitHub 仓库，默认 `ybakiame/lanpath` |
 | `--uninstall` | ❌ | 卸载服务（保留数据） |
 | `--purge` | ❌ | 配合 `--uninstall` 删除数据与配置 |
 | `-h, --help` | ❌ | 显示帮助 |

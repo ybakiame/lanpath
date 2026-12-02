@@ -6,7 +6,7 @@ Lanpath 使用 [SemVer 2.0.0](https://semver.org/lang/zh-CN/)。当前处于 `0.
 
 同一候选目标的下一次交付递增 `rc.N`，例如 `0.2.1-rc.1` → `0.2.1-rc.2`；切换下一修订目标使用 `0.2.2-rc.1`。候选目标达到发布条件后去掉后缀为 `0.2.1`，同时调整版本脚本中的阶段约束。`rc.2` 小于 `rc.10`，所有候选版均小于同一目标的正式版；不按字符串排序版本。
 
-Lanpath Panel 在 `services/panel` 使用独立的 Cargo 版本和发布标签 `panel/v版本`。面板标签只触发面板构建与发布，生产端以裸 `v版本` 从原 Lanpath Panel 发布仓库获取制品。
+Lanpath Panel 在 `services/panel` 使用独立的 Cargo 版本和发布标签 `panel/v版本`。面板标签只触发面板构建与发布，生产端从 Lanpath 仓库按 `panel/v版本` 获取制品。
 
 ## 更新与检查
 
