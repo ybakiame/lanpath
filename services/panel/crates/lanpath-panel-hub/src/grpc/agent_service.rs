@@ -14,8 +14,8 @@ use lanpath_panel_proto::{
 #[cfg(test)]
 use lanpath_panel_proto::RegisterRequest;
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
-use std::pin::Pin;
 use std::sync::Arc;
+use std::{collections::HashSet, net::IpAddr, pin::Pin};
 use tokio::sync::mpsc;
 use tokio_stream::{Stream, StreamExt};
 use tonic::{Request, Response, Status, Streaming};
@@ -30,6 +30,52 @@ mod register;
 use logs::handle_logs;
 
 use register::handle_register;
+
+/// Use the address appended by a trusted reverse proxy. Earlier entries
+/// can come from the caller, so only the last hop is eligible.
+fn agent_peer_ip<T>(request: &Request<T>, trusted: Option<&HashSet<IpAddr>>) -> Option<IpAddr> {
+    let peer = request.remote_addr()?.ip();
+    if !trusted.is_some_and(|ips| ips.contains(&peer)) {
+        return Some(peer);
+    }
+    let forwarded = request
+        .metadata()
+        .get_all("x-forwarded-for")
+        .iter()
+        .last()
+        .and_then(|value| value.to_str().ok())
+        .and_then(|chain| chain.rsplit(',').next())
+        .and_then(|ip| ip.trim().parse::<IpAddr>().ok())
+        .filter(|ip| !ip.is_loopback() && !ip.is_unspecified());
+    forwarded.or(Some(peer))
+}
+
+#[cfg(test)]
+#[test]
+fn agent_peer_uses_only_address_appended_by_trusted_proxy() {
+    use tonic::transport::server::TcpConnectInfo;
+
+    let mut request = Request::new(());
+    let peer = "127.0.0.1:8080".parse::<std::net::SocketAddr>().unwrap();
+    request.extensions_mut().insert(TcpConnectInfo {
+        local_addr: None,
+        remote_addr: Some(peer),
+    });
+    request.metadata_mut().append(
+        "x-forwarded-for",
+        "192.0.2.10, 198.51.100.20".parse().unwrap(),
+    );
+    assert_eq!(agent_peer_ip(&request, None), Some(peer.ip()));
+    let trusted = HashSet::from([peer.ip()]);
+    assert_eq!(
+        agent_peer_ip(&request, Some(&trusted)),
+        Some("198.51.100.20".parse().unwrap())
+    );
+    request
+        .metadata_mut()
+        .append("x-forwarded-for", "invalid".parse().unwrap());
+    assert_eq!(agent_peer_ip(&request, Some(&trusted)), Some(peer.ip()));
+}
 
 /// gRPC service implementation for Hub-Agent communication.
 pub struct HubAgentService {
@@ -81,8 +127,8 @@ impl HubAgent for HubAgentService {
         &self,
         request: Request<Streaming<AgentMessage>>,
     ) -> Result<Response<Self::StreamStream>, Status> {
-        // Capture peer address before consuming the request.
-        let remote_addr = request.remote_addr().map(|a| a.ip().to_string());
+        let remote_addr = agent_peer_ip(&request, self.state.config.trusted_proxy_ips.as_ref())
+            .map(|ip| ip.to_string());
         let mut inbound = request.into_inner();
         let state = self.state.clone();
 

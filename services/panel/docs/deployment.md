@@ -100,6 +100,8 @@ curl -i -X POST 'https://grpc.example.com/proxypanel.HubAgent/Stream' \
   -H 'content-type: application/grpc' -H 'te: trailers' --data-binary ''
 ```
 
+使用反向代理承载 gRPC 时，在 Hub 的 `trusted_proxy_ips` 中填写与 Hub 直接相连的代理地址（同机 Caddy 通常是 `127.0.0.1,::1`）。Hub 在 Agent 注册认证成功后读取代理追加的 `X-Forwarded-For` 最后一项，用它更新节点 IP。手动设置的节点域名仍独立于 IP。
+
 响应头应为 `content-type: application/grpc`，不应是 `text/html` 或 Cloudflare 403 页面。标准版 Caddy 没有内置 `rate_limit` 指令；限流应在网关、CDN 或配套的访问控制层实现。
 
 ---
