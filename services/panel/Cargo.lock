@@ -2193,7 +2193,7 @@ dependencies = [
 
 [[package]]
 name = "lanpath-panel-agent"
-version = "0.5.0-rc.6"
+version = "0.5.0-rc.7"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2219,7 +2219,7 @@ dependencies = [
 
 [[package]]
 name = "lanpath-panel-cli"
-version = "0.5.0-rc.6"
+version = "0.5.0-rc.7"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2242,7 +2242,7 @@ dependencies = [
 
 [[package]]
 name = "lanpath-panel-common"
-version = "0.5.0-rc.6"
+version = "0.5.0-rc.7"
 dependencies = [
  "argon2",
  "base64",
@@ -2270,7 +2270,7 @@ dependencies = [
 
 [[package]]
 name = "lanpath-panel-config"
-version = "0.5.0-rc.6"
+version = "0.5.0-rc.7"
 dependencies = [
  "jsonschema",
  "lanpath-panel-common",
@@ -2284,7 +2284,7 @@ dependencies = [
 
 [[package]]
 name = "lanpath-panel-core"
-version = "0.5.0-rc.6"
+version = "0.5.0-rc.7"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2306,7 +2306,7 @@ dependencies = [
 
 [[package]]
 name = "lanpath-panel-db"
-version = "0.5.0-rc.6"
+version = "0.5.0-rc.7"
 dependencies = [
  "chrono",
  "lanpath-panel-common",
@@ -2322,7 +2322,7 @@ dependencies = [
 
 [[package]]
 name = "lanpath-panel-hub"
-version = "0.5.0-rc.6"
+version = "0.5.0-rc.7"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2368,7 +2368,7 @@ dependencies = [
 
 [[package]]
 name = "lanpath-panel-proto"
-version = "0.5.0-rc.6"
+version = "0.5.0-rc.7"
 dependencies = [
  "prost",
  "prost-types",
@@ -2378,7 +2378,7 @@ dependencies = [
 
 [[package]]
 name = "lanpath-panel-subscription"
-version = "0.5.0-rc.6"
+version = "0.5.0-rc.7"
 dependencies = [
  "base64",
  "lanpath-panel-common",
