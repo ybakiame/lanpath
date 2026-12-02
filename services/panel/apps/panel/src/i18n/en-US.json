@@ -331,7 +331,9 @@
     "node": "Node",
     "protocol": "Protocol",
     "overrideSettings": "Override Settings (JSON)",
-    "tlsOverride": "TLS Override"
+    "tlsOverride": "TLS Override",
+    "useCaddyCertificatePaths": "Fill in local Caddy certificate paths",
+    "caddyCertificateHint": "Sync the Caddy certificate chain and private key to the paths below and give this node’s Agent service account read access."
   },
   "hosts": {
     "title": "Inbound Hosts",

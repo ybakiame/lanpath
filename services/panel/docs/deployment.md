@@ -108,13 +108,13 @@ curl -i -X POST 'https://grpc.example.com/proxypanel.HubAgent/Stream' \
 
 托管证书由绑定节点的 Agent 签发和续期，并写入其数据目录下的 `certs/`。Hub 同机 Agent 也可以使用此模式。签发使用 HTTP-01，证书域名须指向该节点，外网须能访问 TCP 80，且 Agent 必须能绑定本机 TCP 80。若 Caddy 已占用该端口，Agent 的托管签发会发生监听冲突。
 
-如果这台机器由 Caddy 管理证书，请在 AnyTLS 的节点绑定中选择证书文件方式，分别填写 PEM 完整证书链和私钥的绝对路径，路径以运行 sing-box 的机器为准。用部署侧的续期同步任务将匹配的证书和私钥发布到专用目录，每次续期先校验新文件再替换。给 Agent 服务账户所需的目录遍历和文件读取权限即可，保留 Caddy 存储目录的原有权限。
+如果这台机器由 Caddy 管理证书，请在 AnyTLS 的节点绑定中选择证书文件方式，点击「填入同机 Caddy 证书路径」可预填 `/etc/proxy-panel/agent-tls/fullchain.pem` 和 `/etc/proxy-panel/agent-tls/privkey.pem`。可按部署情况编辑两条绝对路径，路径以运行 sing-box 的机器为准。用部署侧的续期同步任务将匹配的证书和私钥发布到专用目录，每次续期先校验新文件再替换。给 Agent 服务账户所需的目录遍历和文件读取权限即可，保留 Caddy 存储目录的原有权限。
 
 以默认 systemd 服务账户检查两条实际配置路径：
 
 ```bash
-sudo -u proxypanel test -r /path/to/agent-tls/fullchain.pem
-sudo -u proxypanel test -r /path/to/agent-tls/privkey.pem
+sudo -u proxypanel test -r /etc/proxy-panel/agent-tls/fullchain.pem
+sudo -u proxypanel test -r /etc/proxy-panel/agent-tls/privkey.pem
 ```
 
 保存并推送绑定后，确认 sing-box 已监听该绑定的 TCP 端口，再用匹配证书的域名作为 SNI 验证客户端连接。AnyTLS 的连接应直达该端口或经四层 TCP 转发，Caddy 的 HTTP 反向代理用于面板和 gRPC 等 HTTP 流量。

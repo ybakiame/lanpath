@@ -331,7 +331,9 @@
     "node": "节点",
     "protocol": "协议",
     "overrideSettings": "覆盖设置（JSON）",
-    "tlsOverride": "TLS 覆盖配置"
+    "tlsOverride": "TLS 覆盖配置",
+    "useCaddyCertificatePaths": "填入同机 Caddy 证书路径",
+    "caddyCertificateHint": "先将 Caddy 证书链和私钥同步到下方路径，并确保该节点的 Agent 服务账户可读取。"
   },
   "hosts": {
     "title": "入站主机",

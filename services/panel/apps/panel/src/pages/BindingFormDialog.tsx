@@ -95,6 +95,22 @@ export function BindingFormDialog({
         )}
         {form.tls_type === "certificate" && (
           <>
+            <div className="space-y-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  onFormChange({
+                    tls_cert_file: "/etc/proxy-panel/agent-tls/fullchain.pem",
+                    tls_key_file: "/etc/proxy-panel/agent-tls/privkey.pem",
+                  })
+                }
+              >
+                {t("bindings.useCaddyCertificatePaths")}
+              </Button>
+              <p className="text-xs text-muted-foreground">{t("bindings.caddyCertificateHint")}</p>
+            </div>
             <FormInput
               label={t("protocols.tlsCertFile")}
               value={form.tls_cert_file}
@@ -127,7 +143,7 @@ export function BindingFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t(isEdit ? "bindings.editTitle" : "bindings.createTitle")}</DialogTitle>
         </DialogHeader>
