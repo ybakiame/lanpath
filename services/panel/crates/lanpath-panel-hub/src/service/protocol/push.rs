@@ -2,7 +2,7 @@ use lanpath_panel_common::{CoreType, PanelResult};
 use lanpath_panel_db::entities::{
     core_version, node_binding, node_pending_update, protocol_config,
 };
-use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
+use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use std::collections::HashSet;
 use uuid::Uuid;
 
@@ -118,36 +118,34 @@ pub const UPDATE_TYPE_CORE: &str = "core";
 
 /// Mark (node, core) pairs as having a pending update (upsert by node+core).
 pub async fn mark_pending(
-    db: &DatabaseConnection,
+    db: &impl ConnectionTrait,
     node_ids: impl IntoIterator<Item = Uuid>,
     core_type: CoreType,
     update_type: &str,
 ) -> PanelResult<()> {
+    use node_pending_update::Column;
+    use sea_orm::sea_query::OnConflict;
+
     let now = chrono::Utc::now().into();
-    let core_type_str = core_type.to_string();
+    let core_type = core_type.to_string();
 
     for node_id in node_ids {
-        let existing = node_pending_update::Entity::find()
-            .filter(node_pending_update::Column::NodeId.eq(node_id))
-            .filter(node_pending_update::Column::CoreType.eq(&core_type_str))
-            .one(db)
-            .await?;
-
-        if let Some(row) = existing {
-            let mut active: node_pending_update::ActiveModel = row.into();
-            active.update_type = Set(update_type.to_string());
-            active.updated_at = Set(now);
-            active.update(db).await?;
-        } else {
-            let active = node_pending_update::ActiveModel {
-                id: Set(Uuid::new_v4()),
-                node_id: Set(node_id),
-                core_type: Set(core_type_str.clone()),
-                update_type: Set(update_type.to_string()),
-                updated_at: Set(now),
-            };
-            active.insert(db).await?;
+        let mut conflict = OnConflict::columns([Column::NodeId, Column::CoreType]);
+        conflict.update_column(Column::UpdatedAt);
+        // A config change must keep a queued core upgrade visible.
+        if update_type == UPDATE_TYPE_CORE {
+            conflict.update_column(Column::UpdateType);
         }
+        node_pending_update::Entity::insert(node_pending_update::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            node_id: Set(node_id),
+            core_type: Set(core_type.clone()),
+            update_type: Set(update_type.to_string()),
+            updated_at: Set(now),
+        })
+        .on_conflict(conflict)
+        .exec_without_returning(db)
+        .await?;
     }
 
     Ok(())

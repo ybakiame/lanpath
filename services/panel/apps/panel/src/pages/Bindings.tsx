@@ -98,6 +98,7 @@ export function Bindings() {
       setCreateOpen(false);
       resetForm();
       queryClient.invalidateQueries({ queryKey: [bindingsQueryKey] });
+      queryClient.invalidateQueries({ queryKey: ["pending-updates"] });
     },
   });
 
@@ -109,6 +110,7 @@ export function Bindings() {
     onSuccess: () => {
       setEditBinding(null);
       queryClient.invalidateQueries({ queryKey: [bindingsQueryKey] });
+      queryClient.invalidateQueries({ queryKey: ["pending-updates"] });
     },
   });
 
@@ -117,6 +119,7 @@ export function Bindings() {
     onSuccess: () => {
       setDeleteBindingId(null);
       queryClient.invalidateQueries({ queryKey: [bindingsQueryKey] });
+      queryClient.invalidateQueries({ queryKey: ["pending-updates"] });
     },
   });
 

@@ -248,6 +248,105 @@ async fn nodes_crud_lifecycle() {
 }
 
 #[tokio::test]
+async fn active_binding_changes_mark_the_node_pending() {
+    use crate::service::protocol::{UPDATE_TYPE_CORE, clear_pending, mark_pending};
+    use lanpath_panel_common::CoreType;
+
+    let (app, state, key) = bootstrap_app().await;
+    let request =
+        |method: &str, url: &str, body| app.clone().oneshot(api_request(method, url, &key, body));
+    let node = response_json(
+        request(
+            "POST",
+            "/api/v1/nodes",
+            Some(json!({"name":"binding-node"})),
+        )
+        .await
+        .unwrap(),
+    )
+    .await;
+    let node_id: Uuid = node["data"]["id"].as_str().unwrap().parse().unwrap();
+    let protocol = response_json(
+        request(
+            "POST",
+            "/api/v1/protocols",
+            Some(json!({
+                "name":"binding-protocol", "protocol_type":"vless_reality",
+                "core_type":"sing-box", "listen_port":10443
+            })),
+        )
+        .await
+        .unwrap(),
+    )
+    .await;
+    let config_id = protocol["data"]["id"].as_str().unwrap();
+    let binding = response_json(
+        request(
+            "POST",
+            "/api/v1/bindings",
+            Some(json!({
+                "node_id":node_id, "protocol_config_id":config_id
+            })),
+        )
+        .await
+        .unwrap(),
+    )
+    .await;
+    let id = binding["data"]["id"].as_str().unwrap();
+    let url = format!("/api/v1/bindings/{id}");
+    let pending = || request("GET", "/api/v1/nodes/pending-updates", None);
+    let list = response_json(pending().await.unwrap()).await;
+    assert_eq!(list["data"]["pending"][0]["node_id"], json!(node_id));
+    assert_eq!(list["data"]["pending"][0]["update_type"], "config");
+
+    clear_pending(&state.db, node_id, CoreType::SingBox)
+        .await
+        .unwrap();
+    let unchanged = request("PUT", &url, Some(json!({"is_active":true})))
+        .await
+        .unwrap();
+    assert_eq!(unchanged.status(), StatusCode::OK);
+    let list = response_json(pending().await.unwrap()).await;
+    assert_eq!(list["data"]["pending"], json!([]));
+
+    let edited = request(
+        "PUT",
+        &url,
+        Some(json!({
+            "override_settings":{"flow":"xtls-rprx-vision"}
+        })),
+    )
+    .await
+    .unwrap();
+    assert_eq!(edited.status(), StatusCode::OK);
+    let list = response_json(pending().await.unwrap()).await;
+    assert_eq!(list["data"]["pending"][0]["update_type"], "config");
+
+    mark_pending(&state.db, [node_id], CoreType::SingBox, UPDATE_TYPE_CORE)
+        .await
+        .unwrap();
+    let disabled = request("PUT", &url, Some(json!({"is_active":false})))
+        .await
+        .unwrap();
+    assert_eq!(disabled.status(), StatusCode::OK);
+    let list = response_json(pending().await.unwrap()).await;
+    assert_eq!(list["data"]["pending"].as_array().unwrap().len(), 1);
+    assert_eq!(list["data"]["pending"][0]["update_type"], "core");
+
+    let enabled = request("PUT", &url, Some(json!({"is_active":true})))
+        .await
+        .unwrap();
+    assert_eq!(enabled.status(), StatusCode::OK);
+    clear_pending(&state.db, node_id, CoreType::SingBox)
+        .await
+        .unwrap();
+    let deleted = request("DELETE", &url, None).await.unwrap();
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    let list = response_json(pending().await.unwrap()).await;
+    assert_eq!(list["data"]["pending"][0]["update_type"], "config");
+}
+
+#[tokio::test]
 async fn protocols_crud_with_validation() {
     let (app, _state, key) = bootstrap_app().await;
 

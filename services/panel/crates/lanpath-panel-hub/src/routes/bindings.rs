@@ -7,13 +7,25 @@ use lanpath_panel_db::entities::{
 };
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QuerySelect, Set,
+    TransactionTrait,
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::response::{ApiError, ApiResponse, ApiResult, PaginatedResponse, PaginatedResult};
+use crate::service::protocol::{UPDATE_TYPE_CONFIG, mark_pending};
 use crate::state::AppState;
+use lanpath_panel_common::CoreType;
+
+async fn mark_binding_pending(
+    tx: &sea_orm::DatabaseTransaction,
+    node_id: Uuid,
+) -> Result<(), ApiError> {
+    mark_pending(tx, [node_id], CoreType::SingBox, UPDATE_TYPE_CONFIG)
+        .await
+        .map_err(|error| ApiError::from(anyhow::Error::from(error)))
+}
 
 async fn get_binding_group_ids(
     db: &sea_orm::DatabaseConnection,
@@ -181,7 +193,12 @@ pub async fn create_binding(
         created_at: Set(chrono::Utc::now().into()),
     };
 
-    let inserted = active.insert(&state.db).await.map_err(ApiError::from)?;
+    let tx = state.db.begin().await.map_err(ApiError::from)?;
+    let inserted = active.insert(&tx).await.map_err(ApiError::from)?;
+    if inserted.is_active {
+        mark_binding_pending(&tx, inserted.node_id).await?;
+    }
+    tx.commit().await.map_err(ApiError::from)?;
 
     Ok(ApiResponse::new(binding_to_json(inserted, Vec::new())))
 }
@@ -197,8 +214,9 @@ pub async fn update_binding(
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateBindingPayload>,
 ) -> ApiResult<Value> {
+    let tx = state.db.begin().await.map_err(ApiError::from)?;
     let binding = node_binding::Entity::find_by_id(id)
-        .one(&state.db)
+        .one(&tx)
         .await
         .map_err(ApiError::from)?
         .ok_or_else(|| ApiError::not_found("binding not found"))?;
@@ -219,7 +237,13 @@ pub async fn update_binding(
         active.override_settings = Set(payload.override_settings);
     }
 
-    let updated = active.update(&state.db).await.map_err(ApiError::from)?;
+    let updated = active.update(&tx).await.map_err(ApiError::from)?;
+    if updated.is_active != binding.is_active
+        || (updated.is_active && updated.override_settings != binding.override_settings)
+    {
+        mark_binding_pending(&tx, updated.node_id).await?;
+    }
+    tx.commit().await.map_err(ApiError::from)?;
     let group_ids = get_binding_group_ids(&state.db, updated.id)
         .await
         .map_err(ApiError::from)?;
@@ -230,19 +254,28 @@ pub async fn delete_binding(
     State(state): State<Arc<AppState>>,
     Path(id): Path<Uuid>,
 ) -> Result<axum::http::StatusCode, ApiError> {
-    let _ = node_binding_group_binding::Entity::delete_many()
-        .filter(node_binding_group_binding::Column::NodeBindingId.eq(id))
-        .exec(&state.db)
-        .await;
+    let tx = state.db.begin().await.map_err(ApiError::from)?;
+    let binding = node_binding::Entity::find_by_id(id)
+        .one(&tx)
+        .await
+        .map_err(ApiError::from)?
+        .ok_or_else(|| ApiError::not_found("binding not found"))?;
 
-    let res = node_binding::Entity::delete_by_id(id)
-        .exec(&state.db)
+    node_binding_group_binding::Entity::delete_many()
+        .filter(node_binding_group_binding::Column::NodeBindingId.eq(id))
+        .exec(&tx)
         .await
         .map_err(ApiError::from)?;
-
+    let res = node_binding::Entity::delete_by_id(id)
+        .exec(&tx)
+        .await
+        .map_err(ApiError::from)?;
     if res.rows_affected == 0 {
-        Err(ApiError::not_found("binding not found"))
-    } else {
-        Ok(axum::http::StatusCode::NO_CONTENT)
+        return Err(ApiError::not_found("binding not found"));
     }
+    if binding.is_active {
+        mark_binding_pending(&tx, binding.node_id).await?;
+    }
+    tx.commit().await.map_err(ApiError::from)?;
+    Ok(axum::http::StatusCode::NO_CONTENT)
 }

@@ -12,6 +12,8 @@
 
 ## [Unreleased]
 
+- 新增、修改或删除生效的节点绑定时标记配置待推送。
+
 - 面板制品与更新源迁至 Lanpath 仓库，更新检测按 `panel/v*` 独立选择稳定版。
 
 - 生产 CLI、systemd 单元和 Linux 制品采用 `lanpath-panel` 命名，沿用配置与数据路径。
