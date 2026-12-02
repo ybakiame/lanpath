@@ -1,0 +1,4 @@
+# zip 的压缩依赖使用 vendored 静态库，确保 Agent 构建不依赖宿主机库。
+[env]
+LIBLZMA_NO_PKG_CONFIG = "1"
+BZIP2_NO_PKG_CONFIG = "1"

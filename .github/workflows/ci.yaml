@@ -2,7 +2,13 @@ name: Rust and Mobile CI
 on:
   push:
     branches: [main, dev]
+    paths-ignore:
+      - 'services/proxy-panel/**'
+      - '.github/workflows/proxy-panel-*.yml'
   pull_request:
+    paths-ignore:
+      - 'services/proxy-panel/**'
+      - '.github/workflows/proxy-panel-*.yml'
   workflow_dispatch:
 permissions:
   contents: read

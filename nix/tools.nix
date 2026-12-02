@@ -4,7 +4,7 @@
   # Android 使用项目 Gradle wrapper，不安装全局 Gradle。
   packages = [ (import ./bun.nix { inherit pkgs; }) ] ++ (with pkgs; [
     git curl wget unzip gnumake cmake ninja pkg-config perl python3
-    rustup cargo-ndk go nodejs llvmPackages.libclang clang
+    postgresql protobuf rustup cargo-ndk go nodejs llvmPackages.libclang clang
   ]);
   env.LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
 }

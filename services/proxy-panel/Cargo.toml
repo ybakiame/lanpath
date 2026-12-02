@@ -1,0 +1,112 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/pp-common",
+    "crates/pp-db",
+    "crates/pp-proto",
+    "crates/pp-config",
+    "crates/pp-subscription",
+    "crates/pp-core",
+    "crates/pp-hub",
+    "crates/pp-agent",
+    "crates/pp-cli",
+    # 管理 Web apps/panel 由 Bun workspace 管理，不是 Cargo 成员。
+]
+
+[workspace.package]
+version = "0.5.0-rc.5"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+authors = ["ProxyPanel Contributors"]
+repository = "https://github.com/ybakiame/multi-proxy-panel"
+rust-version = "1.88"
+
+[workspace.dependencies]
+# Async runtime
+tokio = { version = "1.45", features = ["full"] }
+tokio-util = "0.7"
+tokio-stream = "0.1"
+
+# HTTP & web
+axum = { version = "0.8", features = ["macros", "ws", "json"] }
+tower = { version = "0.5", features = ["full"] }
+tower-http = { version = "0.6", features = ["trace", "cors", "auth", "fs"] }
+
+# gRPC
+tonic = { version = "0.13", features = ["transport", "tls-ring", "tls-native-roots"] }
+prost = "0.13"
+prost-types = "0.13"
+
+# Database
+sea-orm = { version = "1.1", features = [
+    "runtime-tokio-rustls",
+    "sqlx-postgres",
+    "sqlx-sqlite",
+    "uuid",
+    "chrono",
+    "with-json",
+    "macros",
+] }
+sea-orm-migration = { version = "1.1", features = [
+    "runtime-tokio-rustls",
+    "sqlx-postgres",
+    "sqlx-sqlite",
+] }
+
+# Serialization & data
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_yaml = "0.9"
+toml = "0.8"
+uuid = { version = "1.16", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+semver = { version = "1.0", features = ["serde"] }
+
+# CLI & config
+clap = { version = "4.5", features = ["derive", "env"] }
+config = "0.15"
+dialoguer = "0.11"
+
+# Utils & observability
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+metrics = "0.24"
+metrics-exporter-prometheus = "0.16"
+thiserror = "2.0"
+anyhow = "1.0"
+# HTTP 客户端统一 rustls，避免依赖宿主机 OpenSSL。
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+sysinfo = "0.34"
+notify = { version = "8.0", default-features = false, features = ["macos_fsevent"] }
+
+# Security
+jsonwebtoken = "9.3"
+argon2 = { version = "0.5", features = ["password-hash"] }
+rustls = "0.23"
+rustls-pemfile = "2"
+sha2 = "0.10"
+rand = "0.9"
+
+# TLS for HTTP
+tokio-rustls = "0.26"
+
+# Template / rendering
+tera = { version = "1.20", default-features = false }
+
+# JSON Schema validation
+jsonschema = "0.26"
+base64 = "0.22"
+url = "2.5"
+qrcode = "0.14"
+futures = "0.3"
+
+# Internal crates
+pp-common = { path = "crates/pp-common" }
+pp-db = { path = "crates/pp-db" }
+pp-proto = { path = "crates/pp-proto" }
+pp-config = { path = "crates/pp-config" }
+pp-subscription = { path = "crates/pp-subscription" }
+pp-core = { path = "crates/pp-core" }
+
+[profile.server-dev]
+inherits = "dev"

@@ -14,6 +14,10 @@
 
 桌面版使用与便携模式说明见 [桌面说明](apps/desktop/README.md)。
 
+## ProxyPanel 服务端
+
+[ProxyPanel](services/proxy-panel/README.md) 提供节点管理、订阅及流量统计，由 Hub、Agent 和 Web 管理面板组成。它在独立 Cargo workspace 中构建和版本化，使用 Linux 二进制与 systemd 部署。面板制品由独立的 `proxy-panel/v*` 标签触发，并发布到现有 ProxyPanel 发布仓库。
+
 ## 便携模式
 
 在程序同级存在且可写入的 `data/` 文件夹时自动启用便携模式：所有配置、订阅、规则、规则集、核心运行文件、日志与界面偏好均保存在同级 `data/` 目录中，退出后可整体移动目录，不依赖终端或快捷方式工作目录。
