@@ -54,7 +54,6 @@ pub async fn build_proxy_nodes(
         if let (Some(cfg), Some(node)) = (config, node_model) {
             let protocol = match cfg.protocol_type.as_str() {
                 "vless_reality" => pp_common::ProtocolType::VlessReality,
-                "vless_xhttp" => pp_common::ProtocolType::VlessXhttp,
                 "hysteria2" => pp_common::ProtocolType::Hysteria2,
                 "anytls" => pp_common::ProtocolType::Anytls,
                 _ => continue,

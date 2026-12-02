@@ -405,7 +405,6 @@ fn parse_protocol_type(s: &str) -> Result<pp_common::ProtocolType, ()> {
     use pp_common::ProtocolType;
     match s {
         "vless_reality" => Ok(ProtocolType::VlessReality),
-        "vless_xhttp" => Ok(ProtocolType::VlessXhttp),
         "hysteria2" => Ok(ProtocolType::Hysteria2),
         "anytls" => Ok(ProtocolType::Anytls),
         _ => Err(()),

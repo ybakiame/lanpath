@@ -25,10 +25,6 @@ impl ConfigBuilder for SingBoxConfigBuilder {
             ProtocolType::VlessReality => build_vless_inbound(settings, tls),
             ProtocolType::Hysteria2 => build_hysteria2_inbound(settings, tls),
             ProtocolType::Anytls => build_anytls_inbound(settings, tls),
-            _ => Err(PanelError::Config(format!(
-                "protocol {:?} not supported by sing-box",
-                protocol
-            ))),
         }
     }
 
@@ -279,17 +275,9 @@ fn build_singbox_transport(network: &str, settings: &Value) -> Value {
                 "service_name": service_name,
             })
         }
-        "httpupgrade" | "xhttp" => {
-            let path = settings
-                .get("path")
-                .and_then(|v| v.as_str())
-                .or_else(|| settings.get("xhttp_path").and_then(|v| v.as_str()))
-                .unwrap_or("/");
-            let host = settings
-                .get("host")
-                .and_then(|v| v.as_str())
-                .or_else(|| settings.get("xhttp_host").and_then(|v| v.as_str()))
-                .unwrap_or("");
+        "httpupgrade" => {
+            let path = settings.get("path").and_then(|v| v.as_str()).unwrap_or("/");
+            let host = settings.get("host").and_then(|v| v.as_str()).unwrap_or("");
             json!({
                 "type": "httpupgrade",
                 "path": path,

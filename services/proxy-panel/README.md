@@ -12,7 +12,7 @@ ProxyPanel 采用 **Hub-Agent** 架构，支持多节点统一管理、协议配
 ### 核心特性
 
 - **节点预生成与状态监控**：在 Hub 创建节点并生成安装指令，Agent 通过心跳保持在线状态
-- **安全协议配置**：VLESS + REALITY、VLESS + XHTTP、Hysteria2、AnyTLS
+- **安全协议配置**：VLESS + REALITY、Hysteria2、AnyTLS
 - **双核心支持**：[sing-box](https://github.com/SagerNet/sing-box) 与 [mihomo](https://github.com/MetaCubeX/mihomo)
 - **订阅与节点导出**：支持常见客户端通过分享连接进行导入
 - **流量与指标**：按入站和用户统计流量，采集 CPU、内存、磁盘、网络与系统负载
@@ -55,7 +55,6 @@ flowchart TB
 | 协议 | sing-box | mihomo | 说明 |
 |------|:--------:|:------:|------|
 | VLESS + REALITY | ✅ | ✅ | REALITY 传输 |
-| VLESS + XHTTP | ❌ | ✅ | XHTTP 传输，当前仅支持 mihomo |
 | Hysteria2 | ✅ | ✅ | 基于 QUIC |
 | AnyTLS | ✅ | ✅ | AnyTLS 协议 |
 

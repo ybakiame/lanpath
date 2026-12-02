@@ -478,7 +478,6 @@
 | 协议 | 允许的核心 |
 |------|-----------|
 | `vless_reality` | `sing-box`, `mihomo` |
-| `vless_xhttp` | `mihomo` |
 | `hysteria2` | `sing-box`, `mihomo` |
 | `anytls` | `sing-box`, `mihomo` |
 

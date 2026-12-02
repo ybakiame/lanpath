@@ -11,7 +11,7 @@ use super::builder::{ConfigBuilder, InboundConfig};
 /// YAML config files). Field names follow mihomo's listener schema:
 /// users are a list for vless but a map for hysteria2/anytls, TLS uses
 /// `certificate`/`private-key`, and vless has no `network` field — the
-/// transport is selected by which sub-field (e.g. `xhttp-config`) is present.
+/// Transport is selected from the listener settings.
 pub struct MihomoConfigBuilder;
 
 impl ConfigBuilder for MihomoConfigBuilder {
@@ -27,7 +27,6 @@ impl ConfigBuilder for MihomoConfigBuilder {
     ) -> PanelResult<Value> {
         match protocol {
             ProtocolType::VlessReality => build_vless_reality_listener(settings),
-            ProtocolType::VlessXhttp => build_vless_xhttp_listener(settings, tls),
             ProtocolType::Hysteria2 => build_hysteria2_listener(settings, tls),
             ProtocolType::Anytls => build_anytls_listener(settings, tls),
         }
@@ -42,7 +41,7 @@ impl ConfigBuilder for MihomoConfigBuilder {
                     let err_msg = e.to_string();
                     if matches!(
                         inbound.protocol,
-                        ProtocolType::VlessXhttp | ProtocolType::Hysteria2 | ProtocolType::Anytls
+                        ProtocolType::Hysteria2 | ProtocolType::Anytls
                     ) && err_msg.contains("TLS")
                     {
                         warn!("skipping mihomo listener {}: {}", inbound.tag, err_msg);
@@ -104,7 +103,7 @@ fn comma_list(value: Option<&str>) -> Vec<String> {
 }
 
 /// vless users are a list of {username, uuid, flow?}; flow applies to
-/// reality (vision) only, not xhttp.
+/// REALITY with the Vision flow.
 fn vless_users(settings: &Value, with_flow: bool) -> Value {
     let default_flow = if with_flow {
         setting_str(settings, &["flow"]).unwrap_or("")
@@ -233,23 +232,6 @@ fn build_vless_reality_listener(settings: &Value) -> PanelResult<Value> {
     Ok(listener)
 }
 
-fn build_vless_xhttp_listener(settings: &Value, tls: Option<&Value>) -> PanelResult<Value> {
-    let mut listener = listener_base(settings, "vless-xhttp-in");
-    listener["type"] = json!("vless");
-    listener["users"] = vless_users(settings, false);
-    apply_cert_tls(&mut listener, tls)?;
-
-    let path = setting_str(settings, &["xhttp_path", "path"]).unwrap_or("/");
-    let host = setting_str(settings, &["xhttp_host", "host"]).unwrap_or("");
-    let mode = setting_str(settings, &["xhttp_mode", "mode"]).unwrap_or("auto");
-    listener["xhttp-config"] = json!({
-        "path": path,
-        "host": host,
-        "mode": mode,
-    });
-    Ok(listener)
-}
-
 fn build_hysteria2_listener(settings: &Value, tls: Option<&Value>) -> PanelResult<Value> {
     let mut listener = listener_base(settings, "hy2-in");
     listener["type"] = json!("hysteria2");
@@ -346,55 +328,6 @@ mod tests {
             err.to_string()
                 .contains("reality_dest and reality_private_key")
         );
-    }
-
-    #[test]
-    fn vless_xhttp_listener_has_xhttp_config_and_cert() {
-        let builder = MihomoConfigBuilder;
-        let settings = json!({
-            "tag": "vless-xhttp-in",
-            "listen": "0.0.0.0",
-            "port": 8443,
-            "clients": [{ "id": "a4a4a4a4-a4a4-a4a4-a4a4-a4a4a4a4a4a4", "email": "bob@example.com" }],
-            "xhttp_path": "/xhttp",
-            "xhttp_host": "cdn.example.com",
-            "xhttp_mode": "auto",
-        });
-        let tls = json!({ "certFile": "/tmp/cert.pem", "keyFile": "/tmp/key.pem" });
-        let listener = builder
-            .build_inbound(ProtocolType::VlessXhttp, &settings, Some(&tls))
-            .unwrap();
-
-        assert_eq!(listener["certificate"], "/tmp/cert.pem");
-        assert_eq!(listener["private-key"], "/tmp/key.pem");
-        assert_eq!(listener["xhttp-config"]["path"], "/xhttp");
-        assert_eq!(listener["xhttp-config"]["host"], "cdn.example.com");
-        assert_eq!(listener["xhttp-config"]["mode"], "auto");
-        assert!(listener["users"][0].get("flow").is_none());
-    }
-
-    #[test]
-    fn vless_xhttp_managed_domain_maps_to_unified_cert_paths() {
-        let builder = MihomoConfigBuilder;
-        let settings = json!({ "tag": "t", "port": 443, "clients": [] });
-        let tls = json!({ "managed_domain": "hy2.example.com" });
-        let listener = builder
-            .build_inbound(ProtocolType::VlessXhttp, &settings, Some(&tls))
-            .unwrap();
-
-        assert_eq!(listener["certificate"], "certs/hy2.example.com.crt");
-        assert_eq!(listener["private-key"], "certs/hy2.example.com.key");
-    }
-
-    #[test]
-    fn vless_xhttp_rejects_acme_domain() {
-        let builder = MihomoConfigBuilder;
-        let settings = json!({ "tag": "t", "port": 443, "clients": [] });
-        let tls = json!({ "domain": "hy2.example.com" });
-        let err = builder
-            .build_inbound(ProtocolType::VlessXhttp, &settings, Some(&tls))
-            .unwrap_err();
-        assert!(err.to_string().contains("managed certificate or certFile"));
     }
 
     #[test]

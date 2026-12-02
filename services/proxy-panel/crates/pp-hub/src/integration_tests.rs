@@ -249,7 +249,7 @@ async fn nodes_crud_lifecycle() {
 async fn protocols_crud_with_validation() {
     let (app, _state, key) = bootstrap_app().await;
 
-    // Create with invalid core/protocol combo
+    // Reject the removed XHTTP protocol
     let bad_response = app
         .clone()
         .oneshot(api_request(

@@ -33,9 +33,6 @@ const defaultForm: ProtocolForm = {
   private_key: "",
   public_key: "",
   short_id: "",
-  path: "/xhttp",
-  host: "",
-  mode: "auto",
   obfs_type: "none",
   obfs_password: "",
   up_mbps: "",
@@ -131,9 +128,6 @@ export function Protocols() {
       private_key: (settings.private_key as string) || "",
       public_key: (settings.public_key as string) || "",
       short_id: (settings.short_id as string) || "",
-      path: (settings.path as string) || "",
-      host: (settings.host as string) || "",
-      mode: (settings.mode as string) || "auto",
       obfs_type: (settings.obfs_type as string) || "none",
       obfs_password: (settings.obfs_password as string) || "",
       up_mbps: settings.up_mbps !== undefined ? String(settings.up_mbps) : "",
@@ -175,13 +169,6 @@ export function Protocols() {
           private_key: form.private_key,
           public_key: form.public_key,
           short_id: form.short_id,
-        };
-      case "vless_xhttp":
-        return {
-          uuid: form.uuid,
-          path: form.path,
-          host: form.host,
-          mode: form.mode,
         };
       case "hysteria2":
         return {

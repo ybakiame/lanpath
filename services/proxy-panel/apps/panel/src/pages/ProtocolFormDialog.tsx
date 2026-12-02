@@ -11,17 +11,16 @@ import {
 } from "../components/ui/dialog";
 import { ProtocolConfig } from "../api/types";
 
-const PROTOCOL_TYPES = ["vless_reality", "vless_xhttp", "hysteria2", "anytls"];
+const PROTOCOL_TYPES = ["vless_reality", "hysteria2", "anytls"];
 
 // Mirrors CoreType::valid_for() in crates/pp-common/src/protocol.rs
 const CORE_PROTOCOLS: Record<string, string[]> = {
   "sing-box": ["vless_reality", "hysteria2", "anytls"],
-  mihomo: ["vless_reality", "vless_xhttp", "hysteria2", "anytls"],
+  mihomo: ["vless_reality", "hysteria2", "anytls"],
 };
 
 const CORE_TYPES = ["sing-box", "mihomo"];
 const FLOW_OPTIONS = ["xtls-rprx-vision"];
-const XHTTP_MODES = ["auto", "stream-one", "stream-up", "packet-up"];
 const OBFS_TYPES = ["none", "salamander"];
 
 const PROTOCOL_DOCS: Record<string, Record<string, string>> = {
@@ -32,7 +31,6 @@ const PROTOCOL_DOCS: Record<string, Record<string, string>> = {
   },
   mihomo: {
     vless_reality: "https://wiki.metacubex.one/en/config/inbound/listeners/vless/",
-    vless_xhttp: "https://wiki.metacubex.one/en/config/inbound/listeners/vless/",
     hysteria2: "https://wiki.metacubex.one/en/config/inbound/listeners/hysteria2/",
     anytls: "https://wiki.metacubex.one/en/config/inbound/listeners/anytls/",
   },
@@ -53,9 +51,6 @@ export interface ProtocolForm {
   private_key: string;
   public_key: string;
   short_id: string;
-  path: string;
-  host: string;
-  mode: string;
   obfs_type: string;
   obfs_password: string;
   up_mbps: string;
@@ -140,42 +135,6 @@ export function ProtocolFormDialog({
               label={t("protocols.shortId")}
               value={form.short_id}
               onChange={(value) => onFormChange({ ...form, short_id: value })}
-            />
-          </>
-        );
-      case "vless_xhttp":
-        return (
-          <>
-            <FormInput
-              label={t("protocols.uuid")}
-              value={form.uuid}
-              onChange={(value) => onFormChange({ ...form, uuid: value })}
-              description={t("protocols.credentialInjected")}
-              isDisabled
-            />
-            <FormInput
-              label={t("protocols.path")}
-              value={form.path}
-              onChange={(value) => onFormChange({ ...form, path: value })}
-              placeholder="/xhttp"
-              description={t("protocols.xhttpPathDescription")}
-            />
-            <FormInput
-              label={t("protocols.host")}
-              value={form.host}
-              onChange={(value) => onFormChange({ ...form, host: value })}
-              placeholder="cdn.example.com"
-              description={t("protocols.xhttpHostDescription")}
-            />
-            <FormSelect
-              label={t("protocols.mode")}
-              value={form.mode}
-              onChange={(value) => onFormChange({ ...form, mode: value })}
-              options={XHTTP_MODES.map((option) => ({
-                id: option,
-                label: option,
-              }))}
-              description={t("protocols.xhttpModeDescription")}
             />
           </>
         );

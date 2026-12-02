@@ -20,8 +20,6 @@ use crate::state::AppState;
 pub enum ProtocolPreset {
     /// VLESS + REALITY + vision flow
     VlessReality,
-    /// VLESS + XHTTP + TLS (mihomo)
-    VlessXhttpTls,
     /// Hysteria2 (sing-box only)
     Hysteria2,
     /// AnyTLS (sing-box only)
@@ -48,13 +46,6 @@ pub fn list_presets() -> Vec<PresetInfo> {
                 .to_string(),
             protocol_type: ProtocolType::VlessReality.to_string(),
             core_type: CoreType::SingBox.to_string(),
-        },
-        PresetInfo {
-            id: "vless_xhttp_tls".to_string(),
-            name: "VLESS + XHTTP + TLS".to_string(),
-            description: "VLESS over XHTTP (HTTPUpgrade), mihomo.".to_string(),
-            protocol_type: ProtocolType::VlessXhttp.to_string(),
-            core_type: CoreType::Mihomo.to_string(),
         },
         PresetInfo {
             id: "hysteria2".to_string(),
@@ -104,23 +95,6 @@ pub fn expand_preset(
                 CoreType::SingBox,
                 settings,
                 None,
-            )
-        }
-        ProtocolPreset::VlessXhttpTls => {
-            let settings = json!({
-                "clients": [],
-                "decryption": "none",
-                "network": "xhttp",
-                "xhttp_path": "/xhttp",
-                "xhttp_host": sni,
-                "xhttp_mode": "auto",
-            });
-            let tls = default_tls_settings(sni);
-            (
-                ProtocolType::VlessXhttp,
-                CoreType::Mihomo,
-                settings,
-                Some(tls),
             )
         }
         ProtocolPreset::Hysteria2 => {
@@ -264,7 +238,6 @@ impl std::str::FromStr for ProtocolPreset {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
             "vless_reality" => Ok(ProtocolPreset::VlessReality),
-            "vless_xhttp_tls" => Ok(ProtocolPreset::VlessXhttpTls),
             "hysteria2" => Ok(ProtocolPreset::Hysteria2),
             "anytls" => Ok(ProtocolPreset::Anytls),
             _ => Err(format!("unknown preset: {}", s)),

@@ -8,7 +8,7 @@ pub fn generate(nodes: &[ProxyNode]) -> PanelResult<String> {
     let mut links = Vec::new();
     for node in nodes {
         let link = match node.protocol {
-            ProtocolType::VlessReality | ProtocolType::VlessXhttp => generate_vless_link(node)?,
+            ProtocolType::VlessReality => generate_vless_link(node)?,
             ProtocolType::Hysteria2 => generate_hysteria2_link(node)?,
             ProtocolType::Anytls => generate_anytls_link(node)?,
         };
@@ -30,14 +30,11 @@ fn generate_vless_link(node: &ProxyNode) -> PanelResult<String> {
         .unwrap_or("");
 
     // Determine network from protocol type or settings
-    let network = match node.protocol {
-        ProtocolType::VlessXhttp => "xhttp",
-        _ => node
-            .settings
-            .get("network")
-            .and_then(|v| v.as_str())
-            .unwrap_or("tcp"),
-    };
+    let network = node
+        .settings
+        .get("network")
+        .and_then(|v| v.as_str())
+        .unwrap_or("tcp");
 
     let mut params = vec![format!("type={}", network)];
 
@@ -60,23 +57,6 @@ fn generate_vless_link(node: &ProxyNode) -> PanelResult<String> {
                 params.push(format!("serviceName={}", urlencoding::encode(service)));
             }
         }
-        "xhttp" => {
-            if let Some(path) = node.settings.get("xhttp_path").and_then(|v| v.as_str()) {
-                params.push(format!("path={}", urlencoding::encode(path)));
-            } else if let Some(path) = node.settings.get("path").and_then(|v| v.as_str()) {
-                params.push(format!("path={}", urlencoding::encode(path)));
-            }
-            if let Some(host) = node.settings.get("xhttp_host").and_then(|v| v.as_str()) {
-                params.push(format!("host={}", urlencoding::encode(host)));
-            } else if let Some(host) = node.settings.get("host").and_then(|v| v.as_str()) {
-                params.push(format!("host={}", urlencoding::encode(host)));
-            }
-            if let Some(mode) = node.settings.get("xhttp_mode").and_then(|v| v.as_str()) {
-                params.push(format!("mode={}", mode));
-            } else if let Some(mode) = node.settings.get("mode").and_then(|v| v.as_str()) {
-                params.push(format!("mode={}", mode));
-            }
-        }
         "kcp" | "mkcp" => {
             if let Some(seed) = node.settings.get("seed").and_then(|v| v.as_str()) {
                 params.push(format!("seed={}", urlencoding::encode(seed)));
@@ -88,61 +68,42 @@ fn generate_vless_link(node: &ProxyNode) -> PanelResult<String> {
         _ => {}
     }
 
-    match node.protocol {
-        ProtocolType::VlessReality => {
-            let public_key = node
-                .settings
-                .get("public_key")
-                .and_then(|v| v.as_str())
-                .ok_or_else(|| PanelError::Subscription("missing REALITY public_key".into()))?;
-            if public_key.is_empty() {
-                return Err(PanelError::Subscription(
-                    "missing REALITY public_key".into(),
-                ));
-            }
-            let server_name =
-                pp_common::settings_helper::first_server_name(&node.settings).unwrap_or_default();
-            let short_id =
-                pp_common::settings_helper::first_short_id(&node.settings).unwrap_or_default();
-            let spider_x = node
-                .settings
-                .get("spider_x")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-            let fingerprint = node
-                .settings
-                .get("fingerprint")
-                .and_then(|v| v.as_str())
-                .unwrap_or("chrome");
-
-            params.push("security=reality".to_string());
-            if !server_name.is_empty() {
-                params.push(format!("sni={}", urlencoding::encode(&server_name)));
-            }
-            params.push(format!("pbk={}", urlencoding::encode(public_key)));
-            if !short_id.is_empty() {
-                params.push(format!("sid={}", urlencoding::encode(&short_id)));
-            }
-            if !spider_x.is_empty() {
-                params.push(format!("spx={}", urlencoding::encode(spider_x)));
-            }
-            params.push(format!("fp={}", fingerprint));
-        }
-        _ => {
-            if node.tls.is_some() {
-                params.push("security=tls".to_string());
-                if let Some(sni) = tls_server_name(node) {
-                    params.push(format!("sni={}", urlencoding::encode(&sni)));
-                }
-                if let Some(fp) = tls_fingerprint(node) {
-                    params.push(format!("fp={}", fp));
-                }
-                if let Some(alpn) = tls_alpn(node) {
-                    params.push(format!("alpn={}", urlencoding::encode(&alpn)));
-                }
-            }
-        }
+    let public_key = node
+        .settings
+        .get("public_key")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| PanelError::Subscription("missing REALITY public_key".into()))?;
+    if public_key.is_empty() {
+        return Err(PanelError::Subscription(
+            "missing REALITY public_key".into(),
+        ));
     }
+    let server_name =
+        pp_common::settings_helper::first_server_name(&node.settings).unwrap_or_default();
+    let short_id = pp_common::settings_helper::first_short_id(&node.settings).unwrap_or_default();
+    let spider_x = node
+        .settings
+        .get("spider_x")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let fingerprint = node
+        .settings
+        .get("fingerprint")
+        .and_then(|v| v.as_str())
+        .unwrap_or("chrome");
+
+    params.push("security=reality".to_string());
+    if !server_name.is_empty() {
+        params.push(format!("sni={}", urlencoding::encode(&server_name)));
+    }
+    params.push(format!("pbk={}", urlencoding::encode(public_key)));
+    if !short_id.is_empty() {
+        params.push(format!("sid={}", urlencoding::encode(&short_id)));
+    }
+    if !spider_x.is_empty() {
+        params.push(format!("spx={}", urlencoding::encode(spider_x)));
+    }
+    params.push(format!("fp={}", fingerprint));
 
     let query = params.join("&");
     Ok(format!(
@@ -171,20 +132,6 @@ fn tls_server_name(node: &ProxyNode) -> Option<String> {
         .or_else(|| {
             node.settings
                 .get("sni")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string())
-        })
-}
-
-fn tls_fingerprint(node: &ProxyNode) -> Option<String> {
-    node.tls
-        .as_ref()
-        .and_then(|t| t.get("fingerprint"))
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string())
-        .or_else(|| {
-            node.settings
-                .get("fingerprint")
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string())
         })

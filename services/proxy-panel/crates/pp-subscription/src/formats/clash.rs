@@ -121,7 +121,7 @@ fn replace_yaml_placeholder(
 
 fn build_proxy(node: &ProxyNode) -> Result<Value, PanelError> {
     match node.protocol {
-        ProtocolType::VlessReality | ProtocolType::VlessXhttp => build_vless_proxy(node),
+        ProtocolType::VlessReality => build_vless_proxy(node),
         ProtocolType::Hysteria2 => build_hysteria2_proxy(node),
         ProtocolType::Anytls => build_anytls_proxy(node),
     }
@@ -136,14 +136,11 @@ fn build_vless_proxy(node: &ProxyNode) -> Result<Value, PanelError> {
         .get("flow")
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    let network = match node.protocol {
-        ProtocolType::VlessXhttp => "xhttp",
-        _ => node
-            .settings
-            .get("network")
-            .and_then(|v| v.as_str())
-            .unwrap_or("tcp"),
-    };
+    let network = node
+        .settings
+        .get("network")
+        .and_then(|v| v.as_str())
+        .unwrap_or("tcp");
 
     let mut proxy = serde_json::json!({
         "name": node.name,
@@ -159,71 +156,29 @@ fn build_vless_proxy(node: &ProxyNode) -> Result<Value, PanelError> {
         proxy["flow"] = json!(flow);
     }
 
-    match node.protocol {
-        ProtocolType::VlessReality => {
-            let public_key = node
-                .settings
-                .get("public_key")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-            let short_id =
-                pp_common::settings_helper::first_short_id(&node.settings).unwrap_or_default();
-            let server_name =
-                pp_common::settings_helper::first_server_name(&node.settings).unwrap_or_default();
-            let fingerprint = node
-                .settings
-                .get("client_fingerprint")
-                .or_else(|| node.settings.get("fingerprint"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("chrome");
+    let public_key = node
+        .settings
+        .get("public_key")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let short_id = pp_common::settings_helper::first_short_id(&node.settings).unwrap_or_default();
+    let server_name =
+        pp_common::settings_helper::first_server_name(&node.settings).unwrap_or_default();
+    let fingerprint = node
+        .settings
+        .get("client_fingerprint")
+        .or_else(|| node.settings.get("fingerprint"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("chrome");
 
-            proxy["tls"] = json!(true);
-            proxy["servername"] = json!(server_name);
-            proxy["client-fingerprint"] = json!(fingerprint);
-            proxy["reality-opts"] = json!({
-                "enabled": true,
-                "public-key": public_key,
-                "short-id": short_id,
-            });
-        }
-        ProtocolType::VlessXhttp => {
-            proxy["tls"] = json!(true);
-            let host = node
-                .settings
-                .get("xhttp_host")
-                .or_else(|| node.settings.get("host"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-            let path = node
-                .settings
-                .get("xhttp_path")
-                .or_else(|| node.settings.get("path"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("/");
-            let mode = node
-                .settings
-                .get("xhttp_mode")
-                .or_else(|| node.settings.get("mode"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("auto");
-            proxy["xhttp-opts"] = json!({
-                "mode": mode,
-                "host": host,
-                "path": path,
-            });
-            proxy["servername"] = json!(
-                node.tls
-                    .as_ref()
-                    .and_then(|tls| tls.get("serverName"))
-                    .and_then(|v| v.as_str())
-                    .unwrap_or(&node.server)
-            );
-            proxy["skip-cert-verify"] = json!(
-                !pp_common::settings_helper::tls_has_real_certificate(node.tls.as_ref())
-            );
-        }
-        _ => {}
-    }
+    proxy["tls"] = json!(true);
+    proxy["servername"] = json!(server_name);
+    proxy["client-fingerprint"] = json!(fingerprint);
+    proxy["reality-opts"] = json!({
+        "enabled": true,
+        "public-key": public_key,
+        "short-id": short_id,
+    });
 
     apply_transport_settings(&mut proxy, network, &node.settings, node.tls.as_ref())?;
 
@@ -380,36 +335,6 @@ mod tests {
         assert!(out.starts_with("proxies:"));
         assert!(out.contains("type: vless"));
         assert!(out.contains("reality-opts:"));
-    }
-
-    #[test]
-    fn clash_xhttp_uses_official_transport_and_tls_fields() {
-        let node = ProxyNode {
-            name: "test-xhttp".into(),
-            protocol: ProtocolType::VlessXhttp,
-            server: "192.0.2.1".into(),
-            port: 443,
-            settings: serde_json::json!({
-                "clients": [{"id": "a4a4a4a4-a4a4-a4a4-a4a4-a4a4a4a4a4a4"}],
-                "xhttp_path": "/xhttp",
-                "xhttp_host": "cdn.example.com",
-                "xhttp_mode": "stream-one",
-            }),
-            tls: Some(serde_json::json!({
-                "serverName": "tls.example.com",
-                "certFile": "/etc/ssl/cert.pem",
-                "keyFile": "/etc/ssl/key.pem",
-            })),
-        };
-        let proxy = build_vless_proxy(&node).unwrap();
-        assert_eq!(proxy["network"], "xhttp");
-        assert_eq!(proxy["xhttp-opts"]["path"], "/xhttp");
-        assert_eq!(proxy["xhttp-opts"]["host"], "cdn.example.com");
-        assert_eq!(proxy["xhttp-opts"]["mode"], "stream-one");
-        assert_eq!(proxy["servername"], "tls.example.com");
-        assert_eq!(proxy["skip-cert-verify"], false);
-        assert_eq!(proxy["uuid"], "a4a4a4a4-a4a4-a4a4-a4a4-a4a4a4a4a4a4");
-        assert!(proxy.get("plugin-opts").is_none());
     }
 
     #[test]

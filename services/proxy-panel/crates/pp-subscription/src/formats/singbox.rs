@@ -143,9 +143,6 @@ fn build_outbound(node: &ProxyNode) -> Result<Value, PanelError> {
         ProtocolType::VlessReality => build_vless_reality_outbound(node),
         ProtocolType::Hysteria2 => build_hysteria2_outbound(node),
         ProtocolType::Anytls => build_anytls_outbound(node),
-        ProtocolType::VlessXhttp => Err(PanelError::Subscription(
-            "sing-box does not support the vless xhttp transport".into(),
-        )),
     }
 }
 

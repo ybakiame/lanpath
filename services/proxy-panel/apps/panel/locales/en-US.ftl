@@ -206,7 +206,6 @@ nodes-token-warning = Copy this token now — it will not be shown again.
 # Protocol extras
 protocols-tls-settings = TLS Settings (JSON)
 protocols-protocol-vless-reality = VLESS REALITY
-protocols-protocol-vless-xhttp = VLESS XHTTP
 protocols-protocol-hysteria2 = Hysteria2
 protocols-protocol-anytls = AnyTLS
 protocols-uuid = UUID

@@ -14,6 +14,7 @@
 
 - ProxyPanel 源码纳入 Lanpath 仓库，保留独立版本和二进制发布入口。
 - 部署使用 Linux 二进制与 systemd，开发数据库由单独的 PostgreSQL 实例提供。
+- 移除 VLESS + XHTTP 服务端协议及订阅导出。
 
 ## [0.5.0-rc.5] - 2026-10-30
 

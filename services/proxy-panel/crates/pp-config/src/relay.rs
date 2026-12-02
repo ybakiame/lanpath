@@ -85,10 +85,6 @@ pub fn build_singbox_outbound(hop: &RelayHop) -> PanelResult<Value> {
                 "tls": { "enabled": true, "server_name": sni },
             }))
         }
-        other => Err(PanelError::Config(format!(
-            "protocol {:?} cannot be a relay exit",
-            other
-        ))),
     }
 }
 
@@ -163,10 +159,6 @@ pub fn build_mihomo_proxy(hop: &RelayHop) -> PanelResult<Value> {
                 "sni": sni,
             }))
         }
-        other => Err(PanelError::Config(format!(
-            "protocol {:?} cannot be a relay exit",
-            other
-        ))),
     }
 }
 
@@ -351,30 +343,6 @@ mod tests {
         assert!(
             err.to_string().contains("public_key"),
             "Expected error about missing public_key, got: {err}"
-        );
-    }
-
-    #[test]
-    fn test_unsupported_protocol_error() {
-        let settings = json!({});
-        let hop = RelayHop {
-            tag: "err",
-            protocol: ProtocolType::VlessXhttp,
-            settings: &settings,
-            server: "server.com",
-            port: 443,
-            credential: "x",
-            tls_sni: None,
-        };
-        let err = build_singbox_outbound(&hop).unwrap_err();
-        assert!(
-            err.to_string().contains("cannot be a relay exit"),
-            "Expected error about unsupported protocol, got: {err}"
-        );
-        let err = build_mihomo_proxy(&hop).unwrap_err();
-        assert!(
-            err.to_string().contains("cannot be a relay exit"),
-            "Expected error about unsupported protocol, got: {err}"
         );
     }
 }

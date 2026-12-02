@@ -206,7 +206,6 @@ nodes-token-warning = 请立即复制该 Token — 它只会显示一次。
 # Protocol extras
 protocols-tls-settings = TLS 设置（JSON）
 protocols-protocol-vless-reality = VLESS REALITY
-protocols-protocol-vless-xhttp = VLESS XHTTP
 protocols-protocol-hysteria2 = Hysteria2
 protocols-protocol-anytls = AnyTLS
 protocols-uuid = UUID

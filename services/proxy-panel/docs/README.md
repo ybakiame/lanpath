@@ -31,7 +31,7 @@ ProxyPanel 是一个现代化的代理节点集中管理面板，采用 **Rust**
 ### 核心能力
 
 - 多节点统一管理（心跳、状态监控）
-- 安全协议支持（VLESS + REALITY/XHTTP、Hysteria2、AnyTLS）
+- 安全协议支持（VLESS + REALITY、Hysteria2、AnyTLS）
 - 双核心兼容（sing-box + mihomo）
 - 分享链接、Clash YAML、sing-box JSON 与通用 JSON 节点数据输出
 - 实时流量统计与主机性能监控
