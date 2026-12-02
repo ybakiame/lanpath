@@ -684,7 +684,7 @@
 
 ## 证书管理
 
-托管证书由节点 Agent 内置 ACME 客户端（Let's Encrypt，HTTP-01 挑战）签发，统一存放于节点数据目录 `certs/<domain>.{crt,key}`，三个核心的 TLS 配置均可引用。协议配置的 `tls_settings` 使用 `{"cert_id": "..."}` 关联（要求证书属于绑定节点且状态为有效）。
+托管证书由节点 Agent 内置 ACME 客户端（Let's Encrypt，HTTP-01 挑战）签发，统一存放于节点数据目录 `certs/<domain>.{crt,key}`，供 sing-box 的 TLS 配置引用。节点绑定的 `override_settings.tls_settings` 使用 `{"cert_id": "..."}` 关联（要求证书属于绑定节点且状态为有效）。
 
 ### GET `/api/v1/certificates`
 
