@@ -12,6 +12,8 @@
 
 ## [Unreleased]
 
+- 安装目录、配置目录和 Agent 数据目录默认使用 `lanpath-panel` 命名。
+
 - 修复 Agent 通过受信任反向代理接入时节点地址不更新的问题。
 
 - 修复默认 sing-box 订阅缺少节点域名解析器而无法在 sing-box 1.14 加载的问题。

@@ -47,7 +47,7 @@ fn agent_install_requires_secure_urls_and_valid_secrets() {
 #[test]
 fn agent_unit_reads_token_from_environment_not_command_line() {
     assert!(!super::AGENT_UNIT.contains("--token"));
-    assert!(super::AGENT_UNIT.contains("EnvironmentFile=-/etc/proxy-panel/agent.env"));
+    assert!(super::AGENT_UNIT.contains("EnvironmentFile=-/etc/lanpath-panel/agent.env"));
     assert!(super::AGENT_UNIT.contains("UMask=0077"));
     assert!(super::HUB_UNIT.contains("UMask=0077"));
 }
@@ -106,7 +106,7 @@ fn backup_path_format() {
     let p = super::fsutil::backup_path("lanpath-panel-hub", "0.3.3");
     assert_eq!(
         p,
-        PathBuf::from("/opt/proxy-panel/backup/lanpath-panel-hub.0.3.3.bak")
+        PathBuf::from("/opt/lanpath-panel/backup/lanpath-panel-hub.0.3.3.bak")
     );
 }
 

@@ -102,8 +102,8 @@ export function BindingFormDialog({
                 size="sm"
                 onClick={() =>
                   onFormChange({
-                    tls_cert_file: "/etc/proxy-panel/agent-tls/fullchain.pem",
-                    tls_key_file: "/etc/proxy-panel/agent-tls/privkey.pem",
+                    tls_cert_file: "/etc/lanpath-panel/agent-tls/fullchain.pem",
+                    tls_key_file: "/etc/lanpath-panel/agent-tls/privkey.pem",
                   })
                 }
               >

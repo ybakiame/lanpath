@@ -71,7 +71,7 @@ sudo lanpath-panel install agent \
   --version "vX.Y.Z"
 ```
 
-Hub URL 必须使用 HTTPS，仅本机开发可使用 `http://127.0.0.1` 或 `http://localhost`。CLI 会拒绝空 Token、非法 UUID 和包含换行的参数。安装后 Token 由 `/etc/proxy-panel/agent.env` 提供，不会写入 Agent 的 systemd 进程参数。
+Hub URL 必须使用 HTTPS，仅本机开发可使用 `http://127.0.0.1` 或 `http://localhost`。CLI 会拒绝空 Token、非法 UUID 和包含换行的参数。安装后 Token 由 `/etc/lanpath-panel/agent.env` 提供，不会写入 Agent 的 systemd 进程参数。
 
 ### 数据库诊断
 
@@ -97,11 +97,11 @@ lanpath-panel check-update cli --json
 sudo lanpath-panel upgrade hub --version latest
 sudo lanpath-panel upgrade agent --version 0.4.5 --repo ybakiame/multi-proxy-panel
 sudo lanpath-panel upgrade hub --version v0.5.0-rc.1  # 显式安装 RC；latest 仍只选稳定版
-sudo lanpath-panel upgrade cli --status-file /opt/proxy-panel/upgrade-status.json
+sudo lanpath-panel upgrade cli --status-file /opt/lanpath-panel/upgrade-status.json
 sudo lanpath-panel rollback hub
 ```
 
-升级会先解析目标 Release（`latest` 仅选择稳定版，显式版本可安装 RC）并完成下载、校验和解压，再备份和替换文件。相同版本会跳过，较旧目标会被拒绝（降级使用 `rollback`）。Hub 的二进制与 `web/dist` 一同备份和恢复；启动失败时会尝试从备份恢复旧版并报告结果——这是尽力恢复，不保证必然成功（备份仅保留最新一份，升级前请自行备份数据库与配置），且仅重新启动升级前处于 active 的服务。`--status-file` 原子写入 `running`、`succeeded`、`failed` 或 `rolled_back` JSON 状态。install、upgrade 和 rollback 共用 `/opt/proxy-panel/maintenance.lock` 非阻塞锁。
+升级会先解析目标 Release（`latest` 仅选择稳定版，显式版本可安装 RC）并完成下载、校验和解压，再备份和替换文件。相同版本会跳过，较旧目标会被拒绝（降级使用 `rollback`）。Hub 的二进制与 `web/dist` 一同备份和恢复；启动失败时会尝试从备份恢复旧版并报告结果——这是尽力恢复，不保证必然成功（备份仅保留最新一份，升级前请自行备份数据库与配置），且仅重新启动升级前处于 active 的服务。`--status-file` 原子写入 `running`、`succeeded`、`failed` 或 `rolled_back` JSON 状态。install、upgrade 和 rollback 共用 `/opt/lanpath-panel/maintenance.lock` 非阻塞锁。
 
 Hub 自更新也可经面板 `/system` 页触发：Hub 通过受限 sudo + transient systemd unit 调用本 CLI（默认关闭，授权安装见 `deploy/lanpath-panel-maintenance.sudoers` 与根部署文档）。
 

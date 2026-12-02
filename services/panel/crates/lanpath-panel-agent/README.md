@@ -20,7 +20,7 @@ cargo build --release --bin lanpath-panel-agent
 ./target/release/lanpath-panel-agent \
   --hub-url "https://grpc.example.com:50052" \
   --token "your-agent-token" \
-  --data-dir /var/lib/proxy-panel/agent \
+  --data-dir /var/lib/lanpath-panel/agent \
   --bin-dir /usr/local/bin
 ```
 

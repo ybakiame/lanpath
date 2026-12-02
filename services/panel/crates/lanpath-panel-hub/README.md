@@ -22,8 +22,8 @@ cargo build --release --bin lanpath-panel-hub
 
 # 指定配置与静态文件目录
 ./target/release/lanpath-panel-hub \
-  --config /etc/proxy-panel/hub.toml \
-  --static-dir /opt/proxy-panel/web/dist
+  --config /etc/lanpath-panel/hub.toml \
+  --static-dir /opt/lanpath-panel/web/dist
 ```
 
 ## 环境变量

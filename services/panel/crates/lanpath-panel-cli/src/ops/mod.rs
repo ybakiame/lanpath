@@ -23,10 +23,10 @@ use anyhow::{Result, bail};
 // ---------------------------------------------------------------------------
 
 pub const BIN_DIR: &str = "/usr/local/bin";
-pub const ETC_DIR: &str = "/etc/proxy-panel";
-pub const OPT_DIR: &str = "/opt/proxy-panel";
-pub const VAR_DIR: &str = "/var/lib/proxy-panel";
-pub const BACKUP_DIR: &str = "/opt/proxy-panel/backup";
+pub const ETC_DIR: &str = "/etc/lanpath-panel";
+pub const OPT_DIR: &str = "/opt/lanpath-panel";
+pub const VAR_DIR: &str = "/var/lib/lanpath-panel";
+pub const BACKUP_DIR: &str = "/opt/lanpath-panel/backup";
 pub const USER_NAME: &str = "proxypanel";
 
 pub const AGENT_UNIT: &str = include_str!("../../../../deploy/lanpath-panel-agent.service");

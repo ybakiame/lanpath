@@ -35,7 +35,7 @@ struct Args {
     #[arg(long, env = "PROXYPANEL_AGENT_ID")]
     agent_id: Option<String>,
 
-    #[arg(long, default_value = "/var/lib/proxy-panel/agent")]
+    #[arg(long, default_value = "/var/lib/lanpath-panel/agent")]
     data_dir: PathBuf,
 
     #[arg(long, default_value = "/usr/local/bin")]

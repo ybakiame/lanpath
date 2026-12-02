@@ -7,14 +7,14 @@ Wants=postgresql.service
 Type=simple
 User=proxypanel
 Group=proxypanel
-WorkingDirectory=/opt/proxy-panel
+WorkingDirectory=/opt/lanpath-panel
 
 Environment=RUST_LOG=lanpath_panel_hub=info,tower_http=debug
-EnvironmentFile=-/etc/proxy-panel/hub.env
+EnvironmentFile=-/etc/lanpath-panel/hub.env
 
 ExecStart=/usr/local/bin/lanpath-panel-hub \
-    --config /etc/proxy-panel/hub.toml \
-    --static-dir /opt/proxy-panel/web/dist
+    --config /etc/lanpath-panel/hub.toml \
+    --static-dir /opt/lanpath-panel/web/dist
 
 UMask=0077
 Restart=on-failure
@@ -25,7 +25,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/opt/proxy-panel/data
+ReadWritePaths=/opt/lanpath-panel/data
 
 [Install]
 WantedBy=multi-user.target

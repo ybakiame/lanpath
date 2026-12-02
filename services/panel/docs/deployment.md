@@ -22,7 +22,7 @@
 
 ## 现有安装切换
 
-从原 ProxyPanel 切换时，先备份 Hub 数据库和当前配置。首个 Lanpath Panel 候选版本为 `v0.5.0-rc.6`，在发布仓库出现对应制品后，用固定标签操作。Hub 与 Agent 保留 `/etc/proxy-panel`、`/opt/proxy-panel` 和 `/var/lib/proxy-panel` 下的配置与数据，服务单元、命令及制品统一使用 `lanpath-panel` 命名。
+从原 ProxyPanel 切换时，先备份 Hub 数据库和当前配置。首个 Lanpath Panel 候选版本为 `v0.5.0-rc.6`，在发布仓库出现对应制品后，用固定标签操作。新安装使用 `/etc/lanpath-panel`、`/opt/lanpath-panel` 和 `/var/lib/lanpath-panel`。现有主机应先完成路径迁移，再安装采用新路径的制品。路径迁移应覆盖 systemd 单元、数据库连接路径、证书配置与本机运维任务。
 
 现有主机的迁移由随集成工作提供的本地脚本执行。安装新宿主时，候选版本请显式指定版本，以便下载相应的 Lanpath Panel 制品。
 
@@ -110,13 +110,13 @@ curl -i -X POST 'https://grpc.example.com/proxypanel.HubAgent/Stream' \
 
 托管证书由绑定节点的 Agent 签发和续期，并写入其数据目录下的 `certs/`。Hub 同机 Agent 也可以使用此模式。签发使用 HTTP-01，证书域名须指向该节点，外网须能访问 TCP 80，且 Agent 必须能绑定本机 TCP 80。若 Caddy 已占用该端口，Agent 的托管签发会发生监听冲突。
 
-如果这台机器由 Caddy 管理证书，请在 AnyTLS 的节点绑定中选择证书文件方式，点击「填入同机 Caddy 证书路径」可预填 `/etc/proxy-panel/agent-tls/fullchain.pem` 和 `/etc/proxy-panel/agent-tls/privkey.pem`。可按部署情况编辑两条绝对路径，路径以运行 sing-box 的机器为准。用部署侧的续期同步任务将匹配的证书和私钥发布到专用目录，每次续期先校验新文件再替换。给 Agent 服务账户所需的目录遍历和文件读取权限即可，保留 Caddy 存储目录的原有权限。
+如果这台机器由 Caddy 管理证书，请在 AnyTLS 的节点绑定中选择证书文件方式，点击「填入同机 Caddy 证书路径」可预填 `/etc/lanpath-panel/agent-tls/fullchain.pem` 和 `/etc/lanpath-panel/agent-tls/privkey.pem`。可按部署情况编辑两条绝对路径，路径以运行 sing-box 的机器为准。用部署侧的续期同步任务将匹配的证书和私钥发布到专用目录，每次续期先校验新文件再替换。给 Agent 服务账户所需的目录遍历和文件读取权限即可，保留 Caddy 存储目录的原有权限。
 
 以默认 systemd 服务账户检查两条实际配置路径：
 
 ```bash
-sudo -u proxypanel test -r /etc/proxy-panel/agent-tls/fullchain.pem
-sudo -u proxypanel test -r /etc/proxy-panel/agent-tls/privkey.pem
+sudo -u proxypanel test -r /etc/lanpath-panel/agent-tls/fullchain.pem
+sudo -u proxypanel test -r /etc/lanpath-panel/agent-tls/privkey.pem
 ```
 
 保存并推送绑定后，确认 sing-box 已监听该绑定的 TCP 端口，再用匹配证书的域名作为 SNI 验证客户端连接。AnyTLS 的连接应直达该端口或经四层 TCP 转发，Caddy 的 HTTP 反向代理用于面板和 gRPC 等 HTTP 流量。
@@ -133,7 +133,7 @@ sudo -u proxypanel test -r /etc/proxy-panel/agent-tls/privkey.pem
 | `install hub` | `lanpath-panel install hub [--version latest\|vX.Y.Z] [--repo owner/repo]` | 下载并安装 Hub（含 CLI 二进制与 web/dist），自动生成 `hub.toml` 模板（jwt_secret 随机填充）和 `hub.env`，写入 systemd unit |
 | `install agent` | `lanpath-panel install agent --hub-url <url> --token <t> [--agent-id <uuid>] [--name <n>] [--version ...] [--repo ...]` | 下载并安装 Agent，写入 `agent.env` 与 systemd unit，自动 enable --now 并检查运行状态 |
 | `upgrade` | `lanpath-panel upgrade <agent\|hub\|cli> [--version ...] [--repo ...] [--status-file <path>]` | 下载目标版本 → SHA256 校验 → 备份现二进制 → 替换 → 有服务则重启；启动失败时**尝试**回滚备份（尽力恢复，不保证必然成功）并报告结果；`--status-file` 原子写入 JSON 状态供面板轮询 |
-| `rollback` | `lanpath-panel rollback <agent\|hub>` | 从 `/opt/proxy-panel/backup/` 恢复最近一份备份并重启服务（备份仅保留最新一份） |
+| `rollback` | `lanpath-panel rollback <agent\|hub>` | 从 `/opt/lanpath-panel/backup/` 恢复最近一份备份并重启服务（备份仅保留最新一份） |
 | `uninstall` | `lanpath-panel uninstall <agent\|hub> [--purge]` | stop / disable / 删 unit / 删二进制与对应 env；`--purge` 额外删数据目录 |
 | `status` | `lanpath-panel status` | 只读：各组件 installed / 版本 / systemd active / enabled / env 文件存在性 |
 | `logs` | `lanpath-panel logs <agent\|hub> [--lines N] [--follow]` | 调用 journalctl 查看日志，默认 50 行 |
@@ -147,15 +147,15 @@ sudo lanpath-panel install hub
 
 执行内容：
 1. 从 GitHub Release 下载 `lanpath-panel-hub-linux-{arch}.tar.gz`（含 `lanpath-panel-hub`、`lanpath-panel` CLI 与 `web/dist`）
-2. 二进制安装到 `/usr/local/bin/`，`web/dist` 安装到 `/opt/proxy-panel/web/dist/`
-3. 若 `/etc/proxy-panel/hub.toml` 不存在，自动生成模板（`jwt_secret` 随机生成，`database_url` 留占位）
-4. 写入 `/etc/proxy-panel/hub.env`（权限 0600，属主 proxypanel）与 systemd unit
+2. 二进制安装到 `/usr/local/bin/`，`web/dist` 安装到 `/opt/lanpath-panel/web/dist/`
+3. 若 `/etc/lanpath-panel/hub.toml` 不存在，自动生成模板（`jwt_secret` 随机生成，`database_url` 留占位）
+4. 写入 `/etc/lanpath-panel/hub.env`（权限 0600，属主 proxypanel）与 systemd unit
 
 **注意：安装完成后不会自动启动 Hub**，因为数据库尚未配置。请按提示执行：
 
 ```bash
 # 1. 编辑配置文件，填入正确的数据库连接
-sudo nano /etc/proxy-panel/hub.toml
+sudo nano /etc/lanpath-panel/hub.toml
 
 # 2. 初始化数据库
 sudo lanpath-panel init-db --database-url "postgres://proxypanel:PASSWORD@localhost/proxypanel"
@@ -181,7 +181,7 @@ sudo lanpath-panel install agent \
 执行内容：
 1. 下载 `lanpath-panel-agent-linux-{arch}.tar.gz` 并校验 SHA256
 2. 安装二进制到 `/usr/local/bin/lanpath-panel-agent`
-3. 写入 `/etc/proxy-panel/agent.env`（含 `HUB_URL`、`TOKEN`、`AGENT_ID`、`NAME`、`RUST_LOG`）
+3. 写入 `/etc/lanpath-panel/agent.env`（含 `HUB_URL`、`TOKEN`、`AGENT_ID`、`NAME`、`RUST_LOG`）
 4. 创建 systemd unit 并 `enable --now`
 5. 检查 `is-active`，失败时打印 journalctl 尾部并非零退出
 
@@ -200,12 +200,12 @@ sudo lanpath-panel upgrade hub --version v0.3.4
 升级内部流程：
 1. 读取当前已安装版本（`<bin> --version`）
 2. 下载目标版本的 tar.gz 与 SHA256SUMS，校验哈希
-3. 备份现有二进制（Hub 同时备份 `web/dist`）到 `/opt/proxy-panel/backup/`；**备份仅保留最新一份**，旧备份会被清理
+3. 备份现有二进制（Hub 同时备份 `web/dist`）到 `/opt/lanpath-panel/backup/`；**备份仅保留最新一份**，旧备份会被清理
 4. 替换二进制
 5. 若对应服务已 enable，执行 `systemctl restart`
 6. 检查 `is-active`：失败则尝试从备份恢复旧版并重启、报告结果。这是尽力恢复——若恢复本身也失败（如备份损坏），需要人工介入：`sudo lanpath-panel rollback <component>` 或从 Release 重装的旧版本
 
-> 升级前请自行备份数据库与 `/etc/proxy-panel/` 配置；CLI 只保护二进制与 `web/dist`。
+> 升级前请自行备份数据库与 `/etc/lanpath-panel/` 配置；CLI 只保护二进制与 `web/dist`。
 
 > CLI 自升级（`upgrade cli`）不涉及服务操作，因为 Linux 允许替换运行中二进制。
 
@@ -216,7 +216,7 @@ sudo lanpath-panel rollback hub
 sudo lanpath-panel rollback agent
 ```
 
-从 `/opt/proxy-panel/backup/` 下查找该组件最新的 `.bak` 备份，恢复并重启服务。无备份时报错退出。
+从 `/opt/lanpath-panel/backup/` 下查找该组件最新的 `.bak` 备份，恢复并重启服务。无备份时报错退出。
 
 ### 卸载
 
@@ -231,8 +231,8 @@ sudo lanpath-panel uninstall hub --purge
 卸载行为：
 - stop / disable / 删除 systemd unit
 - 删除对应二进制与对应 env 文件
-- `--purge` 额外删除组件数据目录（Agent: `/var/lib/proxy-panel/agent`；Hub: 提示数据库不在本机删除范围）
-- 共享目录（`/etc/proxy-panel`、`/opt/proxy-panel`、`/var/lib/proxy-panel`）仅在为空时删除
+- `--purge` 额外删除组件数据目录（Agent: `/var/lib/lanpath-panel/agent`；Hub: 提示数据库不在本机删除范围）
+- 共享目录（`/etc/lanpath-panel`、`/opt/lanpath-panel`、`/var/lib/lanpath-panel`）仅在为空时删除
 
 ### 状态查看
 
@@ -265,10 +265,10 @@ sudo lanpath-panel logs agent --follow
 | 路径 | 说明 |
 |------|------|
 | `/usr/local/bin/{lanpath-panel,lanpath-panel-hub,lanpath-panel-agent}` | 二进制文件 |
-| `/etc/proxy-panel/{hub.toml,hub.env,agent.env}` | 配置文件（env 文件权限 0600，属主 proxypanel） |
-| `/var/lib/proxy-panel/{,agent}` | 数据目录 |
-| `/opt/proxy-panel/{bin,web/dist,backup}` | 工作目录与备份 |
-| `/opt/proxy-panel/backup/<binary>.<ver>.bak` | 升级前自动备份 |
+| `/etc/lanpath-panel/{hub.toml,hub.env,agent.env}` | 配置文件（env 文件权限 0600，属主 proxypanel） |
+| `/var/lib/lanpath-panel/{,agent}` | 数据目录 |
+| `/opt/lanpath-panel/{bin,web/dist,backup}` | 工作目录与备份 |
+| `/opt/lanpath-panel/backup/<binary>.<ver>.bak` | 升级前自动备份 |
 | `/etc/systemd/system/lanpath-panel-{hub,agent}.service` | systemd 服务单元 |
 
 ---
@@ -399,20 +399,20 @@ tar -xzf lanpath-panel-hub-linux-x86_64.tar.gz
 
 ```bash
 # 在 Hub 服务器上
-sudo mkdir -p /opt/proxypanel/{bin,config,web/dist}
-sudo cp lanpath-panel-hub /opt/proxypanel/bin/
-sudo cp lanpath-panel /opt/proxypanel/bin/
+sudo mkdir -p /opt/lanpath-panel/{bin,config,web/dist}
+sudo cp lanpath-panel-hub /opt/lanpath-panel/bin/
+sudo cp lanpath-panel /opt/lanpath-panel/bin/
 
 # 创建配置文件
-sudo tee /opt/proxypanel/config/hub.toml << 'EOF'
+sudo tee /opt/lanpath-panel/config/hub.toml << 'EOF'
 listen = "127.0.0.1:8081"
 grpc_listen = "127.0.0.1:50052"
 database_url = "postgres://proxypanel:PASSWORD@localhost/proxypanel"
-static_dir = "/opt/proxypanel/web/dist"
+static_dir = "/opt/lanpath-panel/web/dist"
 EOF
 
 # 复制前端文件
-sudo cp -r dist/* /opt/proxypanel/web/dist/
+sudo cp -r dist/* /opt/lanpath-panel/web/dist/
 ```
 
 ### 3. 创建 systemd 服务
@@ -429,8 +429,8 @@ After=network.target postgresql.service
 Type=simple
 User=proxypanel
 Group=proxypanel
-WorkingDirectory=/opt/proxypanel
-ExecStart=/opt/proxypanel/bin/lanpath-panel-hub --config /opt/proxypanel/config/hub.toml
+WorkingDirectory=/opt/lanpath-panel
+ExecStart=/opt/lanpath-panel/bin/lanpath-panel-hub --config /opt/lanpath-panel/config/hub.toml
 Restart=always
 RestartSec=5
 Environment="RUST_LOG=lanpath_panel_hub=info"
@@ -452,12 +452,12 @@ After=network.target
 Type=simple
 User=proxypanel
 Group=proxypanel
-WorkingDirectory=/opt/proxy-panel
-EnvironmentFile=-/etc/proxy-panel/agent.env
+WorkingDirectory=/opt/lanpath-panel
+EnvironmentFile=-/etc/lanpath-panel/agent.env
 ExecStart=/usr/local/bin/lanpath-panel-agent \
   --hub-url ${PROXYPANEL_HUB_URL} \
-  --data-dir /var/lib/proxy-panel/agent \
-  --bin-dir /opt/proxy-panel/bin
+  --data-dir /var/lib/lanpath-panel/agent \
+  --bin-dir /opt/lanpath-panel/bin
 UMask=0077
 Restart=on-failure
 RestartSec=10
@@ -472,11 +472,11 @@ EOF
 ```bash
 # 创建用户
 sudo useradd -r -s /bin/false proxypanel
-sudo chown -R proxypanel:proxypanel /opt/proxypanel
+sudo chown -R proxypanel:proxypanel /opt/lanpath-panel
 
 # 创建 Agent 数据目录
-sudo mkdir -p /var/lib/proxypanel
-sudo chmod 700 /var/lib/proxypanel
+sudo mkdir -p /var/lib/lanpath-panel
+sudo chmod 700 /var/lib/lanpath-panel
 
 # 重载 systemd
 sudo systemctl daemon-reload
@@ -700,7 +700,7 @@ find "$BACKUP_DIR" -name "proxypanel_*.sql.gz" -mtime +7 -delete
 ### 配置文件备份
 
 ```bash
-tar czf /backup/proxypanel/config_$(date +%Y%m%d).tar.gz /opt/proxypanel/config/
+tar czf /backup/proxypanel/config_$(date +%Y%m%d).tar.gz /opt/lanpath-panel/config/
 ```
 
 ### 恢复
@@ -727,7 +727,7 @@ sudo lanpath-panel upgrade agent
 sudo lanpath-panel upgrade cli
 ```
 
-CLI 会自动处理下载、校验、备份、替换、重启与失败时的恢复尝试（尽力回滚，不保证必然成功；备份仅保留最新一份）。备份文件保存在 `/opt/proxy-panel/backup/`。
+CLI 会自动处理下载、校验、备份、替换、重启与失败时的恢复尝试（尽力回滚，不保证必然成功；备份仅保留最新一份）。备份文件保存在 `/opt/lanpath-panel/backup/`。
 
 如需手动升级：
 
@@ -736,7 +736,7 @@ CLI 会自动处理下载、校验、备份、替换、重启与失败时的恢�
 # 从 GitHub Release 下载对应 tar.gz
 
 # 2. 备份旧版本
-sudo cp /usr/local/bin/lanpath-panel-hub /opt/proxy-panel/backup/lanpath-panel-hub.$(date +%Y%m%d%H%M%S).bak
+sudo cp /usr/local/bin/lanpath-panel-hub /opt/lanpath-panel/backup/lanpath-panel-hub.$(date +%Y%m%d%H%M%S).bak
 
 # 3. 替换二进制
 sudo tar -xzf lanpath-panel-hub-linux-x86_64.tar.gz -C /usr/local/bin/
@@ -782,7 +782,7 @@ sudo install -o root -g root -m 0644 deploy/lanpath-panel-hub-maintenance.conf \
 sudo systemctl daemon-reload
 sudo systemctl restart lanpath-panel-hub
 
-# 3. 开启维护开关（/etc/proxy-panel/hub.env 或 hub.toml）
+# 3. 开启维护开关（/etc/lanpath-panel/hub.env 或 hub.toml）
 PROXYPANEL_MAINTENANCE_ENABLED=true
 ```
 
@@ -860,7 +860,7 @@ sudo journalctl -u lanpath-panel-hub -n 100 --no-pager
 curl -v http://HUB_IP:50052
 
 # 检查 Token
-cat /etc/proxy-panel/agent.env
+cat /etc/lanpath-panel/agent.env
 
 # 查看 Agent 日志
 sudo lanpath-panel logs agent --lines 50 --follow

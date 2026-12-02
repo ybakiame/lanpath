@@ -12,7 +12,7 @@
 curl -fsSL https://raw.githubusercontent.com/ybakiame/multi-proxy-panel/main/scripts/install-hub.sh | bash -s --
 ```
 
-脚本会自动完成：架构检测、CLI 下载与 SHA256 校验、委托 `lanpath-panel install hub` 完成安装。安装后请按提示编辑 `/etc/proxy-panel/hub.toml` 配置数据库，然后执行 `lanpath-panel init-db` 与 `systemctl enable --now lanpath-panel-hub`。
+脚本会自动完成：架构检测、CLI 下载与 SHA256 校验、委托 `lanpath-panel install hub` 完成安装。安装后请按提示编辑 `/etc/lanpath-panel/hub.toml` 配置数据库，然后执行 `lanpath-panel init-db` 与 `systemctl enable --now lanpath-panel-hub`。
 
 ### 部署 Agent
 
@@ -91,7 +91,7 @@ sudo install -o root -g root -m 0644 deploy/lanpath-panel-hub-maintenance.conf \
 sudo systemctl daemon-reload
 sudo systemctl restart lanpath-panel-hub
 
-# 3. 在 /etc/proxy-panel/hub.env（或 hub.toml）中开启
+# 3. 在 /etc/lanpath-panel/hub.env（或 hub.toml）中开启
 PROXYPANEL_MAINTENANCE_ENABLED=true
 ```
 
@@ -102,7 +102,7 @@ PROXYPANEL_MAINTENANCE_ENABLED=true
 - drop-in 放宽 `NoNewPrivileges` 后，拿到面板 API 的攻击者可触发 Hub 自身的 root
   升级，属于有意的权限边界收缩，请仅在受信管理网络中启用。
 - 更新通过 transient unit `lanpath-panel-hub-update` 运行，Hub 服务停止不会杀死
-  进行中的更新；状态写入 `/opt/proxy-panel/data/hub-update.json` 供面板轮询。
+  进行中的更新；状态写入 `/opt/lanpath-panel/data/hub-update.json` 供面板轮询。
 
 ### 前置准备
 
@@ -115,10 +115,10 @@ PROXYPANEL_MAINTENANCE_ENABLED=true
 2. 准备目录：
 
    ```bash
-   sudo mkdir -p /opt/proxy-panel/{bin,web/dist,backup}
-   sudo mkdir -p /var/lib/proxy-panel/agent
-   sudo mkdir -p /etc/proxy-panel
-   sudo chown -R proxypanel:proxypanel /opt/proxy-panel /var/lib/proxy-panel
+   sudo mkdir -p /opt/lanpath-panel/{bin,web/dist,backup}
+   sudo mkdir -p /var/lib/lanpath-panel/agent
+   sudo mkdir -p /etc/lanpath-panel
+   sudo chown -R proxypanel:proxypanel /opt/lanpath-panel /var/lib/lanpath-panel
    ```
 
 3. 复制二进制文件（通过 `cargo build --release --workspace` 构建或从 Release 下载）：
@@ -133,14 +133,14 @@ PROXYPANEL_MAINTENANCE_ENABLED=true
 
    ```bash
    cd apps/panel && bun install && bun run build
-   sudo cp -r apps/panel/dist/* /opt/proxy-panel/web/dist/
+   sudo cp -r apps/panel/dist/* /opt/lanpath-panel/web/dist/
    ```
 
 5. 准备配置文件：
 
    ```bash
-   sudo cp config/hub.example.toml /etc/proxy-panel/hub.toml
-   # 编辑 /etc/proxy-panel/hub.toml，填入数据库、JWT secret 等
+   sudo cp config/hub.example.toml /etc/lanpath-panel/hub.toml
+   # 编辑 /etc/lanpath-panel/hub.toml，填入数据库、JWT secret 等
    ```
 
 ## 安装服务
@@ -170,7 +170,7 @@ sudo lanpath-panel logs hub --follow
 
 ## 启动 Agent
 
-在节点服务器上创建 `/etc/proxy-panel/agent.env`：
+在节点服务器上创建 `/etc/lanpath-panel/agent.env`：
 
 ```bash
 PROXYPANEL_HUB_URL=https://<your-hub-domain>:443
@@ -207,7 +207,7 @@ curl -fsSL https://github.com/ybakiame/multi-proxy-panel/releases/latest/downloa
 
 ```bash
 sudo lanpath-panel install hub --version latest
-# 按提示编辑 /etc/proxy-panel/hub.toml 填入 database_url
+# 按提示编辑 /etc/lanpath-panel/hub.toml 填入 database_url
 sudo lanpath-panel init-db --database-url "postgres://..."
 sudo systemctl enable --now lanpath-panel-hub
 ```

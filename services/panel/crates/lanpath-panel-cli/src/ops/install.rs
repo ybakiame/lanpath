@@ -172,7 +172,7 @@ pub async fn install_hub(version: &str, repo: &str) -> Result<()> {
             r#"listen = "0.0.0.0:8081"
 grpc_listen = "0.0.0.0:50052"
 database_url = "postgres://proxypanel:CHANGE_ME@localhost/proxypanel"
-static_dir = "/opt/proxy-panel/web/dist"
+static_dir = "/opt/lanpath-panel/web/dist"
 jwt_secret = "{}"
 "#,
             jwt_secret
@@ -195,7 +195,7 @@ jwt_secret = "{}"
     write_file(&unit_path, HUB_UNIT, Some(0o644)).await?;
     systemd_daemon_reload().await?;
 
-    // Fix ownership of /opt/proxy-panel
+    // Fix ownership of /opt/lanpath-panel
     let _ = Command::new("chown")
         .arg("-R")
         .arg(format!("{}:{}", USER_NAME, USER_NAME))
@@ -368,7 +368,7 @@ pub async fn install_agent(
         .status()
         .await;
 
-    // Fix ownership of /opt/proxy-panel (agent writes binaries here)
+    // Fix ownership of /opt/lanpath-panel (agent writes binaries here)
     let _ = Command::new("chown")
         .arg("-R")
         .arg(format!("{}:{}", USER_NAME, USER_NAME))

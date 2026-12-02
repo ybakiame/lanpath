@@ -13,4 +13,4 @@
 # WARNING: this intentionally lets the Hub process (if its API is compromised) trigger
 # a root upgrade of itself. Enable only together with
 # deploy/lanpath-panel-hub-maintenance.conf and PROXYPANEL_MAINTENANCE_ENABLED=true.
-proxypanel ALL=(root) NOPASSWD: /usr/bin/systemd-run --unit=lanpath-panel-hub-update --collect /usr/local/bin/lanpath-panel upgrade hub --version * --repo * --status-file /opt/proxy-panel/data/hub-update.json
+proxypanel ALL=(root) NOPASSWD: /usr/bin/systemd-run --unit=lanpath-panel-hub-update --collect /usr/local/bin/lanpath-panel upgrade hub --version * --repo * --status-file /opt/lanpath-panel/data/hub-update.json
