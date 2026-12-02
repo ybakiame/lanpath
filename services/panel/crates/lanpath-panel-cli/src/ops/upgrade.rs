@@ -148,17 +148,17 @@ async fn perform_upgrade(
 ) -> Result<()> {
     status.stage("resolving", "正在解析目标 Release").await?;
     let releases = GitHubReleaseClient::new(repo)?;
+    let binary_path = paths.binary(component);
+    let current_version = installed_version_strict(&binary_path).await?;
+    status.set_current_version(current_version.clone());
     let release = if requested_version == "latest" {
-        releases.latest_stable().await?
+        releases.latest_update(current_version.as_deref()).await?
     } else {
         releases.by_tag(requested_version).await?
     };
     let target_version = release.version.to_string();
     status.set_target_version(target_version.clone());
 
-    let binary_path = paths.binary(component);
-    let current_version = installed_version_strict(&binary_path).await?;
-    status.set_current_version(current_version.clone());
     if plan_upgrade(current_version.as_deref(), &target_version)? == UpgradeDecision::Skip {
         status
             .stage("skipped", "当前版本已是目标版本，跳过升级")

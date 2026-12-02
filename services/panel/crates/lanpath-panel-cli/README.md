@@ -79,7 +79,7 @@ Hub URL 必须使用 HTTPS，仅本机开发可使用 `http://127.0.0.1` 或 `ht
 lanpath-panel diagnose --database-url "postgres://user:pass@localhost/proxypanel"
 ```
 
-### 检查稳定版更新
+### 检查更新
 
 无需 root；省略组件时检查 Hub、Agent 和 CLI。CLI 未安装到 `/usr/local/bin` 时，仅在开发场景回退到当前编译版本。
 
@@ -89,19 +89,19 @@ lanpath-panel check-update hub --repo ybakiame/multi-proxy-panel
 lanpath-panel check-update cli --json
 ```
 
-输出当前版本、最新稳定版、是否有更新及 Release 页面；`--json` 输出机器可读数组。
+输出当前版本、更新通道的最新版本、是否有更新及 Release 页面；`--json` 输出机器可读数组。
 
 ### 升级与回滚
 
 ```bash
 sudo lanpath-panel upgrade hub --version latest
 sudo lanpath-panel upgrade agent --version 0.4.5 --repo ybakiame/multi-proxy-panel
-sudo lanpath-panel upgrade hub --version v0.5.0-rc.1  # 显式安装 RC；latest 仍只选稳定版
+sudo lanpath-panel upgrade hub --version v0.5.0-rc.1  # 显式选择 RC
 sudo lanpath-panel upgrade cli --status-file /opt/lanpath-panel/upgrade-status.json
 sudo lanpath-panel rollback hub
 ```
 
-升级会先解析目标 Release（`latest` 仅选择稳定版，显式版本可安装 RC）并完成下载、校验和解压，再备份和替换文件。相同版本会跳过，较旧目标会被拒绝（降级使用 `rollback`）。Hub 的二进制与 `web/dist` 一同备份和恢复；启动失败时会尝试从备份恢复旧版并报告结果——这是尽力恢复，不保证必然成功（备份仅保留最新一份，升级前请自行备份数据库与配置），且仅重新启动升级前处于 active 的服务。`--status-file` 原子写入 `running`、`succeeded`、`failed` 或 `rolled_back` JSON 状态。install、upgrade 和 rollback 共用 `/opt/lanpath-panel/maintenance.lock` 非阻塞锁。
+升级会先解析目标 Release（已安装 RC 的 `latest` 包含后续 RC 和稳定版，稳定版的 `latest` 仅选择稳定版）并完成下载、校验和解压，再备份和替换文件。相同版本会跳过，较旧目标会被拒绝（降级使用 `rollback`）。Hub 的二进制与 `web/dist` 一同备份和恢复；启动失败时会尝试从备份恢复旧版并报告结果——这是尽力恢复，不保证必然成功（备份仅保留最新一份，升级前请自行备份数据库与配置），且仅重新启动升级前处于 active 的服务。`--status-file` 原子写入 `running`、`succeeded`、`failed` 或 `rolled_back` JSON 状态。install、upgrade 和 rollback 共用 `/opt/lanpath-panel/maintenance.lock` 非阻塞锁。
 
 Hub 自更新也可经面板 `/system` 页触发：Hub 通过受限 sudo + transient systemd unit 调用本 CLI（默认关闭，授权安装见 `deploy/lanpath-panel-maintenance.sudoers` 与根部署文档）。
 

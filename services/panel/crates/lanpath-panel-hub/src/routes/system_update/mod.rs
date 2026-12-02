@@ -206,10 +206,13 @@ fn validate_target(release: &Release) -> Result<(), ApiError> {
             "target version is not newer than the running Hub",
         ));
     }
-    if tag_version != release.version || !release.version.pre.is_empty() {
+    let rc_allowed = lanpath_panel_common::release::is_release_candidate(
+        &parse_version(CURRENT_VERSION).map_err(release_validation_error)?,
+    ) && lanpath_panel_common::release::is_release_candidate(&release.version);
+    if tag_version != release.version || (!release.version.pre.is_empty() && !rc_allowed) {
         return Err(ApiError::bad_request(
             "invalid_target_version",
-            "target must be a stable release with a matching semantic-version tag",
+            "target must match the Hub update channel and semantic-version tag",
         ));
     }
     Ok(())
@@ -217,7 +220,7 @@ fn validate_target(release: &Release) -> Result<(), ApiError> {
 
 async fn latest_release(state: &Arc<AppState>) -> Result<Release, ApiError> {
     release_client(state)?
-        .latest_stable()
+        .latest_update(Some(CURRENT_VERSION))
         .await
         .map_err(release_error)
 }

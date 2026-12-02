@@ -1,4 +1,4 @@
-//! GitHub stable release queries and semantic-version helpers.
+//! GitHub release queries and semantic-version helpers.
 
 use std::cmp::Ordering;
 use std::time::Duration;
@@ -12,7 +12,7 @@ use crate::{PanelError, PanelResult};
 const GITHUB_API: &str = "https://api.github.com";
 const USER_AGENT: &str = concat!("lanpath-panel/", env!("CARGO_PKG_VERSION"));
 
-/// A stable GitHub release with its parsed semantic version.
+/// A GitHub release with its parsed semantic version.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Release {
     pub tag: String,
@@ -56,12 +56,23 @@ impl GitHubReleaseClient {
 
     /// Return the newest stable, non-draft release.
     pub async fn latest_stable(&self) -> PanelResult<Release> {
+        self.latest(false).await
+    }
+
+    /// An installed RC follows RC and stable releases. Other installs follow stable.
+    pub async fn latest_update(&self, current: Option<&str>) -> PanelResult<Release> {
+        let current = current.map(parse_version).transpose()?;
+        self.latest(current.as_ref().is_some_and(is_release_candidate))
+            .await
+    }
+
+    async fn latest(&self, include_rc: bool) -> PanelResult<Release> {
         let url = format!(
             "{}/repos/{}/releases?per_page=100",
             self.api_base, self.repo
         );
         let responses: Vec<ReleaseResponse> = self.get_json(&url).await?;
-        select_latest_stable(responses)
+        select_latest(responses, include_rc)
     }
 
     /// Return a non-draft release by tag, accepting tags with or without `v`.
@@ -152,17 +163,35 @@ impl TryFrom<ReleaseResponse> for Release {
     }
 }
 
-fn select_latest_stable(responses: Vec<ReleaseResponse>) -> PanelResult<Release> {
+pub fn is_release_candidate(version: &Version) -> bool {
+    version
+        .pre
+        .as_str()
+        .split_once('.')
+        .is_some_and(|(channel, number)| {
+            channel == "rc"
+                && !number.is_empty()
+                && number.bytes().all(|byte| byte.is_ascii_digit())
+        })
+}
+
+fn select_latest(responses: Vec<ReleaseResponse>, include_rc: bool) -> PanelResult<Release> {
     responses
         .into_iter()
-        .filter(|response| {
-            response.tag_name.starts_with("panel/v") && !response.draft && !response.prerelease
+        .filter(|response| response.tag_name.starts_with("panel/v") && !response.draft)
+        .filter_map(|response| {
+            let marked_prerelease = response.prerelease;
+            let release = Release::try_from(response).ok()?;
+            if release.version.pre.is_empty() && !marked_prerelease
+                || include_rc && marked_prerelease && is_release_candidate(&release.version)
+            {
+                Some(release)
+            } else {
+                None
+            }
         })
-        .map(Release::try_from)
-        .collect::<PanelResult<Vec<_>>>()?
-        .into_iter()
         .max_by(|left, right| left.version.cmp(&right.version))
-        .ok_or_else(|| PanelError::Release("no stable GitHub releases found".to_string()))
+        .ok_or_else(|| PanelError::Release("no eligible Panel releases found".to_string()))
 }
 
 #[cfg(test)]
@@ -181,14 +210,32 @@ mod tests {
 
     #[test]
     fn latest_stable_excludes_prereleases() {
-        let release = select_latest_stable(vec![
-            response("panel/v1.2.0", false),
-            response("v9.0.0", false),
-            response("panel/v2.0.0-rc.1", true),
-            response("panel/v1.3.0", false),
-        ])
+        let release = select_latest(
+            vec![
+                response("panel/v1.2.0", false),
+                response("v9.0.0", false),
+                response("panel/v2.0.0-rc.1", true),
+                response("panel/v1.3.0", false),
+            ],
+            false,
+        )
         .unwrap();
         assert_eq!(release.version, Version::new(1, 3, 0));
+    }
+
+    #[test]
+    fn rc_channel_skips_non_rc_prereleases_and_orders_rc_numbers() {
+        let release = select_latest(
+            vec![
+                response("panel/v1.2.0", false),
+                response("panel/v2.0.0-rc.9", true),
+                response("panel/v2.0.0-rc.10", true),
+                response("panel/v3.0.0-beta.1", true),
+            ],
+            true,
+        )
+        .unwrap();
+        assert_eq!(release.tag, "panel/v2.0.0-rc.10");
     }
 
     #[test]

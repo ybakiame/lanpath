@@ -123,6 +123,8 @@ sudo -u proxypanel test -r /etc/lanpath-panel/agent-tls/privkey.pem
 
 ## CLI 生命周期管理
 
+已安装 RC 时，面板和 CLI 会检测后续 RC 及稳定版。稳定版安装只检测稳定版。
+
 `lanpath-panel` CLI 提供统一的组件安装、升级、回滚、卸载和运维能力。所有涉及系统变更的操作（install / upgrade / rollback / uninstall / restart）需要 root 权限执行。
 
 ### 子命令参考表

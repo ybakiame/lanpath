@@ -55,7 +55,7 @@ fn command_arguments_are_fixed_and_version_is_validated() {
 }
 
 #[test]
-fn equal_older_and_prerelease_targets_are_rejected() {
+fn equal_older_and_non_rc_prerelease_targets_are_rejected() {
     assert_eq!(
         validate_target(&release(CURRENT_VERSION)).unwrap_err().code,
         "no_update_available"
@@ -65,7 +65,9 @@ fn equal_older_and_prerelease_targets_are_rejected() {
         "no_update_available"
     );
     assert_eq!(
-        validate_target(&release("v99.0.0-rc.1")).unwrap_err().code,
+        validate_target(&release("v99.0.0-beta.1"))
+            .unwrap_err()
+            .code,
         "invalid_target_version"
     );
 }

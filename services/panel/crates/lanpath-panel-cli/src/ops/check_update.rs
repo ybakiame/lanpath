@@ -1,4 +1,4 @@
-//! Non-privileged installed-version and stable-release checks.
+//! Non-privileged installed-version and release checks.
 
 use std::path::{Path, PathBuf};
 
@@ -28,7 +28,6 @@ pub async fn check_update(component: Option<&str>, repo: &str, json: bool) -> Re
         None => vec!["hub", "agent", "cli"],
     };
     let client = GitHubReleaseClient::new(repo).context("failed to configure release client")?;
-    let release = client.latest_stable().await?;
     let mut updates = Vec::new();
     for component in components {
         let binary_name = match component {
@@ -39,6 +38,7 @@ pub async fn check_update(component: Option<&str>, repo: &str, json: bool) -> Re
         };
         let path = PathBuf::from(BIN_DIR).join(binary_name);
         let current = installed_or_development_version(component, &path).await?;
+        let release = client.latest_update(current.as_deref()).await?;
         let update_available = match current.as_deref() {
             Some(current) => lanpath_panel_common::release::compare_versions(
                 current,
