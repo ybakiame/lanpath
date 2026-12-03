@@ -3214,7 +3214,7 @@ dependencies = [
 
 [[package]]
 name = "lanpath"
-version = "0.2.1-rc.3"
+version = "0.2.1-rc.4"
 dependencies = [
  "chrono",
  "env_logger",

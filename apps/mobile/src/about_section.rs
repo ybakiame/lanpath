@@ -1,7 +1,7 @@
 //! 「更多 → 其他」子页：独立「关于」品牌信息与阶段 A 版本检查页，以及「免责声明」条款页。
 
 use lanpath_client::app_update::{
-    AppUpdateCheck, PROJECT_LICENSE, PROJECT_REPO_URL, check_latest_release,
+    AppUpdateCheck, PROJECT_LICENSE, PROJECT_REPO_URL, check_latest_mobile_release,
 };
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
@@ -46,7 +46,7 @@ fn trigger_update_check(
     update_status.set(UpdateUiStatus::Idle);
     let root = app.data_dir();
     run_async(
-        async move { check_latest_release(&root, env!("CARGO_PKG_VERSION")).await },
+        async move { check_latest_mobile_release(&root, env!("CARGO_PKG_VERSION")).await },
         move |res| {
             checking.set(false);
             match res {

@@ -8,7 +8,7 @@ plugins {
 }
 
 val repoRoot = rootDir.parentFile.parentFile
-val productVersion = File(repoRoot, "VERSION").readText().trim()
+val productVersion = File(repoRoot, "mobile/VERSION").readText().trim()
 
 fun resolveNshJavaDir(): File {
   val override = System.getenv("NSH_ANDROID_JAVA_DIR")

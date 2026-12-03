@@ -49,7 +49,7 @@ devenv shell -- lanpath-build-android-debug
 ## 文档与版本
 
 - [桌面说明](apps/desktop/README.md) · [文档索引](docs/README.md) · [更新日志](CHANGELOG.md)
-- 版本规范见 [版本约定](VERSIONING.md)，使用根 `VERSION` 与 `scripts/version.py` 统一同步桌面应用与共享 Rust crates。
+- 版本规范见 [版本约定](VERSIONING.md)，使用根 `VERSION` 与 `scripts/version.py` 同步桌面应用版本，移动端使用独立的 `mobile/VERSION`。
 
 ## 许可与来源
 

@@ -16,8 +16,13 @@ spec.loader.exec_module(version)
 
 class VersionTests(unittest.TestCase):
     def test_repository_versions_match(self):
-        result = subprocess.run([sys.executable, str(SOURCE / "scripts/version.py"), "--check"], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        for product in ("desktop", "mobile"):
+            result = subprocess.run(
+                [sys.executable, str(SOURCE / "scripts/version.py"), "--product", product, "--check"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_sync_preserves_third_party_versions(self):
         original = version.ROOT
@@ -29,6 +34,8 @@ class VersionTests(unittest.TestCase):
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes((SOURCE / name).read_bytes())
                 changes = version.synchronized("0.1.5-rc.12")
+                self.assertNotIn(version.ROOT / "Cargo.toml", changes)
+                self.assertNotIn(version.ROOT / "Cargo.lock", changes)
                 import tomllib
                 for path, content in changes.items():
                     if path.name != "Cargo.lock":
@@ -37,7 +44,7 @@ class VersionTests(unittest.TestCase):
                     after = tomllib.loads(content)["package"]
                     self.assertEqual(len(before), len(after))
                     for old, new in zip(before, after):
-                        if old["name"] in version.PACKAGES:
+                        if old["name"] == "lanpath":
                             self.assertEqual(new["version"], "0.1.5-rc.12")
                             old = dict(old, version="0.1.5-rc.12")
                         self.assertEqual(old, new)

@@ -8,45 +8,51 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 PATTERN = r"0\.[1-9][0-9]*\.(?:0|[1-9][0-9]*)-rc\.[1-9][0-9]*"
-PACKAGES = {"lanpath-client", "lanpath-common", "lanpath-engine", "lanpath-mitm", "lanpath-script", "lanpath", "lanpath-mobile"}
+PRODUCTS = {
+    "desktop": ("apps/desktop", "lanpath", "VERSION", "v"),
+    "mobile": ("apps/mobile", "lanpath-mobile", "mobile/VERSION", "mobile/v"),
+}
 
 
-def synchronized(version):
-    changes = {}
-    for name, section in [
-        ("Cargo.toml", "workspace.package"),
-        ("apps/desktop/Cargo.toml", "package"),
-        ("apps/mobile/Cargo.toml", "package"),
-    ]:
-        path = ROOT / name
-        content = path.read_text()
-        pattern = rf'(\[{re.escape(section)}\]\n(?:[^\[]*?))(^version\s*=\s*)"[^"]+"'
-        updated, count = re.subn(pattern, lambda m: m[1] + m[2] + f'"{version}"', content, count=1, flags=re.M)
-        if count != 1:
-            raise ValueError(f"Missing version in {name}")
-        changes[path] = updated
-    path = ROOT / "apps/desktop/nsh.json"
-    document = json.loads(path.read_text())
-    document["version"] = version
-    changes[path] = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
-    for path in [ROOT / "Cargo.lock", ROOT / "apps/desktop/Cargo.lock", ROOT / "apps/mobile/Cargo.lock"]:
-        content = path.read_text()
-        for package in PACKAGES:
-            pattern = rf'(\[\[package\]\]\nname = "{re.escape(package)}"\nversion = )"[^"]+"'
-            content = re.sub(pattern, lambda m: m[1] + f'"{version}"', content)
-        changes[path] = content
+def synchronized(version, product="desktop"):
+    app, package, canonical, _ = PRODUCTS[product]
+    changes = {ROOT / canonical: version + "\n"}
+    manifest = ROOT / app / "Cargo.toml"
+    content, count = re.subn(
+        r'(\[package\]\n[^\[]*?^version\s*=\s*)"[^"]+"',
+        lambda match: match[1] + f'"{version}"',
+        manifest.read_text(),
+        count=1,
+        flags=re.M,
+    )
+    if count != 1:
+        raise ValueError(f"Missing version in {manifest}")
+    changes[manifest] = content
+    config = ROOT / app / "nsh.json"
+    if config.exists():
+        document = json.loads(config.read_text())
+        document["version"] = version
+        changes[config] = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+    lockfile = ROOT / app / "Cargo.lock"
+    pattern = rf'(\[\[package\]\]\nname = "{package}"\nversion = )"[^"]+"'
+    content, count = re.subn(pattern, lambda match: match[1] + f'"{version}"', lockfile.read_text())
+    if count != 1:
+        raise ValueError(f"Missing {package} in {lockfile}")
+    changes[lockfile] = content
     return changes
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--product", choices=PRODUCTS, default="desktop")
     parser.add_argument("--set", metavar="VERSION", help="set an explicit 0.x.y-rc.N version and synchronize manifests/lock entries")
     parser.add_argument("--check", action="store_true", help="verify consistency without writing files")
-    parser.add_argument("--tag", help="also verify the proposed vVERSION Git tag (does not create it)")
+    parser.add_argument("--tag", help="also verify the proposed product Git tag (does not create it)")
     args = parser.parse_args()
     if args.set and args.check:
         parser.error("--set and --check are mutually exclusive")
-    canonical = ROOT / "VERSION"
+    _, _, source, prefix = PRODUCTS[args.product]
+    canonical = ROOT / source
     version = args.set or canonical.read_text().strip()
     if not re.fullmatch(PATTERN, version):
         parser.error("current release series requires 0.x.y-rc.N with no leading zeros")
@@ -54,10 +60,9 @@ def main():
     numbers = re.split(r"[.-]", version)
     if any(int(numbers[i]) > 65535 for i in (0, 1, 2, 4)):
         parser.error("Windows version fields must fit unsigned 16-bit values")
-    if args.tag and args.tag != f"v{version}":
-        parser.error(f"tag must be v{version}")
-    changes = synchronized(version)
-    changes[canonical] = version + "\n"
+    if args.tag and args.tag != f"{prefix}{version}":
+        parser.error(f"tag must be {prefix}{version}")
+    changes = synchronized(version, args.product)
     drift = [str(p.relative_to(ROOT)) for p, value in changes.items() if not p.exists() or p.read_text() != value]
     if args.check or not args.set:
         if drift:

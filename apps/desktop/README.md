@@ -1,6 +1,6 @@
 # Lanpath Desktop
 
-`apps/desktop` 是 Lanpath 的纯 Rust 原生桌面应用（NSH 0.7.1，当前候选版本 `0.2.1-rc.3`），程序名为 `lanpath.exe`（Linux/macOS 为 `lanpath`），应用标识为 `com.ybakiame.lanpath`。
+`apps/desktop` 是 Lanpath 的纯 Rust 原生桌面应用（NSH 0.7.1，当前候选版本 `0.2.1-rc.4`），程序名为 `lanpath.exe`（Linux/macOS 为 `lanpath`），应用标识为 `com.ybakiame.lanpath`。
 
 Lanpath 帮助你将可信订阅转化为可用的本地代理：准备订阅与核心，经校验后启动，并独立查看核心运行状态与系统代理接管状态；排查问题时可结合策略、连接监控、规则、配置切片、诊断与日志快速定位。
 

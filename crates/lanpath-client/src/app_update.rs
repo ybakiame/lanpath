@@ -18,7 +18,7 @@ pub const PROJECT_RELEASES_URL: &str = "https://github.com/ybakiame/lanpath/rele
 pub const PROJECT_LICENSE: &str = "AGPL-3.0-or-later";
 
 const GITHUB_RELEASES_API: &str =
-    "https://api.github.com/repos/ybakiame/lanpath/releases?per_page=10";
+    "https://api.github.com/repos/ybakiame/lanpath/releases?per_page=100";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(12);
 const MAX_NOTES_CHARS: usize = 360;
 
@@ -190,7 +190,11 @@ fn extract_date(published_at: Option<String>) -> Option<String> {
     })
 }
 
-fn evaluate_releases(current_raw: &str, body: &str) -> LanpathResult<AppUpdateCheck> {
+fn evaluate_releases(
+    current_raw: &str,
+    body: &str,
+    tag_prefix: &str,
+) -> LanpathResult<AppUpdateCheck> {
     let current_clean = normalize_version_str(current_raw).to_owned();
     let current_ver = parse_semver(&current_clean)
         .ok_or_else(|| LanpathError::Client(format!("当前应用版本号格式无效：{current_raw}")))?;
@@ -204,7 +208,10 @@ fn evaluate_releases(current_raw: &str, body: &str) -> LanpathResult<AppUpdateCh
         if dto.draft {
             continue;
         }
-        let Some(ver) = parse_semver(&dto.tag_name) else {
+        let Some(version) = dto.tag_name.strip_prefix(tag_prefix) else {
+            continue;
+        };
+        let Some(ver) = parse_semver(version) else {
             continue;
         };
         let is_pre = dto.prerelease || !ver.pre.is_empty();
@@ -212,7 +219,7 @@ fn evaluate_releases(current_raw: &str, body: &str) -> LanpathResult<AppUpdateCh
             continue;
         }
         let info = AppReleaseInfo {
-            version: normalize_version_str(&dto.tag_name).to_owned(),
+            version: version.to_owned(),
             title: dto
                 .name
                 .as_deref()
@@ -265,11 +272,29 @@ pub async fn check_latest_release(
     check_latest_release_with_config(&cfg, current_version, GITHUB_RELEASES_API).await
 }
 
+/// 检查 Android 应用发布，使用独立的 mobile/v 标签。
+pub async fn check_latest_mobile_release(
+    data_dir: &Path,
+    current_version: &str,
+) -> LanpathResult<AppUpdateCheck> {
+    let cfg = ClientConfig::load_for_requests(data_dir)?;
+    check_release_feed(&cfg, current_version, GITHUB_RELEASES_API, "mobile/v").await
+}
+
 /// 使用指定配置与接口地址检查版本（供测试或自定义镜像端点调用）。
 pub async fn check_latest_release_with_config(
     cfg: &ClientConfig,
     current_version: &str,
     api_url: &str,
+) -> LanpathResult<AppUpdateCheck> {
+    check_release_feed(cfg, current_version, api_url, "v").await
+}
+
+async fn check_release_feed(
+    cfg: &ClientConfig,
+    current_version: &str,
+    api_url: &str,
+    tag_prefix: &str,
 ) -> LanpathResult<AppUpdateCheck> {
     let request_url = apply_github_proxy_prefix(api_url, &cfg.github_proxy_prefix);
     let client = request_client_builder(cfg)?
@@ -317,7 +342,7 @@ pub async fn check_latest_release_with_config(
         .text()
         .await
         .map_err(|e| LanpathError::Client(format!("读取版本信息失败：{}", e.without_url())))?;
-    evaluate_releases(current_version, &body)
+    evaluate_releases(current_version, &body, tag_prefix)
 }
 
 #[cfg(test)]
@@ -344,7 +369,7 @@ mod tests {
             {"tag_name":"v0.2.1-rc.3","name":"Lanpath 0.2.1-rc.3","body":"","html_url":"https://github.com/ybakiame/lanpath/releases/tag/v0.2.1-rc.3","published_at":"2026-11-23T10:00:00Z","draft":false,"prerelease":true},
             {"tag_name":"v0.9.0","name":"Draft","body":"","draft":true,"prerelease":false}
         ]"#;
-        let res = evaluate_releases("0.2.1-rc.3", json).unwrap();
+        let res = evaluate_releases("0.2.1-rc.3", json, "v").unwrap();
         match res {
             AppUpdateCheck::UpdateAvailable { current, release } => {
                 assert_eq!(current, "0.2.1-rc.3");
@@ -357,12 +382,27 @@ mod tests {
     }
 
     #[test]
+    fn mobile_feed_ignores_desktop_and_panel_tags() {
+        let json = r#"[
+            {"tag_name":"v1.0.0"},
+            {"tag_name":"panel/v2.0.0"},
+            {"tag_name":"mobile/v0.2.1-rc.4","prerelease":true}
+        ]"#;
+        let result = evaluate_releases("0.2.1-rc.3", json, "mobile/v").unwrap();
+        let AppUpdateCheck::UpdateAvailable { release, .. } = result else {
+            panic!("expected a Mobile update");
+        };
+        assert_eq!(release.version, "0.2.1-rc.4");
+        assert_eq!(release.tag_name, "mobile/v0.2.1-rc.4");
+    }
+
+    #[test]
     fn evaluate_releases_skips_prerelease_for_stable_build() {
         let json = r#"[
             {"tag_name":"v0.3.0-rc.1","name":"RC","prerelease":true,"draft":false},
             {"tag_name":"v0.2.1","name":"Stable","prerelease":false,"draft":false}
         ]"#;
-        let res = evaluate_releases("0.2.1", json).unwrap();
+        let res = evaluate_releases("0.2.1", json, "v").unwrap();
         match res {
             AppUpdateCheck::UpToDate { current, latest } => {
                 assert_eq!(current, "0.2.1");
