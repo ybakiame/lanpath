@@ -809,14 +809,14 @@ PROXYPANEL_MAINTENANCE_ENABLED=true
 
 项目通过 GitHub Actions 自动化构建与发布：
 
-### CI Workflow (`.github/workflows/panel-ci.yml`)
+### CI Workflow (`.github/workflows/panel-ci.yaml`)
 
 | Job | 触发条件 | 说明 |
 |-----|----------|------|
 | `rust` | push 到 `main`/`master`、任意 PR 中相关 Rust 路径变更 | 在项目 Nix 中执行 `cargo fmt --check`、`cargo clippy --workspace --all-targets -- -D warnings`、`cargo test --workspace` |
 | `web` | 同上，相关 Web 路径变更 | 在项目 Nix 中执行 `bun run --filter lanpath-panel-web verify`（构建 + Linter + 格式检查） |
 
-### Release Workflow (`.github/workflows/panel-release.yml`)
+### Release Workflow (`.github/workflows/panel-release.yaml`)
 
 | Job | 触发条件 | 说明 |
 |-----|----------|------|

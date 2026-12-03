@@ -1,22 +1,11 @@
-name: Rust and Mobile CI
+name: Lanpath Client Android Build
 on:
-  push:
-    branches: [main, dev]
-    paths-ignore:
-      - 'services/panel/**'
-      - '.github/workflows/panel-*.yml'
-  pull_request:
-    paths-ignore:
-      - 'services/panel/**'
-      - '.github/workflows/panel-*.yml'
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -32,9 +21,16 @@ jobs:
         run: |
           nix profile add github:cachix/devenv/b904dcb51fe48c30db250038241507f60752f222#devenv
           printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/profile/bin" "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
-      - name: Install dependencies
-        run: devenv shell -- lanpath-install
-      - name: Rust build and gates
-        run: devenv shell -- lanpath-verify-rust
-  android:
-    uses: ./.github/workflows/android-build.yaml
+      - name: Build branded Go AAR
+        run: devenv shell -- lanpath-build-aar
+      - name: Build native Android library
+        run: devenv shell -- lanpath-build-android-release
+      - name: Upload native libraries
+        uses: actions/upload-artifact@v5
+        with:
+          name: lanpath-mobile-libraries
+          path: |
+            mobile/android/vpn/build/outputs/aar/*.aar
+            mobile/android/vpn/libs/lanpathcore.aar
+          if-no-files-found: error
+          retention-days: 7

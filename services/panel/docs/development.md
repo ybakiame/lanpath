@@ -226,7 +226,7 @@ grep "BOOTSTRAP API KEY" scripts/.dev-logs/hub.log
 
 项目使用 GitHub Actions 进行持续集成，定义于 `.github/workflows/`：
 
-### CI (`.github/workflows/panel-ci.yml`)
+### CI (`.github/workflows/panel-ci.yaml`)
 
 在每次 push 到 `main`/`master` 或提交 Pull Request 时触发；`changes` 按 Rust 与管理 Web
 路径分别触发 `rust`、`web` 门禁。Nix 配置变更同时触发两侧。所有编译命令在项目 Nix 环境执行。
@@ -236,7 +236,7 @@ grep "BOOTSTRAP API KEY" scripts/.dev-logs/hub.log
 | `rust` | 根 workspace fmt、Clippy（`-D warnings`）、全部测试 |
 | `web` | 根目录 frozen Bun 安装、`lanpath-panel-web verify`（构建、oxlint、oxfmt） |
 
-### Release (`.github/workflows/panel-release.yml`)
+### Release (`.github/workflows/panel-release.yaml`)
 
 推送与面板 Cargo 版本匹配的 `panel/v*` 标签会构建并发布；手动触发仅构建制品。制品随 `panel/v*` 标签发布到 `ybakiame/lanpath`，面板更新检测只选该命名空间的稳定版。
 

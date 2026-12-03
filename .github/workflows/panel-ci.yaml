@@ -8,7 +8,7 @@ on:
       - 'bun.lock'
       - 'devenv.*'
       - 'nix/**'
-      - '.github/workflows/panel-*.yml'
+      - '.github/workflows/panel-*.yaml'
   pull_request:
     paths: *panel_paths
   workflow_dispatch:
@@ -29,7 +29,7 @@ jobs:
         run: |
           nix profile add github:cachix/devenv/b904dcb51fe48c30db250038241507f60752f222#devenv
           printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/profile/bin" "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
-      - name: Verify ProxyPanel Rust
+      - name: Verify Lanpath Panel Rust
         run: devenv shell -- bash services/panel/scripts/check-rust-gates.sh
       - name: Install dependencies
         run: devenv shell -- bun install --frozen-lockfile

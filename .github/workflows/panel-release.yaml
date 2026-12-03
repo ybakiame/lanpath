@@ -143,9 +143,9 @@ jobs:
       - name: Generate SHA256SUMS
         run: |
           cd dist
-          sha256sum *.tar.gz > SHA256SUMS
+          sha256sum -- *.tar.gz > SHA256SUMS
 
-      - name: Publish ProxyPanel binaries
+      - name: Publish Lanpath Panel release
         env:
           GH_TOKEN: ${{ github.token }}
           PANEL_REF: ${{ github.ref_name }}
