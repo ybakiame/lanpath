@@ -147,8 +147,6 @@ internal class LibboxPlatform(
     return pfd.fd
   }
 
-  override fun useProcFS(): Boolean = false
-
   override fun findConnectionOwner(
     ipProtocol: Int,
     sourceAddress: String,
