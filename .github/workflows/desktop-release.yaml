@@ -1,0 +1,53 @@
+name: Lanpath Desktop Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: check
+        name: Verify Desktop release version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version=$(python3 scripts/version.py --product desktop --check --tag "$RELEASE_TAG")
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+  build:
+    needs: version
+    uses: ./.github/workflows/desktop-build.yaml
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: lanpath-desktop-windows-x64
+          path: windows
+      - name: Package Windows Portable
+        env:
+          DESKTOP_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir -p dist windows/data
+          archive="Lanpath_${DESKTOP_VERSION}_windows_x64-portable.zip"
+          (cd windows && zip -r "../dist/$archive" lanpath.exe data)
+          (cd dist && sha256sum -- "$archive" > SHA256SUMS)
+      - name: Publish Desktop release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --prerelease --latest=false --title "Lanpath Desktop $RELEASE_TAG" \
+            --notes "Windows x64 portable build from commit $GITHUB_SHA."

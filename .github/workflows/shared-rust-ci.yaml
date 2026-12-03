@@ -1,19 +1,27 @@
-name: Lanpath Client CI
+name: Lanpath Shared Rust CI
 on:
   push:
-    branches: [main, dev]
-    paths-ignore:
-      - 'services/panel/**'
-      - '.github/workflows/panel-*.yaml'
+    branches: [main, dev, dev/mobile, dev/desktop]
+    paths: &shared_paths
+      - 'crates/**'
+      - 'assets/**'
+      - 'vendor/**'
+      - 'Cargo.*'
+      - '.cargo/**'
+      - 'rust-toolchain.toml'
+      - 'devenv.*'
+      - 'nix/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'scripts/check-rust-gates.sh'
+      - '.github/workflows/shared-rust-ci.yaml'
   pull_request:
-    paths-ignore:
-      - 'services/panel/**'
-      - '.github/workflows/panel-*.yaml'
+    paths: *shared_paths
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
+  group: shared-rust-ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
