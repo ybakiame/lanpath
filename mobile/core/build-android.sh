@@ -15,8 +15,6 @@ OUTPUT_AAR="${1:-$REPO_ROOT/mobile/android/vpn/libs/lanpathcore.aar}"
 GOPATH="${GOPATH:-$HOME/go-work}"
 GOMOBILE_TAG="v0.1.12"
 : "${ANDROID_HOME:?请先从仓库根进入 devenv shell（SDK 由项目 devenv 提供）}"
-SING_BOX_VERSION="v1.15.0-alpha.5"
-SING_BOX_VERSION_NUM="${SING_BOX_VERSION#v}"
 
 GO_BIN="$(command -v go)"
 [[ -x "$GO_BIN" ]] || { echo "error: 请先从仓库根进入 devenv shell" >&2; exit 1; }
@@ -59,6 +57,8 @@ fi
 echo "==> 构建 lanpathcore.aar（libbox，Android arm64）..."
 mkdir -p "$(dirname "$OUTPUT_AAR")"
 cd "$REPO_ROOT/mobile/core"
+SING_BOX_VERSION="$("$GO_BIN" list -m -f "{{.Version}}" github.com/sagernet/sing-box)"
+SING_BOX_VERSION_NUM="${SING_BOX_VERSION#v}"
 "$GOMOBILE_BIN_DIR/gomobile" bind -v \
     -target android/arm64 \
     -androidapi 33 \

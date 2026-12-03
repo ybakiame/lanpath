@@ -39,7 +39,7 @@ impl MobilePlatform for MockPlatform {
         VpnStatus {
             running: s.running,
             last_error: s.last_error.clone(),
-            core_version: "1.15.0-alpha.5".into(),
+            core_version: "1.15.0-alpha.16".into(),
             notification_granted: s.notification_granted,
         }
     }

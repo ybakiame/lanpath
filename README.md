@@ -39,7 +39,7 @@ cargo build --locked --manifest-path apps/desktop/Cargo.toml
 
 ## 移动端基础库
 
-可复用的 Android 原生库与 Go/libbox 绑定位于 [mobile/](mobile/README.md)。当前仅提供原生库与构建入口，暂未提供可安装 APK。
+Android 应用位于 `apps/mobile`，可复用的原生库与 Go/libbox 绑定位于 [mobile/](mobile/README.md)。GitHub Actions 的 Mobile Build 提供调试 APK 和库制品，Desktop Build 单独提供 Windows 可执行文件。
 
 ```bash
 devenv shell -- lanpath-build-aar
