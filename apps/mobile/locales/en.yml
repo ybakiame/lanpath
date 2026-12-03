@@ -184,6 +184,8 @@ more:
       saved: "Per-app rule saved; applies on next VPN start"
       invalid_pkg: "Enter a valid Android package name (e.g. com.example.app)"
   rules:
+    move_up: "Move up"
+    move_down: "Move down"
     title: "Custom Rules"
     hint: "Stored in rules.toml (compatible with desktop backups) and injected into sing-box routes on VPN start."
     add: "Add Rule"

@@ -184,6 +184,8 @@ more:
       saved: "应用分流已保存，将在下次启动 VPN 时生效"
       invalid_pkg: "请输入有效的 Android 应用包名（如 com.example.app）"
   rules:
+    move_up: "上移"
+    move_down: "下移"
     title: "自定义规则"
     hint: "保存在 rules.toml（与桌面端备份互通），启动 VPN 时自动注入 sing-box 路由。"
     add: "新增规则"

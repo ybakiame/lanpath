@@ -194,14 +194,14 @@ fn rule_card(
                         .child(compact_action(
                             "mobile-rule-move-up",
                             Tone::Neutral,
-                            || "↑".into(),
+                            || t!("more.rules.move_up"),
                             move || idx == 0,
                             move || move_rule(app, ui, &id_up, -1),
                         ))
                         .child(compact_action(
                             "mobile-rule-move-down",
                             Tone::Neutral,
-                            || "↓".into(),
+                            || t!("more.rules.move_down"),
                             move || idx + 1 >= total,
                             move || move_rule(app, ui, &id_down, 1),
                         )),
