@@ -83,7 +83,12 @@ pub(super) async fn handle_register(
 
     // Register the connection
     state
-        .register_agent(agent_id, hub_tx.clone(), req.core_config_versions)
+        .register_agent(
+            agent_id,
+            hub_tx.clone(),
+            req.version,
+            req.core_config_versions,
+        )
         .await;
 
     // Dispatch any certificate issuances queued while the agent was offline.

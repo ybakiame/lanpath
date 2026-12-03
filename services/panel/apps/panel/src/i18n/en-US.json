@@ -1,4 +1,20 @@
 {
+  "nodeMaintenance": {
+    "title": "Node maintenance",
+    "current": "Agent version",
+    "latest": "Available version",
+    "unknown": "The node is offline or has not reported its version",
+    "lookupError": "Could not check the release source",
+    "upToDate": "No update on the current channel",
+    "upgrade": "Upgrade Agent",
+    "serviceHint": "Run service commands on the node server",
+    "start": "Start with current configuration",
+    "stop": "Stop sing-box",
+    "restart": "Apply configuration and restart",
+    "confirm": "Proceed? Active connections may be interrupted.",
+    "sent": "Command sent. Check the node status to confirm the result.",
+    "failed": "Could not send the command"
+  },
   "common": {
     "create": "Create",
     "delete": "Delete",

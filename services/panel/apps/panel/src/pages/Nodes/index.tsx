@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PageHeader, ConfirmDialog, Pagination } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { Spinner } from "../../components/ui/spinner";
+import { NodeMaintenanceDialog } from "./NodeMaintenanceDialog";
 import { NodesTable } from "./NodesTable";
 import { usePagination } from "../../hooks/useCommon";
 import {
@@ -43,6 +44,7 @@ export function Nodes() {
   const [pushCore, setPushCore] = useState("sing-box");
   const [pushing, setPushing] = useState(false);
   const [binNode, setBinNode] = useState<Node | null>(null);
+  const [maintenanceNode, setMaintenanceNode] = useState<Node | null>(null);
   const [certNode, setCertNode] = useState<Node | null>(null);
   const [binaries, setBinaries] = useState<CoreBinary[]>([]);
   const [binError, setBinError] = useState("");
@@ -309,6 +311,7 @@ export function Nodes() {
         onPush={openPush}
         onInstall={openInstallCommand}
         onBinaries={openBinaries}
+        onMaintenance={setMaintenanceNode}
         onCertificate={setCertNode}
         onDelete={(node) => setDeleteNodeId(node.id)}
       />
@@ -346,6 +349,13 @@ export function Nodes() {
         onToggleAdvanced={() => setShowAdvanced(!showAdvanced)}
         onCreate={handleCreate}
       />
+
+      {maintenanceNode && (
+        <NodeMaintenanceDialog
+          node={nodes.find((node) => node.id === maintenanceNode.id) ?? maintenanceNode}
+          onClose={() => setMaintenanceNode(null)}
+        />
+      )}
 
       <EditModal
         isOpen={!!editNode}

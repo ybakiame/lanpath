@@ -84,3 +84,17 @@ export const getInstallCommand = (id: string, rotate = false) =>
 
 export const pushPendingUpdates = (payload: { node_ids?: string[]; core_type?: string }) =>
   post<PushPendingResults>("/api/v1/nodes/push-pending", payload);
+
+export interface AgentUpdate {
+  current: string | null;
+  latest?: string;
+  lookup_failed?: boolean;
+  command?: string;
+}
+
+export const getAgentUpdate = (id: string) => get<AgentUpdate>(`/api/v1/nodes/${id}/agent-update`);
+
+export type CoreAction = "apply" | "stop";
+
+export const controlNodeCore = (id: string, action: CoreAction) =>
+  post(`/api/v1/nodes/${id}/core-control`, action);

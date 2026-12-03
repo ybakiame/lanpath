@@ -89,6 +89,7 @@ pub struct AgentConnection {
     #[allow(dead_code)]
     pub agent_id: Uuid,
     pub sender: mpsc::Sender<lanpath_panel_proto::HubMessage>,
+    pub program_version: String,
     /// Config version the agent is running per core (core_type -> version),
     /// reported at register and updated after each successful push.
     pub config_versions: std::collections::HashMap<String, String>,
@@ -134,6 +135,7 @@ impl AppState {
         &self,
         agent_id: Uuid,
         sender: mpsc::Sender<lanpath_panel_proto::HubMessage>,
+        program_version: String,
         config_versions: std::collections::HashMap<String, String>,
     ) {
         let mut agents = self.agents.write().await;
@@ -142,6 +144,7 @@ impl AppState {
             AgentConnection {
                 agent_id,
                 sender,
+                program_version,
                 config_versions,
             },
         );

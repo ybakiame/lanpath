@@ -801,7 +801,7 @@ PROXYPANEL_MAINTENANCE_ENABLED=true
 - **边界真实存在**：面板触发不能替代 root——未安装上述授权时面板只能给手动
   命令。
 - **本功能只管 Hub**：Agent 组件的升级仍需在各节点本地以 root 执行
-  `sudo lanpath-panel upgrade agent`，面板不提供 Agent 远程升级。
+  `sudo lanpath-panel upgrade agent`，可以在节点维护中查看在线 Agent 版本、检测更新并复制升级命令。节点维护也支持下发 sing-box 停止命令，或应用当前配置并启动或重启；执行结果以节点上报的核心状态为准。Agent 服务自身使用本机 systemd 控制。
 
 ---
 

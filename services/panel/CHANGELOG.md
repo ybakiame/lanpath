@@ -12,6 +12,8 @@
 
 ## [Unreleased]
 
+- 节点维护支持检查 Agent 更新并复制升级命令，以及下发 sing-box 启停控制。
+
 - RC 安装通过面板和 CLI 检测更新时可发现后续 RC 和稳定版。
 
 - 安装目录、配置目录和 Agent 数据目录默认使用 `lanpath-panel` 命名。

@@ -55,6 +55,16 @@ pub fn build_app(state: Arc<AppState>, hub_config: &HubConfig) -> Router {
         )
         .route("/api/v1/nodes/{id}/push", post(nodes::push_config))
         .route(
+            "/api/v1/nodes/{id}/agent-update",
+            get(routes::node_maintenance::agent_update)
+                .route_layer(middleware::api_key::scope_layer(scopes::NODES_READ)),
+        )
+        .route(
+            "/api/v1/nodes/{id}/core-control",
+            post(routes::node_maintenance::core_control)
+                .route_layer(middleware::api_key::scope_layer(scopes::NODES_WRITE)),
+        )
+        .route(
             "/api/v1/nodes/pending-updates",
             get(nodes::list_pending_updates)
                 .route_layer(middleware::api_key::scope_layer(scopes::NODES_READ)),

@@ -19,6 +19,7 @@ interface NodesTableProps {
   onLogs: (node: Node) => void;
   onPush: (node: Node) => void;
   onInstall: (node: Node) => void;
+  onMaintenance: (node: Node) => void;
   onBinaries: (node: Node) => void;
   onCertificate: (node: Node) => void;
   onDelete: (node: Node) => void;
@@ -32,6 +33,7 @@ export function NodesTable({
   onLogs,
   onPush,
   onInstall,
+  onMaintenance,
   onBinaries,
   onCertificate,
   onDelete,
@@ -49,6 +51,7 @@ export function NodesTable({
           label: node.last_seen_at ? t("nodes.rotateCredentials") : t("nodes.installCommand"),
           onSelect: () => onInstall(node),
         },
+        { label: t("nodeMaintenance.title"), onSelect: () => onMaintenance(node) },
         { label: t("nodes.binaries"), onSelect: () => onBinaries(node) },
         { label: t("certificates.create"), onSelect: () => onCertificate(node) },
         { label: t("common.delete"), onSelect: () => onDelete(node), destructive: true },

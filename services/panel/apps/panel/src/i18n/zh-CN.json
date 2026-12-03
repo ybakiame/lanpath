@@ -1,4 +1,20 @@
 {
+  "nodeMaintenance": {
+    "title": "节点维护",
+    "current": "Agent 版本",
+    "latest": "可用版本",
+    "unknown": "节点离线或尚未上报版本",
+    "lookupError": "更新源查询失败",
+    "upToDate": "当前通道暂无更新",
+    "upgrade": "升级 Agent",
+    "serviceHint": "在节点服务器执行服务启停命令",
+    "start": "启动并应用配置",
+    "stop": "停止 sing-box",
+    "restart": "重新应用配置并重启",
+    "confirm": "确认执行？现有连接可能中断。",
+    "sent": "命令已发送，请查看节点状态确认结果。",
+    "failed": "命令发送失败"
+  },
   "common": {
     "create": "创建",
     "delete": "删除",
