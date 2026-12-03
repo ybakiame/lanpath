@@ -37,8 +37,16 @@ fn navigating_between_the_two_sidebar_pages() {
     assert!(!app.screen().shows("开始之前"));
     assert!(app.screen().matches("id:appearance-light").unwrap());
     // 新数据根默认 Lanpath；已有已保存主题继续保留。
-    assert!(app.screen().matches("id:theme-lanpath >> text:✓").unwrap());
-    assert!(!app.screen().matches("id:theme-ocean >> text:✓").unwrap());
+    assert!(
+        app.screen()
+            .matches("id:theme-lanpath >> id:theme-checkmark")
+            .unwrap()
+    );
+    assert!(
+        !app.screen()
+            .matches("id:theme-ocean >> id:theme-checkmark")
+            .unwrap()
+    );
     // 自定义 OKLCH 4 色板卡片默认收起 Popover，仅展示 4 个色槽触发器。
     assert!(app.screen().matches("id:custom-theme-card").unwrap());
     assert!(app.screen().matches("id:custom-color-primary").unwrap());
@@ -117,16 +125,32 @@ fn switching_theme_applies_and_persists() {
     app.press("id:theme-teal >> text:teal").unwrap();
     assert_eq!(storage.get("theme"), Some("teal".to_owned()));
     // 勾选随选择响应式移动，不只靠边框。
-    assert!(app.screen().matches("id:theme-teal >> text:✓").unwrap());
-    assert!(!app.screen().matches("id:theme-lanpath >> text:✓").unwrap());
+    assert!(
+        app.screen()
+            .matches("id:theme-teal >> id:theme-checkmark")
+            .unwrap()
+    );
+    assert!(
+        !app.screen()
+            .matches("id:theme-lanpath >> id:theme-checkmark")
+            .unwrap()
+    );
 
     app.press("id:theme-ocean >> text:ocean").unwrap();
     assert_eq!(storage.get("theme"), Some("ocean".to_owned()));
-    assert!(app.screen().matches("id:theme-ocean >> text:✓").unwrap());
-    assert!(!app.screen().matches("id:theme-teal >> text:✓").unwrap());
+    assert!(
+        app.screen()
+            .matches("id:theme-ocean >> id:theme-checkmark")
+            .unwrap()
+    );
+    assert!(
+        !app.screen()
+            .matches("id:theme-teal >> id:theme-checkmark")
+            .unwrap()
+    );
 }
 
-/// 主题卡暴露可访问名称与选中语义，读屏不只依赖 ✓ 图形。
+/// 主题卡暴露可访问名称与选中语义，读屏不只依赖 勾选图标。
 #[test]
 fn theme_cards_expose_selected_state_and_names() {
     let (_dir, entries) = data_root();

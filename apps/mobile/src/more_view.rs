@@ -223,7 +223,7 @@ fn menu_group(title: impl Fn() -> String + 'static, rows: Vec<AnyElement>) -> im
 
 fn menu_row(
     test_id: &'static str,
-    icon: &'static str,
+    icon: nsh_icon_lucide::Icon,
     title: impl Fn() -> String + 'static,
     subtitle: impl Fn() -> String + 'static,
     on_press: impl Fn() + 'static,
@@ -261,11 +261,11 @@ fn menu_row(
                         .text_color(move || theme().muted_foreground),
                 ),
         )
-        .child(
-            text(|| "›".to_owned())
-                .text_size(px(20.0))
-                .text_color(move || theme().muted_foreground),
-        )
+        .child(crate::ui_motion::vector_icon(
+            nsh_icon_lucide::Lucide::ChevronRight,
+            20.0,
+            move || theme().muted_foreground,
+        ))
         .into_element()
 }
 

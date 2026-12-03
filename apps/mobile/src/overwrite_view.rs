@@ -72,7 +72,7 @@ pub fn overwrite_page(app: MobileState) -> AnyElement {
 }
 
 fn overwrite_hub(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
-    let categories: [(SingboxSliceKind, &'static str, &'static str); 5] = [
+    let categories: [(SingboxSliceKind, &'static str, nsh_icon_lucide::Icon); 5] = [
         (
             SingboxSliceKind::Route,
             "mobile-overwrite-cat-route",
@@ -136,7 +136,7 @@ fn category_card(
     ui: OverwriteUiState,
     kind: SingboxSliceKind,
     test_id: &'static str,
-    icon: &'static str,
+    icon: nsh_icon_lucide::Icon,
 ) -> AnyElement {
     let is_custom = move || {
         let _ = ui.refresh_rev.get();
@@ -192,11 +192,11 @@ fn category_card(
                         .truncate(),
                 ),
         )
-        .child(
-            text("›")
-                .text_size(px(20.0))
-                .text_color(move || theme().muted_foreground),
-        )
+        .child(crate::ui_motion::vector_icon(
+            nsh_icon_lucide::Lucide::ChevronRight,
+            20.0,
+            move || theme().muted_foreground,
+        ))
         .into_element()
 }
 

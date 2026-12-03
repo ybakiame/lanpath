@@ -238,10 +238,13 @@ pub fn checkbox(
                 .child(when(
                     move || check_for_mark.get(),
                     || {
-                        text("✓")
-                            .text_size(px(11.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(move || theme().primary_foreground)
+                        view()
+                            .test_id("checkbox-checkmark")
+                            .child(crate::ui::icon::icon_sized(
+                                crate::ui::icon::Icon::Check,
+                                crate::ui::icon::Tone::OnPrimary,
+                                11.0,
+                            ))
                     },
                 )),
         )

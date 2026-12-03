@@ -190,10 +190,13 @@ pub fn theme_preview(id: ThemeId, applied: impl Fn() -> bool + 'static) -> AnyEl
                 .child(when(
                     move || applied_for_check(),
                     || {
-                        text("✓")
-                            .text_size(px(12.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(move || theme().primary)
+                        view()
+                            .test_id("theme-checkmark")
+                            .child(crate::ui::icon::icon_sized(
+                                crate::ui::icon::Icon::Check,
+                                crate::ui::icon::Tone::Primary,
+                                12.0,
+                            ))
                     },
                 )),
         )

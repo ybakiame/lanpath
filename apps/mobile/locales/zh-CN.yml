@@ -354,6 +354,7 @@ more:
     dns_flow_hint: "按顺序首条命中，未命中走默认上游「%{final_srv}」"
     dns_rules_empty: "尚未配置 DNS 分流规则。"
     outbounds_presets_title: "一键生成地区自动测速分组"
+    outbounds_region_added: "%{name}（已添加）"
     outbounds_presets_hint: "点击下方地区自动创建 URLTest 分组并挂载至 proxy 选择组（括号为当前订阅命中节点数）。"
     outbounds_region_btn: "快捷地区…"
     outbounds_groups_title: "策略分组列表"

@@ -2,9 +2,11 @@
 
 ## [Unreleased]
 
-- 补齐移动端规则与覆写列表的上移、下移中英文标签。
+- 桌面端和移动端升级至 NSH 0.8.0，通用界面图标统一使用 Lucide。
 - 桌面端仅提供 sing-box 核心的下载、校验和启停，Clash YAML 订阅仍可导入并转换为 sing-box 配置。
+- 补齐移动端规则与覆写列表的上移、下移中英文标签。
 - 清理 Panel 已停用的 Fluent 翻译文件。
+
 - Android 内置 sing-box/libbox 升级到 `1.15.0-alpha.16`，构建使用 Go `1.26.11`。
 - Desktop 与 Mobile 使用独立的 Windows 和 Android 构建工作流。
 

@@ -72,11 +72,11 @@ fn active_connections_tile(state: MobileState, traffic: Signal<TrafficSnapshot>)
                                 .text_color(move || theme().muted_foreground),
                         ),
                 )
-                .child(
-                    text("›")
-                        .text_size(px(16.0))
-                        .text_color(move || theme().muted_foreground),
-                ),
+                .child(crate::ui_motion::vector_icon(
+                    nsh_icon_lucide::Lucide::ChevronRight,
+                    16.0,
+                    move || theme().muted_foreground,
+                )),
         )
         .child(
             view()

@@ -124,7 +124,7 @@ fn gallery_checkbox_shows_checked_state_and_mark() {
     );
     assert!(
         app.screen()
-            .matches("role:checkbox[加载中] >> text:✓")
+            .matches("role:checkbox[加载中] >> id:checkbox-checkmark")
             .unwrap()
     );
     app.press(checkbox).unwrap();
@@ -134,7 +134,7 @@ fn gallery_checkbox_shows_checked_state_and_mark() {
     );
     assert!(
         !app.screen()
-            .matches("role:checkbox[加载中] >> text:✓")
+            .matches("role:checkbox[加载中] >> id:checkbox-checkmark")
             .unwrap()
     );
 }
@@ -187,7 +187,7 @@ fn gallery_theme_card_applies_and_persists() {
     app.wait_for("组件画廊").unwrap();
     assert!(
         app.screen()
-            .matches("id:gallery-theme-lanpath >> text:✓")
+            .matches("id:gallery-theme-lanpath >> id:theme-checkmark")
             .unwrap()
     );
     assert!(app.screen().selected("role:button[主题：lanpath]").unwrap());
@@ -196,12 +196,12 @@ fn gallery_theme_card_applies_and_persists() {
     assert!(app.screen().selected("role:button[主题：teal]").unwrap());
     assert!(
         app.screen()
-            .matches("id:gallery-theme-teal >> text:✓")
+            .matches("id:gallery-theme-teal >> id:theme-checkmark")
             .unwrap()
     );
     assert!(
         !app.screen()
-            .matches("id:gallery-theme-lanpath >> text:✓")
+            .matches("id:gallery-theme-lanpath >> id:theme-checkmark")
             .unwrap()
     );
 }

@@ -55,6 +55,7 @@ pub mod vpn_service;
 use nsh_base::{button, theme as ui_theme};
 use nsh_core::element::Root;
 use nsh_core::prelude::*;
+use nsh_icon_lucide::{Icon, Lucide};
 
 use crate::app_state::{MobileState, MobileTab, VpnUiPhase};
 use crate::ui_motion::{FAST_MS, PRESS_SCALE_COMPACT, duration, vector_icon};
@@ -177,17 +178,16 @@ fn floating_nav_bar(state: MobileState) -> impl IntoElement {
         ))
 }
 
-const ICON_OVERVIEW: &str = "<rect x='3' y='3' width='7' height='7' rx='1.5'/><rect x='14' y='3' width='7' height='7' rx='1.5'/><rect x='3' y='14' width='7' height='7' rx='1.5'/><rect x='14' y='14' width='7' height='7' rx='1.5'/>";
-const ICON_PROXIES: &str = "<circle cx='6' cy='6' r='2.5'/><circle cx='18' cy='6' r='2.5'/><circle cx='12' cy='18' r='2.5'/><path d='M7.2 8.2l3.6 7.4M16.8 8.2l-3.6 7.4'/>";
-const ICON_OVERWRITE: &str =
-    "<path d='M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4'/>";
-const ICON_MORE: &str = "<circle cx='12' cy='12' r='3'/><path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'/>";
+const ICON_OVERVIEW: Icon = Lucide::LayoutDashboard;
+const ICON_PROXIES: Icon = Lucide::Network;
+const ICON_OVERWRITE: Icon = Lucide::SlidersHorizontal;
+const ICON_MORE: Icon = Lucide::Settings;
 
 fn nav_item(
     test_id: &'static str,
     state: MobileState,
     target: MobileTab,
-    icon_paths: &'static str,
+    glyph: Icon,
     label: impl Fn() -> String + 'static,
     show_badge: impl Fn() -> bool + 'static,
 ) -> AnyElement {
@@ -244,7 +244,7 @@ fn nav_item(
                 .relative()
                 .items_center()
                 .justify_center()
-                .child(vector_icon(icon_paths, 19.0, move || {
+                .child(vector_icon(glyph, 19.0, move || {
                     if selected() {
                         ui_theme().primary_foreground
                     } else {

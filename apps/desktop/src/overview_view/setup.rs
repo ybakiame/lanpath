@@ -134,7 +134,6 @@ fn step_row(
     let row_border_active = actionable.clone();
     let badge_done = done.clone();
     let badge_active = actionable.clone();
-    let text_done = done.clone();
     let text_active = actionable.clone();
     let label_active = actionable.clone();
     let show_done = done.clone();
@@ -178,23 +177,22 @@ fn step_row(
                 .items_center()
                 .justify_center()
                 .child(
-                    text(move || {
-                        if done() {
-                            "✓".to_owned()
-                        } else {
-                            number.to_string()
-                        }
-                    })
-                    .text_size(px(12.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(move || {
-                        if text_done() {
-                            theme().color("success").unwrap_or(theme().primary)
-                        } else if text_active() {
-                            theme().primary_foreground
-                        } else {
-                            theme().muted_foreground
-                        }
+                    when(
+                        move || done(),
+                        || icon_sized(Icon::Check, Tone::Success, 14.0),
+                    )
+                    .otherwise(move || {
+                        let text_active = text_active.clone();
+                        text(number.to_string())
+                            .text_size(px(12.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(move || {
+                                if text_active() {
+                                    theme().primary_foreground
+                                } else {
+                                    theme().muted_foreground
+                                }
+                            })
                     }),
                 ),
         )

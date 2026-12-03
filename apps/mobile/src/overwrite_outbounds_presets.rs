@@ -45,7 +45,7 @@ pub fn region_presets_modal(
                                     .iter()
                                     .any(|it| it.get("tag").and_then(Value::as_str) == Some(tag));
                                 if exists {
-                                    format!("{lbl} ✓")
+                                    t!("more.overwrite.outbounds_region_added", name = lbl)
                                 } else {
                                     let nodes = cached_nodes.get();
                                     if nodes.is_empty() {

@@ -13,7 +13,7 @@ use crate::ui_motion::{
 /// 40×40dp 无底色圆形图标按钮（供顶栏搜索、清空、排序、刷新、新增等高频操作使用）。
 pub fn icon_button(
     test_id: &'static str,
-    icon: &'static str,
+    icon: nsh_icon_lucide::Icon,
     a11y: impl Fn() -> String + 'static,
     active: impl Fn() -> bool + Clone + 'static,
     on_press: impl Fn() + 'static,
@@ -173,7 +173,7 @@ pub fn compact_action(
 /// 居中极简空态展示：柔和圆形图标徽章 + 标题 + 可选引导说明。
 pub fn empty_state(
     test_id: &'static str,
-    icon: &'static str,
+    icon: nsh_icon_lucide::Icon,
     title: impl Fn() -> String + 'static,
     hint: Option<Box<dyn Fn() -> String>>,
 ) -> AnyElement {

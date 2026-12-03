@@ -354,6 +354,7 @@ more:
     dns_flow_hint: "First match wins; unmatched queries fall back to \"%{final_srv}\""
     dns_rules_empty: "No DNS split rules configured."
     outbounds_presets_title: "Quick Region Auto-Test Groups"
+    outbounds_region_added: "%{name} (Added)"
     outbounds_presets_hint: "Tap a region to create a URLTest group and add it to proxy (counts show current subscription hits)."
     outbounds_region_btn: "Regions…"
     outbounds_groups_title: "Strategy Groups"

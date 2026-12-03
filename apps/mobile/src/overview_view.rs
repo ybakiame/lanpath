@@ -183,11 +183,11 @@ fn subscription_summary_card(state: MobileState) -> impl IntoElement {
                             .truncate(),
                         ),
                 )
-                .child(
-                    text("›")
-                        .text_size(px(18.0))
-                        .text_color(move || theme().muted_foreground),
-                ),
+                .child(crate::ui_motion::vector_icon(
+                    nsh_icon_lucide::Lucide::ChevronRight,
+                    18.0,
+                    move || theme().muted_foreground,
+                )),
         )
         .child(
             view()

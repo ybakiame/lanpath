@@ -182,11 +182,11 @@ pub fn select_trigger_row(
                 })
                 .truncate(),
         )
-        .child(
-            text("▾")
-                .text_size(px(14.0))
-                .text_color(move || theme().muted_foreground),
-        )
+        .child(crate::ui_motion::vector_icon(
+            nsh_icon_lucide::Lucide::ChevronDown,
+            14.0,
+            move || theme().muted_foreground,
+        ))
         .into_element()
 }
 
@@ -308,10 +308,11 @@ pub fn mobile_select(
                                     .truncate(),
                             )
                             .child(when(is_sel_mark, || {
-                                text("✓")
-                                    .text_size(px(15.0))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(move || theme().primary)
+                                crate::ui_motion::vector_icon(
+                                    nsh_icon_lucide::Lucide::Check,
+                                    15.0,
+                                    move || theme().primary,
+                                )
                             }))
                     },
                 ));
