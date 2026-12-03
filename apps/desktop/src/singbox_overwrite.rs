@@ -2,7 +2,7 @@
 //!
 //! - 5 个 sing-box 切片存储在 `<data_root>/overwrite/sing-box/{log,dns,route,outbounds,experimental}.json`；
 //! - 跨核心受管端口与控制 API（`mixed_port`、`clash_api_enabled`、`clash_api_port`、`clash_api_secret`）
-//!   继续存储在 `app.toml` `[client]`，供 sing-box / Mihomo / 系统代理守护 / 诊断统一消费；
+//!   继续存储在 `app.toml` `[client]`，供 sing-box / 系统代理守护 / 诊断统一消费；
 //! - 所有读写在 `DataRoot::business_guard()` 内执行，写前经过 `ensure_writable()` 门控。
 
 use std::path::Path;

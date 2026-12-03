@@ -511,10 +511,9 @@ config.loading: "Reading the selected subscription…"
 nav.overwrite: "Config Slices"
 overwrite.title: "sing-box Config Slices"
 overwrite.subtitle: "Edit modular overwrite/sing-box/*.json slices via visual forms or raw JSON; deterministically composed with subscription nodes and rules at runtime."
-overwrite.mihomo_notice: "Mihomo is currently selected: sing-box slice files are preserved on disk but only applied when switching back to sing-box."
 overwrite.bindings.title: "Local Inbound & Control API"
 overwrite.bindings.scope_badge: "127.0.0.1 only · All cores"
-overwrite.bindings.hint: "Ports and API secret live in app.toml, shared across sing-box, Mihomo, system proxy guardian and diagnostics, and injected as managed sections."
+overwrite.bindings.hint: "Ports and API secret live in app.toml, shared across sing-box, system proxy guardian and diagnostics, and injected as managed sections."
 overwrite.bindings.mixed_port: "Mixed proxy port"
 overwrite.bindings.clash_api_enabled: "Enable Clash API"
 overwrite.bindings.clash_api_port: "Clash API port"
@@ -684,7 +683,6 @@ overwrite.experimental.store_rdrc: "Store RDRC cache"
 nav.rulesets: "Rule Sets"
 rulesets.title: "Rule Sets"
 rulesets.subtitle: "Manage community and custom sing-box rule sets under rulesets/. Only tags referenced by route or DNS rules are injected locally."
-rulesets.mihomo_notice: "Active core is Mihomo; managed rule sets are preserved on disk for when you switch back to sing-box."
 rulesets.tab.managed: "Managed (%{count})"
 rulesets.tab.market: "Market"
 rulesets.group.manage_btn: "Groups (%{count})"
@@ -858,4 +856,4 @@ about.disclaimer.c3_body: All configurations, subscription caches, routing rules
 about.disclaimer.c4_title: Open-Source & Limitation of Liability
 about.disclaimer.c4_body: Distributed under the AGPL-3.0-or-later license on an "AS IS" basis without warranties of any kind. Developers assume no liability for direct or indirect damages arising from configuration errors, third-party subscriptions or rule sets, or network changes.
 about.disclaimer.c5_title: Third-Party Components
-about.disclaimer.c5_body: Lanpath integrates third-party open-source software including sing-box, Mihomo, and NSH. All respective copyrights, trademarks, and licenses remain with their original authors and communities.
+about.disclaimer.c5_body: Lanpath integrates third-party open-source software including sing-box, and NSH. All respective copyrights, trademarks, and licenses remain with their original authors and communities.

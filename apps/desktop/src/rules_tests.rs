@@ -51,7 +51,7 @@ fn add_edit_disable_reorder_and_remove_persist() {
     assert!(!service.load().unwrap().iter().any(|r| r.id == first));
 }
 #[test]
-fn rules_reach_both_core_configs_in_the_same_order() {
+fn rules_reach_sing_box_config_in_order() {
     let rules = parse_lines("suffix example.com -> proxy\ncidr 10.0.0.0/8 -> direct\nport 8000-9000 -> reject\nprocess test.exe -> direct").unwrap();
     let mut singbox = json!({"route":{"rules":[]},"outbounds":[]});
     lanpath_client::apply_singbox_rules(&mut singbox, &rules);
@@ -65,11 +65,6 @@ fn rules_reach_both_core_configs_in_the_same_order() {
         json!(["8000:9000"])
     );
     assert_eq!(singbox["route"]["rules"][2]["action"], "reject");
-    let mut mihomo = json!({"rules":["MATCH,proxy"]});
-    assert!(apply_mihomo_rules(&mut mihomo, &rules).is_empty());
-    assert_eq!(mihomo["rules"][0], "DOMAIN-SUFFIX,example.com,proxy");
-    assert_eq!(mihomo["rules"][2], "DST-PORT,8000-9000,REJECT");
-    assert_eq!(mihomo["rules"][4], "MATCH,proxy");
 }
 #[test]
 fn suffix_boundaries_and_unknown_context_do_not_claim_real_routing() {

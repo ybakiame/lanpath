@@ -96,8 +96,8 @@ fn completions(source: &str, _offset: u32, query_start: u32) -> Vec<EditorComple
             ("outbounds", "sing-box 出站"),
             ("inbounds", "入站"),
             ("log", "日志"),
-            ("proxies", "Mihomo 节点"),
-            ("rules", "Mihomo 规则"),
+            ("proxies", "Clash 节点"),
+            ("rules", "Clash 规则"),
         ]
     } else {
         &[

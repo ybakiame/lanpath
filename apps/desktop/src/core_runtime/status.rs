@@ -4,6 +4,8 @@
 
 use std::sync::atomic::Ordering;
 
+use lanpath_engine::CoreManager;
+
 use super::CoreRuntime;
 use super::types::{CoreExit, CoreStatus, SessionSummary};
 use crate::core_runtime::{PHASE_STARTING, PHASE_STOPPING};
@@ -47,7 +49,7 @@ impl CoreRuntime {
         if let Some(manager) = slot.as_ref()
             && !manager.is_running().await
         {
-            let detail = manager.last_error().await;
+            let detail = manager.last_error().await.unwrap_or_default();
             let exit = if detail.is_empty() {
                 CoreExit::Exited
             } else {

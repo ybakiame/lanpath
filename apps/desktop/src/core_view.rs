@@ -34,10 +34,6 @@ use crate::core_inventory::{CoreInventory, LocalCoreRow};
 pub(crate) use crate::app_state::core_tag;
 pub(crate) use render::core_page;
 
-const TYPES: [(CoreType, &str); 2] = [
-    (CoreType::SingBox, "sing-box"),
-    (CoreType::Mihomo, "Mihomo"),
-];
 const CHANNELS: [(CoreChannel, &str); 2] = [
     (CoreChannel::Stable, "稳定版"),
     (CoreChannel::Prerelease, "预发布版"),
@@ -78,8 +74,7 @@ struct CorePageState {
     /// spawn 会被立即取消；离开页面销毁本页 UI 观察。业务 worker 仍由共享
     /// 库存活动登记，完成后新页面/App 摘要通过版本变化重读。
     owner: Owner,
-    /// 正在浏览的库存类型（active 类型独立显示，不随浏览切换）。
-    browsing: Signal<CoreType>,
+    /// 当前浏览的 sing-box 发布通道。
     channel: Signal<CoreChannel>,
     local: Signal<Vec<LocalCoreRow>>,
     remote: Signal<Vec<RemoteRow>>,
@@ -123,7 +118,6 @@ impl CorePageState {
         let state = Self {
             inventory: inventory.ok(),
             owner: Owner::current(),
-            browsing: signal(CoreType::SingBox),
             channel: signal(CoreChannel::Stable),
             local: signal(Vec::new()),
             remote: signal(Vec::new()),
@@ -135,13 +129,12 @@ impl CorePageState {
             task: stored(None),
             shared_activity_revision: initial_activity_revision,
         };
-        // 初始载入：先读实际选中（决定浏览类型与通道默认值），再列本地版本。
+        // 初始载入：先读实际选中（决定通道默认值），再列本地版本。
         // 实际选中与全局状态栏/概览共用 App 级信号；读取失败保留最后有效
         // 摘要并记录错误，不把损坏配置当成“尚未选择”。
         if state.inventory.is_some() {
             app_state::refresh_active_core(&app_state::current());
             if let Some(selection) = app_state::current().active_core.get() {
-                state.browsing.set(selection.core_type);
                 state
                     .channel
                     .set(supported_channel(channel_of_version(&selection.version)));
@@ -167,7 +160,7 @@ impl CorePageState {
         let Some(inventory) = self.inventory.clone() else {
             return;
         };
-        match inventory.list_local(self.browsing.get()) {
+        match inventory.list_local(CoreType::SingBox) {
             Ok(list) => self
                 .local
                 .set(list.iter().map(LocalCoreRow::from_managed).collect()),
@@ -175,17 +168,6 @@ impl CorePageState {
                 .error
                 .set(Some(format!("刷新本地列表失败:{error}；保留上次列表"))),
         }
-    }
-
-    fn switch_type(&self, kind: CoreType) {
-        if self.busy.get() || self.browsing.get() == kind {
-            return;
-        }
-        self.browsing.set(kind);
-        self.remote.set(Vec::new());
-        self.remote_checked.set(false);
-        self.error.set(None);
-        self.reload_local();
     }
 
     /// 当前通道的远端行（下载只针对已查询到的版本）。
@@ -230,7 +212,7 @@ fn spawn_check_remote(state: CorePageState) {
     let Some(inventory) = state.inventory.clone() else {
         return;
     };
-    let kind = state.browsing.get();
+    let kind = CoreType::SingBox;
     spawn_work(state, "正在查询远端版本…", None, move |_slot| async move {
         inventory
             .remote_channels(kind)
@@ -267,7 +249,7 @@ fn spawn_download(state: CorePageState, version: String) {
     let Some(inventory) = state.inventory.clone() else {
         return;
     };
-    let kind = state.browsing.get();
+    let kind = CoreType::SingBox;
     let notice = format!("已下载并选中 {}", core_tag(&version));
     spawn_work(
         state,
@@ -315,7 +297,7 @@ fn spawn_delete(state: CorePageState, version: String, path: PathBuf) {
     let Some(inventory) = state.inventory.clone() else {
         return;
     };
-    let kind = state.browsing.get();
+    let kind = CoreType::SingBox;
     let notice = format!("已删除 {}", core_tag(&version));
     spawn_work(
         state,

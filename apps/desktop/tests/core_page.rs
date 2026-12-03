@@ -101,7 +101,6 @@ fn navigating_to_the_core_page_shows_scope_notes_and_empty_states() {
         "本地：未安装",
         "远程：尚未检查",
         "sing-box",
-        "Mihomo",
         "稳定版",
         "预发布版",
     ] {
@@ -161,10 +160,9 @@ fn navigating_to_the_core_page_shows_scope_notes_and_empty_states() {
     }
 }
 
-/// 已选中的核心独立显示；切到另一库存类型浏览时空列表提示出现，
-/// 实际选中摘要不变。
+/// 已选中的核心在摘要和本地库存中显示。
 #[test]
-fn seeded_active_core_shown_and_type_switch_keeps_active_summary() {
+fn seeded_active_core_shown_in_summary_and_inventory() {
     let (dir, entries) = data_root();
     init_root_then(&entries, dir.path(), |root| {
         let singbox = seed_core(root, CoreType::SingBox, "1.2.3", "1.2.3");
@@ -176,15 +174,6 @@ fn seeded_active_core_shown_and_type_switch_keeps_active_summary() {
     app.wait_for("sing-box · v1.2.3").unwrap();
     let seen = texts(&app);
     assert!(seen.contains(&"v1.2.3"), "行内版本: {seen:?}");
-
-    app.press("id:core-type-mihomo").unwrap();
-    app.wait_for("此通道尚无本地版本，可切换通道或检查更新后下载。")
-        .unwrap();
-    let seen = texts(&app);
-    assert!(
-        seen.contains(&"sing-box · v1.2.3"),
-        "浏览类型切换不改变实际选中: {seen:?}"
-    );
 }
 
 /// 查询远端版本后下载指定版本：真实解压落盘、自动选中、新装默认请求
@@ -425,35 +414,10 @@ fn selecting_a_local_version_switches_active_and_preserves_unrelated_config() {
     assert_eq!(config.mixed_port, 18765);
 }
 
-/// Mihomo 选中：摘要显示 mihomo；配置页预览已支持 Mihomo（YAML），
-/// 核心页不再提示“暂不支持”。浏览 Mihomo 库存本地行真实列出。
-#[cfg(unix)]
-#[test]
-fn mihomo_selection_shows_summary_and_config_preview_note() {
-    let (dir, entries) = data_root();
-    init_root_then(&entries, dir.path(), |root| {
-        let mihomo = seed_core(root, CoreType::Mihomo, "1.19.29", "1.19.29");
-        save_core_config(root, &mihomo);
-    });
-    let mut app = start_app(entries).0;
-    common::wait_ready(&mut app);
-    open_core_page(&mut app);
-    app.wait_for("mihomo · v1.19.29").unwrap();
-    let seen = texts(&app);
-    assert!(
-        seen.iter()
-            .all(|text| !text.contains("配置页合成预览暂不支持 Mihomo")),
-        "预览已支持 Mihomo，不得再提示暂不支持:{seen:?}"
-    );
-    // 浏览 Mihomo 库存：本地行真实列出。
-    app.press("id:core-type-mihomo").unwrap();
-    app.wait_for("v1.19.29").unwrap();
-}
-
 // ---------- 运行卡片（校验并启动 / 停止） ----------
 //
 // 下列用例使用 rustc 现场编译的 fixture 假核心（真实进程/真实监听/真实
-// 回收），不是真实 sing-box/Mihomo；Windows 真实核心验收由主代理执行。
+// 回收），不是真实 sing-box；Windows 真实核心验收由主代理执行。
 
 /// 概览页校验并启动 → 真实进程/真实监听 → 核心页同步显示“运行中”徽标（不重复渲染启停按钮）→ 概览页停止回收。
 #[test]

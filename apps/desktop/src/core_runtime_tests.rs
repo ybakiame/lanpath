@@ -2,7 +2,7 @@
 //! rustc 现场编译——真实进程身份、真实监听、真实退出码）走完整的
 //! 校验 → spawn → pid 身份 → 监听就绪 → 回收链路。每个用例独立临时数据根
 //! 与独立端口（并行不冲突），不依赖互联网。这是 fixture 核心，不等于
-//! Windows 真实 sing-box/Mihomo 验收（由主代理执行）。
+//! Windows 真实 sing-box 验收（由主代理执行）。
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -276,7 +276,7 @@ async fn status_poll_detects_unexpected_exit_and_recovers() {
         config.core_binary = binary;
     });
     core.runtime.start().await.expect("start");
-    let identity = read_pid_identity(&core.root, CoreType::SingBox).expect("pid identity");
+    let identity = read_pid_identity(&core.root).expect("pid identity");
     identity.terminate_verified().expect("external kill");
 
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -387,28 +387,6 @@ async fn dropping_the_runtime_reaps_the_child_process() {
         std::thread::sleep(Duration::from_millis(100));
     }
     // 端口释放即进程死亡的充分证据（zombie 不持有监听socket）。
-}
-
-/// Mihomo：订阅配置合成 YAML → 校验 → 真实启动 mixed/API → 停止。
-#[tokio::test]
-async fn start_and_stop_mihomo_with_subscription_config() {
-    let core = test_core();
-    seed_subscription(&core.root);
-    let binary = core_fixture::seed_inventory_core(&core.root, CoreType::Mihomo, "1.19.29");
-    edit_config(&core.root, |config| {
-        config.mixed_port = 18211;
-        config.clash_api_port = 18212;
-        config.core_binary = binary;
-    });
-    let outcome = core.runtime.start().await.expect("mihomo start");
-    assert_eq!(outcome.core_type, CoreType::Mihomo);
-    assert_eq!(outcome.version, "1.19.29");
-    assert_eq!(outcome.clash_api_port, Some(18212));
-    tokio::net::TcpStream::connect(("127.0.0.1", 18211))
-        .await
-        .expect("mihomo mixed listener is real");
-    let kind = core.runtime.stop().await.expect("stop");
-    assert_eq!(kind, ProcessStopKind::Forced);
 }
 
 /// 启动阶段失败也走本层回滚：引擎写 pid 身份记录失败（fixture 预置损坏

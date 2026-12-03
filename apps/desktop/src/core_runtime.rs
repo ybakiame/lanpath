@@ -55,7 +55,8 @@ mod status;
 mod telemetry;
 mod types;
 
-use manager::{ActiveManager, parse_preview, read_pid_identity};
+use lanpath_engine::{CoreManager, SingBoxProcessManager};
+use manager::{parse_preview, read_pid_identity};
 use types::ActiveInfo;
 pub(crate) use types::{
     CoreExit, CoreOperation, CoreStatus, RuntimeStage, SessionSummary, StartOutcome,
@@ -89,7 +90,7 @@ pub(crate) struct CoreRuntime {
     inventory: CoreInventory,
     composer: ConfigComposer,
     /// 持有中的核心进程管理器（运行中，或失败回滚后待重试回收）。
-    lifecycle: tokio::sync::Mutex<Option<ActiveManager>>,
+    lifecycle: tokio::sync::Mutex<Option<SingBoxProcessManager>>,
     phase: AtomicU8,
     stage: Mutex<Option<RuntimeStage>>,
     active: Mutex<Option<ActiveInfo>>,
@@ -273,7 +274,7 @@ impl CoreRuntime {
 
     async fn start_locked(
         &self,
-        slot: &mut tokio::sync::MutexGuard<'_, Option<ActiveManager>>,
+        slot: &mut tokio::sync::MutexGuard<'_, Option<SingBoxProcessManager>>,
     ) -> LanpathResult<StartOutcome> {
         self.set_stage(RuntimeStage::ReadSettings);
         let config = {
@@ -287,7 +288,7 @@ impl CoreRuntime {
         }
         self.set_stage(RuntimeStage::ValidateBinary);
         let core = self.inventory.active_core()?.ok_or_else(|| {
-            LanpathError::Client("尚未选择核心；请先在核心页下载并选择 sing-box 或 Mihomo".into())
+            LanpathError::Client("尚未选择核心；请先在核心页下载并选择 sing-box".into())
         })?;
         let (core_type, binary, version) = (
             core.core_type(),
@@ -314,7 +315,7 @@ impl CoreRuntime {
             clash_api_port: config.clash_api_port,
             clash_api_secret: config.clash_api_secret.clone(),
         };
-        let validator = ConfigValidator::new(self.root.path(), &binary, core_type, bindings);
+        let validator = ConfigValidator::new(self.root.path(), &binary, bindings);
         #[cfg(test)]
         let validator = match self.check_timeout {
             Some(timeout) => validator.with_check_timeout(timeout),
@@ -326,7 +327,7 @@ impl CoreRuntime {
             .map_err(|error| LanpathError::Core(format!("核心配置校验失败（未启动）：{error}")))?;
 
         self.set_stage(RuntimeStage::StartProcess);
-        let manager = ActiveManager::new(core_type, &binary, self.root.path())?;
+        let manager = SingBoxProcessManager::new(&binary, self.root.path())?;
         // spawn 后任何失败都走同一回滚，不得提前返回留半截清理。
         if let Err(error) = manager.start(&value).await {
             return Err(self.rollback(slot, manager, error).await);
@@ -337,7 +338,7 @@ impl CoreRuntime {
             return Err(self.rollback(slot, manager, error).await);
         }
 
-        let identity = match read_pid_identity(self.root.path(), core_type) {
+        let identity = match read_pid_identity(self.root.path()) {
             Ok(identity) => identity,
             Err(error) => return Err(self.rollback(slot, manager, error).await),
         };

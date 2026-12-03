@@ -6,14 +6,16 @@ use std::sync::atomic::Ordering;
 use lanpath_client::ClientConfig;
 use lanpath_common::{LanpathError, LanpathResult, ProcessStopKind};
 
-use super::manager::{ActiveManager, wait_listener};
+use lanpath_engine::SingBoxProcessManager;
+
+use super::manager::wait_listener;
 use super::{CoreRuntime, PHASE_IDLE, PHASE_STOPPING, RuntimeStage};
 
 impl CoreRuntime {
     /// 等待 mixed 端口真实监听；Clash API 启用时等待其就绪并尽力回放策略组选择。失败由调用方回滚。
     pub(super) async fn wait_ready(
         &self,
-        manager: &ActiveManager,
+        manager: &SingBoxProcessManager,
         config: &ClientConfig,
     ) -> LanpathResult<()> {
         wait_listener(manager, config.mixed_port, self.listener_timeout).await?;
@@ -51,8 +53,8 @@ impl CoreRuntime {
     /// 错误，manager 保留在运行时里（再次启动/停止先重试回收）。
     pub(super) async fn rollback(
         &self,
-        slot: &mut tokio::sync::MutexGuard<'_, Option<ActiveManager>>,
-        manager: ActiveManager,
+        slot: &mut tokio::sync::MutexGuard<'_, Option<SingBoxProcessManager>>,
+        manager: SingBoxProcessManager,
         original: LanpathError,
     ) -> LanpathError {
         match manager.stop_process().await {
@@ -94,7 +96,7 @@ impl CoreRuntime {
 
     pub(super) async fn stop_locked(
         &self,
-        slot: &mut tokio::sync::MutexGuard<'_, Option<ActiveManager>>,
+        slot: &mut tokio::sync::MutexGuard<'_, Option<SingBoxProcessManager>>,
     ) -> LanpathResult<ProcessStopKind> {
         // 先守护恢复：守护死亡/通信失败不是恢复证明，按 owner 精确恢复。
         // 恢复失败（Err 提前返回）时 manager 保留：running 未清，库存仍拒绝，

@@ -1,5 +1,5 @@
 //! 核心库存业务测试（纯 Rust，本线程 127.0.0.1 最小 HTTP 服务器 + 真实
-//! tar.gz/gzip 归档 fixture，不依赖互联网）。Unix 用脚本核心做真实 version
+//! tar.gz 归档 fixture，不依赖互联网）。Unix 用脚本核心做真实 version
 //! probe；Windows 原生验收由主代理执行。
 
 use std::io::{Read as _, Write as _};
@@ -47,7 +47,7 @@ fn seed_script_core(root: &Path, core_type: CoreType, version: &str, reported: &
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let output = match core_type {
         CoreType::SingBox => format!("sing-box version {reported}"),
-        CoreType::Mihomo => format!("Mihomo Meta v{reported} linux amd64"),
+        _ => panic!("unsupported desktop core"),
     };
     std::fs::write(&path, format!("#!/bin/sh\necho '{output}'\n")).unwrap();
     use std::os::unix::fs::PermissionsExt;
@@ -202,15 +202,6 @@ fn singbox_archive(reported: &str) -> Vec<u8> {
     tar.into_inner().unwrap().finish().unwrap()
 }
 
-/// Mihomo Unix 发布形态：单文件 gzip。
-#[cfg(unix)]
-fn mihomo_gz(reported: &str) -> Vec<u8> {
-    let script = format!("#!/bin/sh\necho 'Mihomo Meta v{reported} linux amd64'\n");
-    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-    encoder.write_all(script.as_bytes()).unwrap();
-    encoder.finish().unwrap()
-}
-
 #[cfg(unix)]
 fn singbox_asset_name(version: &str) -> String {
     // 与共享 `target_spec_for` 同一平台映射（测试需要期望资产名）。
@@ -239,42 +230,54 @@ fn empty_root_lists_no_cores_and_no_active() {
     let root = tempfile::tempdir().unwrap();
     let inventory = CoreInventory::for_root(root.path()).unwrap();
     assert!(inventory.list_local(CoreType::SingBox).unwrap().is_empty());
-    assert!(inventory.list_local(CoreType::Mihomo).unwrap().is_empty());
+    assert!(inventory.list_local(CoreType::Mihomo).is_err());
     assert!(inventory.active_core().unwrap().is_none());
+}
+
+#[test]
+fn unsupported_saved_core_is_inactive_and_preserved() {
+    let dir = tempfile::tempdir().unwrap();
+    let inventory = CoreInventory::for_root(dir.path()).unwrap();
+    let core_dir = inventory.root.path().join("cores/mihomo/1.19.29");
+    let binary = core_dir.join(if cfg!(windows) {
+        "mihomo.exe"
+    } else {
+        "mihomo"
+    });
+    std::fs::create_dir_all(&core_dir).unwrap();
+    std::fs::write(&binary, "must never be run").unwrap();
+    let mut config = lanpath_client::ClientConfig::load(inventory.root.path()).unwrap();
+    config.core_binary = binary.clone();
+    config.save().unwrap();
+
+    assert!(inventory.active_core().unwrap().is_none());
+    assert!(inventory.select(CoreType::Mihomo, &binary).is_err());
+    assert_eq!(
+        lanpath_client::ClientConfig::load(inventory.root.path())
+            .unwrap()
+            .core_binary,
+        binary,
+    );
+    assert!(binary.is_file());
 }
 
 #[cfg(unix)]
 #[test]
-fn type_switch_lists_independent_inventories_and_active_survives() {
+fn sing_box_inventory_marks_selected_version_active() {
     let dir = tempfile::tempdir().unwrap();
     let root = canonical_temp_root(&dir);
     // 先开数据根（写入归属标记），再预置库存文件与配置。
     let inventory = CoreInventory::for_root(&root).unwrap();
     let singbox = seed_script_core(&root, CoreType::SingBox, "1.2.3", "1.2.3");
-    let mihomo = seed_script_core(&root, CoreType::Mihomo, "1.19.29", "1.19.29");
     inventory.select(CoreType::SingBox, &singbox).unwrap();
 
     let singbox_list = inventory.list_local(CoreType::SingBox).unwrap();
     assert_eq!(singbox_list.len(), 1);
     assert!(singbox_list[0].is_active());
     assert_eq!(singbox_list[0].version(), "1.2.3");
-    let mihomo_list = inventory.list_local(CoreType::Mihomo).unwrap();
-    assert_eq!(mihomo_list.len(), 1);
-    assert!(!mihomo_list[0].is_active());
-
     let active = inventory.active_core().unwrap().unwrap();
     assert_eq!(active.core_type(), CoreType::SingBox);
     assert_eq!(active.version(), "1.2.3");
-
-    // 切换 Mihomo 选中：active 摘要独立更新，sing-box 库存行不再 active。
-    inventory.select(CoreType::Mihomo, &mihomo).unwrap();
-    let active = inventory.active_core().unwrap().unwrap();
-    assert_eq!(active.core_type(), CoreType::Mihomo);
-    assert_eq!(active.version(), "1.19.29");
-    assert!(!inventory.list_local(CoreType::SingBox).unwrap()[0].is_active());
-    let config = lanpath_client::ClientConfig::load(&root).unwrap();
-    assert_eq!(config.core_type, CoreType::Mihomo);
-    assert_eq!(config.core_binary, mihomo);
 }
 
 #[cfg(unix)]
@@ -475,42 +478,6 @@ async fn download_failure_preserves_previous_selection_and_inventory() {
     );
     assert!(previous.exists());
     assert!(!binary_at(root.path(), CoreType::SingBox, "1.2.3").exists());
-}
-
-/// Mihomo 文件名/版本规范走共享函数：Unix `.gz` 资产按共享命名匹配、
-/// gzip 解压、`-v` probe 验证并自动选中。
-#[cfg(unix)]
-#[tokio::test]
-async fn mihomo_download_uses_shared_asset_naming_and_verification() {
-    let root = tempfile::tempdir().unwrap();
-    let server = FixtureServer::new(vec![
-        Route {
-            path_suffix: "/repos/MetaCubeX/mihomo/releases/tags/v1.19.29".into(),
-            status: 200,
-            delay: Duration::ZERO,
-            body: release_json("mihomo-linux-amd64-v2-v1.19.29.gz").into_bytes(),
-        },
-        Route {
-            path_suffix: "/asset".into(),
-            status: 200,
-            delay: Duration::ZERO,
-            body: mihomo_gz("1.19.29"),
-        },
-    ]);
-    let inventory = CoreInventory::for_root_with_api_base(root.path(), server.base()).unwrap();
-    let installed = inventory
-        .download(CoreType::Mihomo, "1.19.29", &|_| {})
-        .await
-        .unwrap();
-    let expected = binary_at(root.path(), CoreType::Mihomo, "1.19.29");
-    assert_eq!(installed.path(), expected);
-    assert_eq!(installed.core_type(), CoreType::Mihomo);
-    assert!(expected.is_file());
-    let active = inventory.active_core().unwrap().unwrap();
-    assert_eq!(active.core_type(), CoreType::Mihomo);
-    assert_eq!(active.version(), "1.19.29");
-    let config = lanpath_client::ClientConfig::load(root.path()).unwrap();
-    assert_eq!(config.core_type, CoreType::Mihomo);
 }
 
 /// 跨页面/跨句柄 mutation 互斥：同根第二个句柄在下载在途时，下载/选择/

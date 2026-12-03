@@ -16,7 +16,6 @@ mod outbounds_presets;
 mod state;
 
 use lanpath_client::singbox_overwrite::SingboxSliceKind;
-use lanpath_common::CoreType;
 use nsh_base::{PopoverEvent, button as base_button, popover as base_popover, theme};
 use nsh_core::prelude::*;
 
@@ -85,22 +84,6 @@ pub(crate) fn overwrite_page() -> impl IntoElement {
                     .child(page_header(
                         || t!("overwrite.title"),
                         || t!("overwrite.subtitle"),
-                    ))
-                    .child(when(
-                        move || {
-                            crate::app_state::current()
-                                .active_core
-                                .get()
-                                .is_some_and(|c| c.core_type == CoreType::Mihomo)
-                        },
-                        || {
-                            alert_banner(
-                                AlertTone::Warning,
-                                text(|| t!("overwrite.mihomo_notice"))
-                                    .text_size(px(12.5))
-                                    .text_color(move || theme().foreground),
-                            )
-                        },
                     ))
                     .child(managed_card::managed_bindings_card(bindings_state))
                     .child(

@@ -1,7 +1,7 @@
 //! 跨核心受管入站端口与控制 API 卡片（持久化在 `app.toml` `[client]`）。
 //!
 //! 明确说明 `inbounds`（仅限 127.0.0.1 mixed）与 `experimental.clash_api` 由应用
-//! 受管注入，供 sing-box / Mihomo / 系统代理守护 / 诊断共用，避免切片改坏端口契约。
+//! 受管注入，供 sing-box / 系统代理守护 / 诊断共用，避免切片改坏端口契约。
 
 use nsh_base::theme;
 use nsh_core::prelude::*;

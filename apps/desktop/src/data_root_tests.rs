@@ -30,7 +30,6 @@ fn absent_and_empty_roots_become_canonical_persistent_owned_directories() {
         assert!(path.join(".cache").is_dir());
         assert!(path.join("runtime/db").is_dir());
         assert!(path.join("runtime/sing-box").is_dir());
-        assert!(path.join("runtime/mihomo").is_dir());
         // 统一 TOML 布局随初始化创建。
         assert!(path.join("app.toml").is_file());
         assert!(path.join("subscriptions.toml").is_file());

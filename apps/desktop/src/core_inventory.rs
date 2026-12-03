@@ -229,21 +229,22 @@ impl CoreInventory {
         Ok(())
     }
 
-    /// 实际选中核心，独立于正在浏览的库存类型；尚未选择时 `Ok(None)`，
+    /// 实际选中的 sing-box；尚未选择时 `Ok(None)`，
     /// 不把“无核心”当错误。损坏配置返回真实错误。只读，不加 mutation 锁。
     pub(crate) fn active_core(&self) -> LanpathResult<Option<ManagedCore>> {
         let _guard = self.root.business_guard();
         let config = load_request_config(self.root.path())?;
-        if config.core_binary.as_os_str().is_empty() {
+        if config.core_type != CoreType::SingBox || config.core_binary.as_os_str().is_empty() {
             return Ok(None);
         }
         self.service.active_core().map(Some)
     }
 
-    /// 列出指定库存类型的本地真实版本（含 active 标记，active 行带真实
+    /// 列出 sing-box 的本地真实版本（含 active 标记，active 行带真实
     /// version probe 详情）。目录不存在按空列表，损坏/越界返回真实错误。
     /// 只读，不加 mutation 锁。
     pub(crate) fn list_local(&self, core_type: CoreType) -> LanpathResult<Vec<ManagedCore>> {
+        require_sing_box(core_type)?;
         let _guard = self.root.business_guard();
         self.service.for_core(core_type).list_local()
     }
@@ -256,6 +257,7 @@ impl CoreInventory {
         &self,
         core_type: CoreType,
     ) -> LanpathResult<Vec<RemoteChannel>> {
+        require_sing_box(core_type)?;
         let service = self.service.for_core(core_type);
         let remote = service.list_remote_channels().await?;
         Ok(remote
@@ -269,6 +271,7 @@ impl CoreInventory {
     /// 版本探测在后台线程执行（调用方负责），业务锁不跨 await。与下载/
     /// 删除共享同根 mutation 锁，在途时立即拒绝。
     pub(crate) fn select(&self, core_type: CoreType, path: &Path) -> LanpathResult<()> {
+        require_sing_box(core_type)?;
         let _mutation = self.try_mutation()?;
         self.ensure_not_running()?;
         let _guard = self.root.business_guard();
@@ -290,6 +293,7 @@ impl CoreInventory {
         version: &str,
         progress: &(dyn Fn(CoreDownloadStage) + Send + Sync),
     ) -> LanpathResult<ManagedCore> {
+        require_sing_box(core_type)?;
         // 活动读保护覆盖整个下载（跨网络 await）：备份恢复准备（写保护）
         // 会等下载真正结束，绝不只凭页面 busy；恢复已准备（待重启）时
         // 直接拒绝。
@@ -312,6 +316,7 @@ impl CoreInventory {
     /// 删除本地版本目录；共享层拒绝删除 active/越界/链接核心，调用方上屏
     /// 真实错误。与下载/选择共享同根 mutation 锁，在途时立即拒绝。
     pub(crate) fn delete(&self, core_type: CoreType, path: &Path) -> LanpathResult<()> {
+        require_sing_box(core_type)?;
         let _mutation = self.try_mutation()?;
         self.ensure_not_running()?;
         let _guard = self.root.business_guard();
@@ -320,6 +325,13 @@ impl CoreInventory {
         tracing::info!(target: "lanpath::core_inventory", "删除核心：{core_type}");
         self.service.for_core(core_type).delete(path)
     }
+}
+
+fn require_sing_box(core_type: CoreType) -> LanpathResult<()> {
+    if core_type != CoreType::SingBox {
+        return Err(LanpathError::Core("桌面端仅支持 sing-box 核心".into()));
+    }
+    Ok(())
 }
 
 /// 解析注入的 release metadata API：环境变量优先，其次宿主预置的

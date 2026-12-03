@@ -1,8 +1,7 @@
 //! 核心配置校验（启动前置条件）：真实核心二进制 schema 校验 + 本切片能力边界。
 //!
-//! 真实校验以选中的库存核心执行——sing-box `check -c <临时文件> -D <根>`、
-//! Mihomo `-t -d <根> -f <临时文件>`；临时文件建在本数据根内（核心 `-D`/`-d`
-//! 同样固定为本根），`no_window` 抑制 Windows 控制台窗口，stdout/stderr 并行
+//! 真实校验以选中的库存核心执行——sing-box `check -c <临时文件> -D <根>`；
+//! 临时文件和核心工作目录使用同一数据根，`no_window` 抑制 Windows 控制台窗口，stdout/stderr 并行
 //! drain（各保留最多 32 KiB 诊断），20 秒超时强杀并回收（测试可注入更短超时）。
 //!
 //! 能力边界（只守安全语义；未知字段交给核心 schema 判定）：
@@ -15,10 +14,6 @@
 //!   `experimental.cache_file.path` 写路径分别限制在根内 `logs/`、`runtime/` 或 `.cache/`，
 //!   `route.rule_set` 本地资源与 `certificate.certificate_path` 读路径限制在
 //!   根内（拒绝链接/junction/硬链接与 `$` 环境变量展开）。
-//! - Mihomo：`mixed-port` 必须等于已保存 mixed 端口；`allow-lan` 只允许
-//!   false/缺席；`tun.enable` 只允许 false/缺席；`external-controller` 只允许
-//!   loopback（启用时必须匹配已保存端口，禁用时必须缺席）；顶层
-//!   `external-ui` / `external-ui-url` 面板下载字段必须不存在。
 //!
 //! 日志不记录配置正文；校验失败只把核心 stderr/stdout 诊断（有界）带回错误。
 
@@ -27,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use lanpath_common::{CoreType, LanpathError, LanpathResult};
+use lanpath_common::{LanpathError, LanpathResult};
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
@@ -51,23 +46,16 @@ pub(crate) struct ValidatorBindings {
 pub(crate) struct ConfigValidator {
     root: PathBuf,
     binary: PathBuf,
-    core_type: CoreType,
     bindings: ValidatorBindings,
     #[cfg(test)]
     check_timeout: Option<Duration>,
 }
 
 impl ConfigValidator {
-    pub(crate) fn new(
-        root: &Path,
-        binary: &Path,
-        core_type: CoreType,
-        bindings: ValidatorBindings,
-    ) -> Self {
+    pub(crate) fn new(root: &Path, binary: &Path, bindings: ValidatorBindings) -> Self {
         Self {
             root: root.to_path_buf(),
             binary: binary.to_path_buf(),
-            core_type,
             bindings,
             #[cfg(test)]
             check_timeout: None,
@@ -93,10 +81,7 @@ impl ConfigValidator {
 
     /// 能力边界 + 真实核心二进制校验；全部通过才允许启动。
     pub(crate) async fn validate_value(&self, value: &Value) -> LanpathResult<()> {
-        match self.core_type {
-            CoreType::SingBox => check_singbox(&self.root, value, &self.bindings)?,
-            CoreType::Mihomo => check_mihomo(value, &self.bindings)?,
-        }
+        check_singbox(&self.root, value, &self.bindings)?;
         if !self.binary.is_absolute() || !self.root.is_absolute() {
             return Err(denied(
                 "core",
@@ -105,68 +90,46 @@ impl ConfigValidator {
         }
         let canonical_binary = std::fs::canonicalize(&self.binary).map_err(|error| {
             LanpathError::Core(format!(
-                "无法访问选中的 {} 核心 {}:{error}",
-                self.core_type,
+                "无法访问选中的 sing-box 核心 {}:{error}",
                 self.binary.display()
             ))
         })?;
-        if self.core_type == CoreType::SingBox {
-            // 输出/缓存路径不得覆盖选中的核心可执行文件本身。
-            for (pointer, location) in [
-                ("/log/output", "log.output"),
-                (
-                    "/experimental/cache_file/path",
-                    "experimental.cache_file.path",
-                ),
-            ] {
-                if let Some(path) = value
-                    .pointer(pointer)
-                    .and_then(Value::as_str)
-                    .filter(|path| !path.is_empty())
-                    && confined(&self.root, path, location)? == canonical_binary
-                {
-                    return Err(denied(location, "输出路径不得覆盖选中的核心可执行文件"));
-                }
+        // 输出/缓存路径不得覆盖选中的核心可执行文件本身。
+        for (pointer, location) in [
+            ("/log/output", "log.output"),
+            (
+                "/experimental/cache_file/path",
+                "experimental.cache_file.path",
+            ),
+        ] {
+            if let Some(path) = value
+                .pointer(pointer)
+                .and_then(Value::as_str)
+                .filter(|path| !path.is_empty())
+                && confined(&self.root, path, location)? == canonical_binary
+            {
+                return Err(denied(location, "输出路径不得覆盖选中的核心可执行文件"));
             }
         }
-        let text = match self.core_type {
-            CoreType::SingBox => serde_json::to_string_pretty(value)?,
-            CoreType::Mihomo => serde_yaml::to_string(value)?,
-        };
+        let text = serde_json::to_string_pretty(value)?;
         self.check_core(&text).await
     }
 
     /// 真实核心二进制校验：临时文件落在本根内，核心工作目录固定为本根。
     async fn check_core(&self, text: &str) -> LanpathResult<()> {
-        let suffix = match self.core_type {
-            CoreType::SingBox => ".json",
-            CoreType::Mihomo => ".yaml",
-        };
         let mut candidate = tempfile::Builder::new()
             .prefix(".core-check-")
-            .suffix(suffix)
+            .suffix(".json")
             .tempfile_in(&self.root)?;
         candidate.write_all(text.as_bytes())?;
         candidate.as_file().sync_all()?;
         let mut command = Command::new(&self.binary);
-        match self.core_type {
-            CoreType::SingBox => {
-                command
-                    .arg("check")
-                    .arg("-c")
-                    .arg(candidate.path())
-                    .arg("-D")
-                    .arg(&self.root);
-            }
-            CoreType::Mihomo => {
-                command
-                    .arg("-t")
-                    .arg("-d")
-                    .arg(&self.root)
-                    .arg("-f")
-                    .arg(candidate.path());
-            }
-        }
+        command
+            .arg("check")
+            .arg("-c")
+            .arg(candidate.path())
+            .arg("-D")
+            .arg(&self.root);
         command
             .current_dir(&self.root)
             .stdin(Stdio::null())
@@ -176,10 +139,7 @@ impl ConfigValidator {
         let mut child = lanpath_common::no_window_tokio(&mut command)
             .spawn()
             .map_err(|error| {
-                LanpathError::Core(format!(
-                    "无法启动选中的 {} 校验进程:{error}",
-                    self.core_type
-                ))
+                LanpathError::Core(format!("无法启动选中的 sing-box 校验进程:{error}"))
             })?;
         let (Some(output), Some(errors)) = (child.stdout.take(), child.stderr.take()) else {
             let _ = child.kill().await;
@@ -198,8 +158,7 @@ impl ConfigValidator {
         match result {
             Ok(Ok((status, _, _))) if status.success() => Ok(()),
             Ok(Ok((status, out, err))) => Err(LanpathError::Core(format!(
-                "{} 校验失败（{status}）:\n{}\n{}",
-                self.core_type,
+                "sing-box 校验失败（{status}）:\n{}\n{}",
                 String::from_utf8_lossy(&err),
                 String::from_utf8_lossy(&out)
             ))),
@@ -208,10 +167,7 @@ impl ConfigValidator {
                 let _ = child.wait().await;
                 stdout.abort();
                 stderr.abort();
-                Err(LanpathError::Core(format!(
-                    "{} 校验未能完成:{error}",
-                    self.core_type
-                )))
+                Err(LanpathError::Core(format!("sing-box 校验未能完成:{error}")))
             }
             Err(_) => {
                 let killed = child.kill().await;
@@ -219,8 +175,7 @@ impl ConfigValidator {
                 stdout.abort();
                 stderr.abort();
                 Err(LanpathError::Core(format!(
-                    "{} 校验超时（{} 秒，kill: {killed:?}, reap: {reaped:?}）",
-                    self.core_type,
+                    "sing-box 校验超时（{} 秒，kill: {killed:?}, reap: {reaped:?}）",
                     self.timeout().as_secs()
                 )))
             }
@@ -388,63 +343,6 @@ fn check_singbox_clash_api(
                         "面板目录/下载字段不允许（避免核心联网下载面板）",
                     ));
                 }
-            }
-        }
-        (false, None) => {}
-    }
-    Ok(())
-}
-
-fn check_mihomo(value: &Value, bindings: &ValidatorBindings) -> LanpathResult<()> {
-    let obj = value
-        .as_object()
-        .ok_or_else(|| denied("$", "Mihomo 配置必须是对象"))?;
-    if obj.get("mixed-port").and_then(Value::as_u64) != Some(u64::from(bindings.mixed_port)) {
-        return Err(denied("mixed-port", "必须等于已保存的 mixed 端口"));
-    }
-    if obj
-        .get("allow-lan")
-        .is_some_and(|v| v != &Value::Bool(false))
-    {
-        return Err(denied("allow-lan", "本切片只允许 false 或缺席"));
-    }
-    if let Some(tun) = obj.get("tun") {
-        let enabled = tun
-            .as_object()
-            .and_then(|tun| tun.get("enable"))
-            .is_some_and(|v| v != &Value::Bool(false));
-        if enabled {
-            return Err(denied("tun.enable", "本切片未授权 TUN"));
-        }
-    }
-    for field in ["external-ui", "external-ui-url"] {
-        if obj.contains_key(field) {
-            return Err(denied(
-                field,
-                "面板目录/下载字段不允许（避免核心联网下载面板）",
-            ));
-        }
-    }
-    match (bindings.clash_api_enabled, obj.get("external-controller")) {
-        (true, None) => {
-            return Err(denied(
-                "external-controller",
-                "已保存设置启用了 Clash API，配置必须携带匹配的 loopback 端点",
-            ));
-        }
-        (false, Some(_)) => {
-            return Err(denied(
-                "external-controller",
-                "已保存设置关闭了 Clash API，配置不得携带该端点",
-            ));
-        }
-        (true, Some(controller)) => {
-            let expected = format!("127.0.0.1:{}", bindings.clash_api_port);
-            if controller.as_str() != Some(&expected) {
-                return Err(denied(
-                    "external-controller",
-                    "必须等于已保存的 loopback Clash API 端口",
-                ));
             }
         }
         (false, None) => {}

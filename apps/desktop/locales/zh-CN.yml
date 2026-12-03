@@ -511,10 +511,9 @@ config.loading: "正在读取当前订阅…"
 nav.overwrite: "配置切片"
 overwrite.title: "sing-box 配置切片"
 overwrite.subtitle: "按模块维护 overwrite/sing-box/*.json，支持可视化表单与 JSON 源码编辑；运行时与订阅节点及规则确定性组合。"
-overwrite.mihomo_notice: "当前选中的核心为 Mihomo：下方 sing-box 切片文件仍会保留，但仅在切换回 sing-box 时参与配置合成。"
 overwrite.bindings.title: "本地入口与控制 API"
 overwrite.bindings.scope_badge: "仅限 127.0.0.1 · 跨核心生效"
-overwrite.bindings.hint: "端口与控制 API 密钥保存在 app.toml，由 sing-box、Mihomo、系统代理守护与诊断共用，并在合成最终配置时受管注入。"
+overwrite.bindings.hint: "端口与控制 API 密钥保存在 app.toml，由 sing-box、系统代理守护与诊断共用，并在合成最终配置时受管注入。"
 overwrite.bindings.mixed_port: "Mixed 代理端口"
 overwrite.bindings.clash_api_enabled: "启用 Clash API"
 overwrite.bindings.clash_api_port: "Clash API 端口"
@@ -684,7 +683,6 @@ overwrite.experimental.store_rdrc: "持久化拒绝解析缓存 (RDRC)"
 nav.rulesets: "规则集"
 rulesets.title: "规则集"
 rulesets.subtitle: "管理社区与自定义 sing-box 规则集（rulesets/）；仅被路由或 DNS 规则引用的条目会在合成时注入为本地规则集。"
-rulesets.mihomo_notice: "当前活动核心为 Mihomo，规则集缓存与清单会保留在数据根中，供切换回 sing-box 使用。"
 rulesets.tab.managed: "已管理 (%{count})"
 rulesets.tab.market: "规则集市场"
 rulesets.group.manage_btn: "分组 (%{count})"
@@ -858,4 +856,4 @@ about.disclaimer.c3_body: 本应用的全部配置、订阅缓存、分流规则
 about.disclaimer.c4_title: 开源授权与风险自担
 about.disclaimer.c4_body: 本软件依据 AGPL-3.0-or-later 许可协议以“按原样（AS IS）”形式提供，不附带任何明示或暗示的担保。因配置变更、第三方订阅/规则集异常或网络环境差异造成的任何直接或间接损失，开发者不承担赔偿责任。
 about.disclaimer.c5_title: 第三方开源组件
-about.disclaimer.c5_body: 本应用集成了 sing-box、Mihomo、NSH 等第三方开源组件，其商标、版权与开源协议均归各自原作者与开源社区所有。
+about.disclaimer.c5_body: 本应用集成了 sing-box、NSH 等第三方开源组件，其商标、版权与开源协议均归各自原作者与开源社区所有。

@@ -1,22 +1,20 @@
-//! 核心库存卡片：类型/通道切换、远端查询与下载、本地版本行和展示排序。
+//! 核心库存卡片：通道切换、远端查询与下载、本地版本行和展示排序。
 //! 只读 `CorePageState` 的 Signal，把交互转发给 `core_view` 的后台操作。
 
 use nsh_base::theme;
 use nsh_core::prelude::*;
 
 use super::super::{
-    CHANNELS, CorePageState, LocalCoreRow, TYPES, core_tag, spawn_check_remote, spawn_download,
+    CHANNELS, CorePageState, LocalCoreRow, core_tag, spawn_check_remote, spawn_download,
     spawn_select, supported_channel,
 };
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::layout::{SurfaceLevel, section_title, surface};
 use crate::ui::select::{segmented_group, segmented_radio};
 use lanpath_client::cores::{CoreChannel, channel_of_version};
-use lanpath_common::CoreType;
 
-/// 库存卡片：类型/通道切换、远端查询与下载、本地版本行。
+/// 库存卡片：通道切换、远端查询与下载、本地版本行。
 pub(super) fn inventory_card(state: CorePageState) -> impl IntoElement {
-    let type_state = state.clone();
     let channel_state = state.clone();
     let check_state = state.clone();
     let rows_state = state.clone();
@@ -32,7 +30,9 @@ pub(super) fn inventory_card(state: CorePageState) -> impl IntoElement {
                 .items_center()
                 .justify_between()
                 .gap_3()
-                .child(section_title(|| t!("product.core.inventory")))
+                .child(section_title(|| {
+                    format!("sing-box · {}", t!("product.core.inventory"))
+                }))
                 .child({
                     let press_state = check_state.clone();
                     let busy_state = check_state;
@@ -51,15 +51,6 @@ pub(super) fn inventory_card(state: CorePageState) -> impl IntoElement {
                 .flex_wrap()
                 .items_center()
                 .gap_3()
-                .child(segmented_group(
-                    "core-type-group",
-                    TYPES
-                        .iter()
-                        .map(|(kind, label)| {
-                            type_radio(type_state.clone(), *kind, label).into_element()
-                        })
-                        .collect(),
-                ))
                 .child(segmented_group(
                     "core-channel-group",
                     CHANNELS
@@ -274,18 +265,6 @@ fn core_row(state: CorePageState, item: ReadSignal<LocalCoreRow>) -> impl IntoEl
                     },
                 )),
         )
-}
-
-fn type_radio(state: CorePageState, target: CoreType, label: &'static str) -> impl IntoElement {
-    let checked = move || state.browsing.get() == target;
-    let switch_state = state;
-    let test_id = format!("core-type-{}", target.binary_name());
-    segmented_radio(
-        checked,
-        move || label.to_owned(),
-        test_id,
-        move || switch_state.switch_type(target),
-    )
 }
 
 fn channel_radio(

@@ -407,7 +407,7 @@ pub fn seed_core(
     {
         let output = match core_type {
             lanpath_common::CoreType::SingBox => format!("sing-box version {_reported}"),
-            lanpath_common::CoreType::Mihomo => format!("Mihomo Meta v{_reported} linux amd64"),
+            _ => panic!("unsupported desktop core"),
         };
         std::fs::write(&path, format!("#!/bin/sh\necho '{output}'\n")).unwrap();
         use std::os::unix::fs::PermissionsExt;
@@ -509,7 +509,7 @@ pub fn texts(app: &Headless) -> Vec<&str> {
 /// 用 `rustc` 把 `tests/fixtures/core_fixture.rs` 编译为真实假核心二进制
 /// （真实进程身份/监听/退出码；与 crates/lanpath-client state tests 的
 /// lifecycle fixture 同一模式，只链接 Cargo 已构建的 serde_json rlib）。
-/// 这是 fixture 核心，不等于真实 sing-box/Mihomo（Windows 真实核心验收由
+/// 这是 fixture 核心，不等于真实 sing-box（Windows 真实核心验收由
 /// 主代理执行）。每测试进程编译一次。
 #[path = "../support/core_build.rs"]
 mod core_build;

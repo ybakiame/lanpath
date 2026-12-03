@@ -66,7 +66,7 @@ pub(crate) fn core_page() -> impl IntoElement {
         .child(delete_dialog(state))
 }
 
-/// 实际选中卡片：独立于浏览类型；为空显示“尚未选择核心”。与概览/全局
+/// 实际选中卡片：为空显示“尚未选择核心”。与概览/全局
 /// 状态栏共用 App 级 `active_core` 信号；读取失败保留最后有效值并显示
 /// 真实错误，不把损坏配置显示成“尚未选择”。
 fn selection_card() -> impl IntoElement {

@@ -25,7 +25,7 @@ impl ConfigComposer {
             let source = self.store().load_source(selected.id)?;
             let bundle =
                 SingboxOverwriteStore::new(self.root.path().to_path_buf()).load_bundle_resilient();
-            let customized = config.core_type == CoreType::SingBox && bundle.is_customized();
+            let customized = bundle.is_customized();
             (config, selected, source, customized)
         };
         if selected.profile_id.is_none() && !slices_customized {
@@ -50,12 +50,7 @@ impl ConfigComposer {
         Ok(SelectedPreview {
             name: selected.name,
             content: preview.content().into(),
-            language: if preview.format() == PreviewFormat::Json {
-                "json"
-            } else {
-                "yaml"
-            }
-            .into(),
+            language: "json".into(),
             generated: true,
             warnings: preview.warnings().to_vec(),
         })

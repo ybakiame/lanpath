@@ -94,7 +94,7 @@ pub(crate) struct SubscriptionSummary {
     pub(crate) format: Option<SubFormat>,
 }
 
-/// 实际选中的核心（独立于浏览类型；来自共享核心库存）。
+/// 来自共享库存的实际核心选择。
 #[derive(Clone, PartialEq)]
 pub(crate) struct CoreSelection {
     pub(crate) core_type: CoreType,

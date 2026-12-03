@@ -118,7 +118,6 @@ impl DataRoot {
         fs::create_dir_all(path.join(".cache"))?;
         fs::create_dir_all(path.join("runtime/db"))?;
         fs::create_dir_all(path.join("runtime/sing-box"))?;
-        fs::create_dir_all(path.join("runtime/mihomo"))?;
         let id = identity::load_or_create(&path)?;
         Ok(Self {
             path,

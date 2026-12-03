@@ -7,7 +7,6 @@
 //!
 //! - `core_fixture version` / `core_fixture -v` — version probes;
 //! - `core_fixture check -c <file> -D <dir>` — sing-box config check;
-//! - `core_fixture -t -d <dir> -f <file>` — Mihomo config test;
 //! - `core_fixture run -c <file> -D <dir>` / `core_fixture -d <dir> -f <file>`
 //!   — run until killed, binding the mixed listener(s) and the loopback Clash
 //!   API endpoint described by the config, answering `GET /version` with 200.
@@ -20,7 +19,7 @@
 //! (exit 1 after a delay). A sidecar file `<binary>.behavior` next to the
 //! executable supplies the same switches (as JSON) when the caller composes
 //! the config itself (the runtime tests); config fields win on conflicts.
-//! This is a fixture, not a real sing-box/Mihomo: real-core validation on
+//! This is a fixture, not a real sing-box: real-core validation on
 //! Windows stays with the main agent.
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -44,16 +43,12 @@ fn main() {
         println!("sing-box version {}", reported_version("1.2.3"));
         return;
     }
-    if args.iter().any(|arg| arg == "-v") {
-        println!("Mihomo Meta v{} linux amd64", reported_version("1.19.29"));
-        return;
-    }
     let config_path = args
         .windows(2)
-        .find(|pair| pair[0] == "-c" || pair[0] == "-f")
+        .find(|pair| pair[0] == "-c")
         .map(|pair| pair[1].clone());
     let Some(config_path) = config_path else {
-        eprintln!("fixture requires -c <file> or -f <file>");
+        eprintln!("fixture requires -c <file>");
         std::process::exit(2);
     };
     let bytes = std::fs::read(&config_path).expect("fixture reads its config");
@@ -83,27 +78,22 @@ fn main() {
     {
         std::thread::sleep(Duration::from_secs(secs));
     }
-    let check_only = args.iter().any(|arg| arg == "check" || arg == "-t");
+    let check_only = args.iter().any(|arg| arg == "check");
     if check_only {
         return;
     }
-    // 核心工作目录（sing-box `-D` / Mihomo `-d`）：pid 故障注入用。
+    // 核心工作目录（sing-box `-D`）：pid 故障注入用。
     let config_dir = args
         .windows(2)
-        .find(|pair| pair[0] == "-D" || pair[0] == "-d")
+        .find(|pair| pair[0] == "-D")
         .map(|pair| std::path::PathBuf::from(&pair[1]));
     // 启动早期写损坏的 pid 记录：引擎写身份记录（create_new）必然失败，
     // 用于驱动“引擎已回收子进程、本层回滚再回收失败”的组合错误路径。
     if behavior.contains_key("fixture_write_bogus_pid")
         && let Some(dir) = &config_dir
     {
-        for rel in ["runtime/sing-box/sing-box.pid", "runtime/mihomo/mihomo.pid"] {
-            let path = dir.join(rel);
-            if let Some(parent) = path.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            let _ = std::fs::write(path, b"bogus pid record");
-        }
+        let path = dir.join("runtime/sing-box/sing-box.pid");
+        let _ = std::fs::write(path, b"bogus pid record");
     }
     // 延迟删除 pid 身份记录：引擎在 spawn 约 500ms 后写记录，延迟删除
     // 保证发生在写入之后、运行时读回之前（配合 API 延迟把读回推后）。
@@ -114,9 +104,7 @@ fn main() {
     {
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(ms));
-            for rel in ["runtime/sing-box/sing-box.pid", "runtime/mihomo/mihomo.pid"] {
-                let _ = std::fs::remove_file(dir.join(rel));
-            }
+            let _ = std::fs::remove_file(dir.join("runtime/sing-box/sing-box.pid"));
         });
     }
     if !behavior.contains_key("fixture_no_listen") {
@@ -125,10 +113,8 @@ fn main() {
             .get("fixture_api_delay_ms")
             .and_then(|value| value.parse::<u64>().ok())
             .unwrap_or(0);
-        match serde_json::from_slice::<serde_json::Value>(&bytes) {
-            Ok(json) => bind_singbox_json(&json, skip_api, api_delay_ms),
-            Err(_) => bind_mihomo_yaml(&text, skip_api, api_delay_ms),
-        }
+        let json = serde_json::from_slice(&bytes).expect("fixture reads sing-box JSON");
+        bind_singbox_json(&json, skip_api, api_delay_ms);
     }
     if let Some(ms) = behavior
         .get("fixture_exit_after_ms")
@@ -219,24 +205,6 @@ fn bind_singbox_json(value: &serde_json::Value, skip_api: bool, api_delay_ms: u6
         let port: u16 = port.parse().expect("api port");
         let state = build_clash_state(value);
         spawn_listener(host, port, Some(state), api_delay_ms);
-    }
-}
-
-fn bind_mihomo_yaml(text: &str, skip_api: bool, api_delay_ms: u64) {
-    for line in text.lines() {
-        if let Some(port) = line_value(line, "mixed-port")
-            .and_then(|value| value.parse::<u16>().ok())
-        {
-            spawn_listener("127.0.0.1", port, None, 0);
-        }
-        if !skip_api
-            && let Some(controller) = line_value(line, "external-controller")
-            && let Some((host, port)) = controller.rsplit_once(':')
-        {
-            let port: u16 = port.parse().expect("api port");
-            let state = build_clash_state(&serde_json::json!({}));
-            spawn_listener(host, port, Some(state), api_delay_ms);
-        }
     }
 }
 

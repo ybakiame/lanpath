@@ -44,17 +44,6 @@ fn valid_singbox() -> Value {
     })
 }
 
-fn valid_mihomo() -> Value {
-    json!({
-        "mixed-port": 17899,
-        "allow-lan": false,
-        "bind-address": "127.0.0.1",
-        "mode": "rule",
-        "external-controller": "127.0.0.1:19090",
-        "proxies": []
-    })
-}
-
 fn expect_denied<T: std::fmt::Debug>(result: LanpathResult<T>, needle: &str) {
     let error = result.expect_err("must be denied");
     let message = error.to_string();
@@ -222,81 +211,13 @@ fn singbox_resource_paths_are_confined_to_root() {
     expect_denied(check_singbox(root, &config, &bindings()), "log.output");
 }
 
-// ---------- Mihomo 能力边界 ----------
-
-#[test]
-fn mihomo_valid_subscription_config_passes() {
-    check_mihomo(&valid_mihomo(), &bindings()).expect("valid mihomo passes");
-}
-
-#[test]
-fn mihomo_rejects_mismatched_mixed_port() {
-    let mut config = valid_mihomo();
-    config["mixed-port"] = json!(17890);
-    expect_denied(check_mihomo(&config, &bindings()), "mixed-port");
-}
-
-#[test]
-fn mihomo_rejects_allow_lan_and_tun() {
-    let mut config = valid_mihomo();
-    config["allow-lan"] = json!(true);
-    expect_denied(check_mihomo(&config, &bindings()), "allow-lan");
-    let mut config = valid_mihomo();
-    config["tun"] = json!({"enable": true, "stack": "mixed"});
-    expect_denied(check_mihomo(&config, &bindings()), "tun.enable");
-    let mut config = valid_mihomo();
-    config["tun"] = json!({"enable": false});
-    check_mihomo(&config, &bindings()).expect("disabled tun passes");
-}
-
-#[test]
-fn mihomo_external_controller_must_be_saved_loopback() {
-    let mut config = valid_mihomo();
-    config["external-controller"] = json!("0.0.0.0:19090");
-    expect_denied(check_mihomo(&config, &bindings()), "external-controller");
-    let mut config = valid_mihomo();
-    config["external-controller"] = json!("127.0.0.1:9090");
-    expect_denied(check_mihomo(&config, &bindings()), "external-controller");
-    let mut config = valid_mihomo();
-    config
-        .as_object_mut()
-        .unwrap()
-        .remove("external-controller");
-    expect_denied(check_mihomo(&config, &bindings()), "external-controller");
-    // 禁用时必须缺席
-    let mut disabled = bindings();
-    disabled.clash_api_enabled = false;
-    let mut config = valid_mihomo();
-    config
-        .as_object_mut()
-        .unwrap()
-        .remove("external-controller");
-    check_mihomo(&config, &disabled).expect("disabled without controller passes");
-    config["external-controller"] = json!("127.0.0.1:19090");
-    expect_denied(check_mihomo(&config, &disabled), "external-controller");
-}
-
-#[test]
-fn mihomo_rejects_dashboard_download_fields() {
-    for field in ["external-ui", "external-ui-url"] {
-        let mut config = valid_mihomo();
-        config[field] = json!("x");
-        expect_denied(check_mihomo(&config, &bindings()), field);
-    }
-}
-
 // ---------- 真实二进制校验（fixture 核心） ----------
 
 /// 正例：fixture `check` 退出 0，validate_value 通过。
 #[tokio::test]
 async fn real_binary_check_passes_for_valid_config() {
     let dir = root_with_dirs();
-    let validator = ConfigValidator::new(
-        dir.path(),
-        core_fixture::compiled_core(),
-        CoreType::SingBox,
-        bindings(),
-    );
+    let validator = ConfigValidator::new(dir.path(), core_fixture::compiled_core(), bindings());
     validator
         .validate_value(&valid_singbox())
         .await
@@ -307,12 +228,7 @@ async fn real_binary_check_passes_for_valid_config() {
 #[tokio::test]
 async fn real_binary_check_failure_carries_core_diagnostics() {
     let dir = root_with_dirs();
-    let validator = ConfigValidator::new(
-        dir.path(),
-        core_fixture::compiled_core(),
-        CoreType::SingBox,
-        bindings(),
-    );
+    let validator = ConfigValidator::new(dir.path(), core_fixture::compiled_core(), bindings());
     let mut config = valid_singbox();
     config["fixture_fail"] = json!("sing-box says no");
     let error = validator
@@ -326,13 +242,8 @@ async fn real_binary_check_failure_carries_core_diagnostics() {
 #[tokio::test]
 async fn real_binary_check_timeout_kills_and_reaps() {
     let dir = root_with_dirs();
-    let validator = ConfigValidator::new(
-        dir.path(),
-        core_fixture::compiled_core(),
-        CoreType::SingBox,
-        bindings(),
-    )
-    .with_check_timeout(Duration::from_secs(1));
+    let validator = ConfigValidator::new(dir.path(), core_fixture::compiled_core(), bindings())
+        .with_check_timeout(Duration::from_secs(1));
     let mut config = valid_singbox();
     config["fixture_sleep_secs"] = json!(30);
     let started = std::time::Instant::now();
@@ -344,36 +255,13 @@ async fn real_binary_check_timeout_kills_and_reaps() {
     assert!(started.elapsed() < Duration::from_secs(10));
 }
 
-/// Mihomo `-t` 校验真实执行（YAML 序列化后由 fixture 解析）。
-#[tokio::test]
-async fn mihomo_real_binary_check_runs_yaml() {
-    let dir = root_with_dirs();
-    let validator = ConfigValidator::new(
-        dir.path(),
-        core_fixture::compiled_core(),
-        CoreType::Mihomo,
-        bindings(),
-    );
-    validator
-        .validate_value(&valid_mihomo())
-        .await
-        .expect("fixture -t passes");
-    let mut config = valid_mihomo();
-    config["fixture_fail"] = json!("mihomo says no");
-    let error = validator
-        .validate_value(&config)
-        .await
-        .expect_err("fixture -t fails");
-    assert!(error.to_string().contains("mihomo says no"), "{error}");
-}
-
 /// 输出路径不得覆盖选中的核心可执行文件本身。
 #[tokio::test]
 async fn output_path_must_not_overwrite_the_selected_binary() {
     let dir = root_with_dirs();
     let binary = dir.path().join("logs").join("core-under-test");
     std::fs::copy(core_fixture::compiled_core(), &binary).expect("copy fixture");
-    let validator = ConfigValidator::new(dir.path(), &binary, CoreType::SingBox, bindings());
+    let validator = ConfigValidator::new(dir.path(), &binary, bindings());
     let mut config = valid_singbox();
     config["log"] = json!({"output": binary.to_string_lossy()});
     let error = validator

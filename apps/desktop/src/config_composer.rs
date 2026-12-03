@@ -1,7 +1,6 @@
 //! 配置合成预览业务：共享 `lanpath-client` 合成链落在 NSH 桌面自己的隔离
 //! 数据根内。sing-box 从 `<data_root>/overwrite/sing-box/*.json` 确定性组合并
 //! 展开订阅节点（`$nodes`），再叠加规则工作台、TS 覆写与 `app.toml` 受管端口/API；
-//! Mihomo 输出 YAML（核心直接消费的格式），不应用 sing-box 切片。
 //!
 //! 本切片只做共享合成预览：不下载/安装/校验核心二进制，不启动核心、系统
 //! 代理或 TUN；预览内容未经过核心二进制校验，UI 不得显示“已验证/已启动”。
@@ -21,36 +20,17 @@ use lanpath_client::{
     EffectiveOverrides, PanelFeatures, ProfileStoreV2, RemoteFetchContext, RequestProxyMode,
     SubscriptionStore, apply_panel_features, compose_singbox_config,
 };
-use lanpath_common::{CoreType, LanpathError, LanpathResult};
+use lanpath_common::{LanpathError, LanpathResult};
 use serde_json::Value;
 
 use crate::data_root::{DataRoot, open_root, resolve_data_location};
 use crate::request_settings::load_request_config;
 use crate::subscriptions::{RefreshStatus, Subscriptions};
 
-/// 预览输出格式：sing-box 为 pretty JSON，Mihomo 为 YAML（核心直接消费的格式）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PreviewFormat {
-    Json,
-    Yaml,
-}
-
-impl PreviewFormat {
-    #[cfg(test)]
-    pub(crate) fn label(self) -> &'static str {
-        match self {
-            Self::Json => "JSON",
-            Self::Yaml => "YAML",
-        }
-    }
-}
-
-/// 一次合成预览的结果：输出格式、核心类型、完整正文（JSON/YAML）、节点数、
+/// 一次合成预览的结果：完整 JSON 正文、节点数、
 /// 生成警告与缺失规则集 tag。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ConfigPreview {
-    format: PreviewFormat,
-    core_type: CoreType,
     content: String,
     node_count: usize,
     warnings: Vec<String>,
@@ -58,15 +38,6 @@ pub(crate) struct ConfigPreview {
 }
 
 impl ConfigPreview {
-    pub(crate) fn format(&self) -> PreviewFormat {
-        self.format
-    }
-
-    #[cfg(test)]
-    pub(crate) fn core_type(&self) -> CoreType {
-        self.core_type
-    }
-
     pub(crate) fn content(&self) -> &str {
         &self.content
     }
@@ -214,45 +185,6 @@ impl ConfigComposer {
         };
         warnings.extend(remote_warnings);
 
-        if config.core_type == CoreType::Mihomo {
-            if overwrite.is_customized() {
-                warnings.push(
-                    "Mihomo 合成预览未应用 sing-box 配置切片（overwrite/sing-box 内容保留，供切换回 sing-box 使用）"
-                        .to_owned(),
-                );
-            }
-            let source = {
-                let _guard = self.root.business_guard();
-                self.store().load_source(selected.id)?
-            };
-            let nodes = lanpath_client::subscription::mihomo_nodes_from_subscription(
-                source.as_ref(),
-                &nodes,
-            )?;
-            let mut profile_config =
-                lanpath_client::build_mihomo_config_v2(&nodes, &effective).await?;
-            lanpath_client::compose_mihomo_config(&mut profile_config, mixed_port, None)?;
-            let mut value = profile_config;
-            let rules = crate::rules::Rules::for_root(self.root.path())?.load()?;
-            warnings.extend(crate::rules::apply_mihomo_rules(&mut value, &rules));
-            lanpath_client::core_config::apply_mihomo_panel_features(&mut value, &features);
-            remove_mihomo_dashboard_download(&mut value);
-            let content = serde_yaml::to_string(&value)?;
-            let warning_count = warnings.len();
-            tracing::info!(
-                target: "lanpath::config_composer",
-                "配置合成预览完成：Mihomo YAML，{node_count} 个节点，{warning_count} 条警告"
-            );
-            return Ok(ConfigPreview {
-                format: PreviewFormat::Yaml,
-                core_type: CoreType::Mihomo,
-                content,
-                node_count,
-                warnings,
-                missing_tags: Vec::new(),
-            });
-        }
-
         let profile_config =
             build_core_config_from_overwrite(&nodes, &effective, &overwrite).await?;
         let mut value = compose_singbox_config(&profile_config, mixed_port, None)?;
@@ -310,8 +242,6 @@ impl ConfigComposer {
             missing_tags.len()
         );
         Ok(ConfigPreview {
-            format: PreviewFormat::Json,
-            core_type: CoreType::SingBox,
             content,
             node_count,
             warnings,
@@ -354,13 +284,6 @@ fn remove_dashboard_download(value: &mut Value) {
     {
         api.remove("external_ui");
         api.remove("external_ui_download_url");
-    }
-}
-
-fn remove_mihomo_dashboard_download(value: &mut Value) {
-    if let Some(object) = value.as_object_mut() {
-        object.remove("external-ui");
-        object.remove("external-ui-url");
     }
 }
 

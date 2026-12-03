@@ -10,7 +10,6 @@ mod state;
 
 pub(crate) use groups::{GroupSheetController, groups_sheet};
 
-use lanpath_common::CoreType;
 use nsh_base::theme;
 use nsh_core::prelude::*;
 
@@ -71,22 +70,6 @@ pub(crate) fn rulesets_page() -> impl IntoElement {
                     .child(page_header(
                         || t!("rulesets.title"),
                         || t!("rulesets.subtitle"),
-                    ))
-                    .child(when(
-                        move || {
-                            crate::app_state::current()
-                                .active_core
-                                .get()
-                                .is_some_and(|c| c.core_type == CoreType::Mihomo)
-                        },
-                        || {
-                            alert_banner(
-                                AlertTone::Warning,
-                                text(|| t!("rulesets.mihomo_notice"))
-                                    .text_size(px(12.5))
-                                    .text_color(move || theme().foreground),
-                            )
-                        },
                     ))
                     .child(
                         view()

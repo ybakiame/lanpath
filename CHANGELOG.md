@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 桌面端仅提供 sing-box 核心的下载、校验和启停，Clash YAML 订阅仍可导入并转换为 sing-box 配置。
 - 清理 Panel 已停用的 Fluent 翻译文件。
 - Android 内置 sing-box/libbox 升级到 `1.15.0-alpha.16`，构建使用 Go `1.26.11`。
 - Desktop 与 Mobile 使用独立的 Windows 和 Android 构建工作流。
