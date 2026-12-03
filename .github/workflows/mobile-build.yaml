@@ -1,6 +1,21 @@
-name: Lanpath Client Android Build
+name: Lanpath Mobile Build
 on:
-  workflow_call:
+  push:
+    branches: [main, dev/mobile]
+    paths: &mobile_paths
+      - 'apps/mobile/**'
+      - 'mobile/**'
+      - 'crates/**'
+      - 'assets/**'
+      - 'vendor/**'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - 'devenv.*'
+      - 'nix/**'
+      - 'scripts/build-android-apk.sh'
+      - '.github/workflows/mobile-build.yaml'
+  pull_request:
+    paths: *mobile_paths
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +38,16 @@ jobs:
           printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/profile/bin" "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
       - name: Build branded Go AAR
         run: devenv shell -- lanpath-build-aar
+      - name: Install Rust Android target
+        run: devenv shell -- lanpath-rust-targets
+      - name: Build Android app
+        run: devenv shell -- lanpath-build-android-apk
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: lanpath-mobile-android-debug
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       - name: Build native Android library
         run: devenv shell -- lanpath-build-android-release
       - name: Upload native libraries

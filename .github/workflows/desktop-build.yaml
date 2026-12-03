@@ -1,0 +1,40 @@
+name: Lanpath Desktop Build
+on:
+  push:
+    branches: [main, dev/desktop, dev/mobile]
+    paths: &desktop_paths
+      - 'apps/desktop/**'
+      - 'crates/**'
+      - 'assets/**'
+      - 'vendor/**'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - 'VERSION'
+      - '.github/workflows/desktop-build.yaml'
+  pull_request:
+    paths: *desktop_paths
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+      - name: Configure MSVC and Windows SDK
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+          vsversion: "2022"
+          toolset: "14.44.35207"
+          sdk: "10.0.26100.0"
+      - name: Install pinned Rust toolchain
+        run: rustup show
+      - name: Build Desktop
+        run: cargo build --locked --release --manifest-path apps/desktop/Cargo.toml
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v5
+        with:
+          name: lanpath-desktop-windows-x64
+          path: apps/desktop/target/release/lanpath.exe
+          if-no-files-found: error

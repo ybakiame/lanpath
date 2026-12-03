@@ -36,5 +36,3 @@ jobs:
         run: devenv shell -- lanpath-install
       - name: Rust build and gates
         run: devenv shell -- lanpath-verify-rust
-  android:
-    uses: ./.github/workflows/client-android-build.yaml
