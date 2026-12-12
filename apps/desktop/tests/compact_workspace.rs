@@ -104,7 +104,7 @@ fn sidebar_hides_and_returns_without_losing_the_current_draft() {
     );
 }
 #[test]
-fn appearance_is_compact_and_has_no_explanatory_footer() {
+fn appearance_options_stack_vertically_without_explanatory_footer() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries).0;
     common::wait_ready(&mut app);
@@ -117,12 +117,29 @@ fn appearance_is_compact_and_has_no_explanatory_footer() {
         assert!(!app.screen().shows(removed));
     }
     let nodes = app.screen().layout_nodes();
-    let a = nodes
-        .iter()
-        .find(|n| n.test_id.as_deref() == Some("mode-group"))
-        .unwrap()
-        .bounds;
-    assert!(a.size.height.0 <= 40.0);
+    let bounds = |id: &str| {
+        nodes
+            .iter()
+            .find(|n| n.test_id.as_deref() == Some(id))
+            .unwrap_or_else(|| panic!("missing {id}"))
+            .bounds
+    };
+    for group in [
+        &["appearance-system", "appearance-light", "appearance-dark"][..],
+        &["motion-system", "motion-reduce"],
+        &["language-system", "language-zh-cn", "language-en"],
+        &["backdrop-opacity-value", "backdrop-opacity-slider"],
+    ] {
+        for pair in group.windows(2) {
+            let first = bounds(pair[0]);
+            let next = bounds(pair[1]);
+            assert!(
+                next.origin.y.0 >= first.origin.y.0 + first.size.height.0,
+                "{pair:?}"
+            );
+            assert!((next.origin.x.0 - first.origin.x.0).abs() < 1.0, "{pair:?}");
+        }
+    }
     let parent = "role:button[主题：lanpath]";
     assert_eq!(
         app.screen()

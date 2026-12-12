@@ -195,33 +195,22 @@ fn backdrop_card() -> AnyElement {
             view()
                 .flex_col()
                 .gap_2()
+                .child(layout::section_title(|| t!("appearance.section.opacity")))
                 .child(
-                    view()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            text(|| t!("appearance.section.opacity"))
-                                .text_size(px(13.0))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(move || theme().foreground),
-                        )
-                        .child(
-                            text(move || {
-                                let percent = if material.get() == WindowMaterial::Solid {
-                                    100
-                                } else {
-                                    opacity.get()
-                                };
-                                t!("appearance.opacity.value", percent = percent)
-                            })
-                            .test_id("backdrop-opacity-value")
-                            .text_size(px(13.0))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(move || theme().primary),
-                        ),
+                    text(move || {
+                        let percent = if material.get() == WindowMaterial::Solid {
+                            100
+                        } else {
+                            opacity.get()
+                        };
+                        t!("appearance.opacity.value", percent = percent)
+                    })
+                    .test_id("backdrop-opacity-value")
+                    .text_size(px(13.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(move || theme().primary),
                 )
-                .child(view().max_w(px(420.0)).child(slider::slider(
+                .child(view().w_full().max_w(px(420.0)).child(slider::slider(
                     move || {
                         if material.get() == WindowMaterial::Solid {
                             MAX_OPACITY as f64
@@ -270,6 +259,17 @@ fn finish_apply(result: Result<(), StorageFull>, error: Signal<Option<String>>) 
     }
 }
 
+fn option_column(id: &'static str, options: Vec<AnyElement>) -> AnyElement {
+    view()
+        .test_id(id)
+        .flex_col()
+        .w_full()
+        .max_w(px(420.0))
+        .gap_1()
+        .children(options)
+        .into_element()
+}
+
 fn mode_section() -> AnyElement {
     let prefs = prefs::prefs();
     let mode = prefs.mode;
@@ -280,7 +280,7 @@ fn mode_section() -> AnyElement {
         .child(layout::section_title(|| t!("appearance.section.mode")))
         .child(select::radio_group(
             || t!("appearance.section.mode"),
-            select::segmented_group(
+            option_column(
                 "mode-group",
                 prefs::Mode::ALL
                     .iter()
@@ -291,7 +291,7 @@ fn mode_section() -> AnyElement {
                             prefs::Mode::Dark => "appearance-dark",
                             prefs::Mode::System => "appearance-system",
                         };
-                        select::segmented_radio(
+                        select::radio_row(
                             move || mode.get() == target,
                             move || t!(target.label_key()),
                             test_id,
@@ -322,7 +322,7 @@ fn language_section() -> AnyElement {
         .child(layout::section_title(|| t!("appearance.section.language")))
         .child(select::radio_group(
             || t!("appearance.section.language"),
-            select::segmented_group(
+            option_column(
                 "language-group",
                 prefs::LanguagePref::ALL
                     .iter()
@@ -333,7 +333,7 @@ fn language_section() -> AnyElement {
                             prefs::LanguagePref::ZhCn => "language-zh-cn",
                             prefs::LanguagePref::En => "language-en",
                         };
-                        select::segmented_radio(
+                        select::radio_row(
                             move || language.get() == target,
                             move || t!(target.label_key()),
                             test_id,
@@ -364,7 +364,7 @@ fn motion_section() -> AnyElement {
         .child(layout::section_title(|| t!("appearance.section.motion")))
         .child(select::radio_group(
             || t!("appearance.section.motion"),
-            select::segmented_group(
+            option_column(
                 "motion-group",
                 prefs::MotionPref::ALL
                     .iter()
@@ -374,7 +374,7 @@ fn motion_section() -> AnyElement {
                             prefs::MotionPref::System => "motion-system",
                             prefs::MotionPref::Reduce => "motion-reduce",
                         };
-                        select::segmented_radio(
+                        select::radio_row(
                             move || motion.get() == target,
                             move || t!(target.label_key()),
                             test_id,
