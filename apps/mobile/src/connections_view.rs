@@ -102,6 +102,10 @@ pub fn connections_section(app: MobileState) -> AnyElement {
                             && app.phase.get() != VpnUiPhase::Connected
                         {
                             t!("more.connections.disconnected_hint")
+                        } else if !ui.query.get().trim().is_empty()
+                            || !ui.outbound_filter.get().is_empty()
+                        {
+                            t!("more.connections.no_match")
                         } else {
                             t!("more.connections.empty")
                         }
@@ -129,7 +133,12 @@ fn telemetry_toolbar(app: MobileState, ui: ConnectionsUiState) -> impl IntoEleme
         .gap_2()
         .px(px(12.0))
         .py(px(8.0))
-        .rounded(px(14.0))
+        .rounded(move || {
+            theme()
+                .number("radius-lg")
+                .map(px)
+                .unwrap_or(theme().radius)
+        })
         .bg(move || theme().card)
         .border(px(1.0))
         .border_color(move || theme().border.opacity(0.28_f32))

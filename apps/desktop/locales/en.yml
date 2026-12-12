@@ -861,3 +861,4 @@ about.disclaimer.c5_body: Lanpath integrates third-party open-source software in
 logs.search: Search visible logs
 logs.no_match: No matching logs. Change the search or filters.
 logs.matches: "%{count} of %{total} entries match"
+connections.no_match: No matching connections. Change the search or outbound filter.

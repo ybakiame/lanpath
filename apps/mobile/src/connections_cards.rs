@@ -20,6 +20,7 @@ pub fn connection_card(
     ui: ConnectionsUiState,
     conn_sig: ReadSignal<ConnectionView>,
 ) -> impl IntoElement {
+    let expanded = signal(false);
     let c = conn_sig.get();
     let id_close = c.id.clone();
     let c_direct = c.clone();
@@ -56,41 +57,72 @@ pub fn connection_card(
                 })),
         )
         .child(
+            text(move || {
+                conn_sig.with(|c| {
+                    let route = if c.chain.is_empty() {
+                        &c.outbound
+                    } else {
+                        &c.chain
+                    };
+                    [route.as_str(), c.rule.as_str()]
+                        .into_iter()
+                        .filter(|v| !v.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" · ")
+                })
+            })
+            .text_size(px(13.0))
+            .text_color(move || theme().muted_foreground)
+            .truncate(),
+        )
+        .child(
             view()
                 .flex_row()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
                 .gap_2()
                 .child(
                     text(move || {
-                        let cur = conn_sig.get();
-                        let rule_part = if cur.rule_payload.is_empty() {
-                            cur.rule
-                        } else {
-                            format!("{}({})", cur.rule, cur.rule_payload)
-                        };
-                        format!("{} · {}", cur.chain, rule_part)
+                        conn_sig.with(|c| {
+                            format!(
+                                "↓ {}   ↑ {}",
+                                format_bytes(c.download),
+                                format_bytes(c.upload)
+                            )
+                        })
                     })
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .text_size(px(12.0))
-                    .text_color(move || theme().muted_foreground)
-                    .truncate(),
+                    .text_size(px(13.0))
+                    .font_weight(FontWeight::SEMIBOLD),
                 )
-                .child(
-                    text(move || {
-                        let cur = conn_sig.get();
-                        format!(
-                            "↑{} ↓{}",
-                            format_bytes(cur.upload),
-                            format_bytes(cur.download)
-                        )
-                    })
-                    .text_size(px(11.5))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(move || theme().muted_foreground),
-                ),
+                .child(compact_action(
+                    "mobile-conn-details",
+                    Tone::Neutral,
+                    move || {
+                        if expanded.get() {
+                            t!("more.connections.collapse")
+                        } else {
+                            t!("more.connections.details")
+                        }
+                    },
+                    || false,
+                    move || expanded.set(!expanded.get()),
+                )),
         )
+        .child(when(
+            move || expanded.get(),
+            move || {
+                view()
+                    .p_2()
+                    .rounded(move || theme().radius)
+                    .bg(move || theme().muted)
+                    .child(
+                        text(move || conn_sig.with(connection_details))
+                            .selectable(true)
+                            .text_size(px(13.0)),
+                    )
+            },
+        ))
         .child(
             view()
                 .flex_row()
@@ -130,6 +162,36 @@ pub fn connection_card(
                     },
                 )),
         )
+}
+
+fn connection_details(c: &ConnectionView) -> String {
+    let mut fields = Vec::new();
+    if !c.host.is_empty() {
+        fields.push(c.host.clone());
+    }
+    if !c.destination_ip.is_empty() && c.destination_ip != c.host {
+        fields.push(format!("IP  {}", c.destination_ip));
+    }
+    if !c.process.is_empty() {
+        fields.push(t!("more.connections.process", value = c.process));
+    }
+    let path = if c.chain.is_empty() {
+        &c.outbound
+    } else {
+        &c.chain
+    };
+    if !path.is_empty() {
+        fields.push(t!("more.connections.path", value = path));
+    }
+    let rule = [c.rule.as_str(), c.rule_payload.as_str()]
+        .into_iter()
+        .filter(|v| !v.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ");
+    if !rule.is_empty() {
+        fields.push(t!("more.connections.rule", value = rule));
+    }
+    fields.join("\n")
 }
 
 pub fn refresh_snapshot(app: MobileState, ui: ConnectionsUiState) {

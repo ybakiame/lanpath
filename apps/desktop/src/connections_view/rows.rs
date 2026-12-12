@@ -14,11 +14,12 @@ use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::layout::{SurfaceLevel, surface};
 
 pub(super) fn connection_row(
-    conn: ConnectionView,
+    current: ReadSignal<ConnectionView>,
     state: ConnectionsState,
     page: Signal<Page>,
     rule_seed: Signal<String>,
 ) -> AnyElement {
+    let conn = current.get();
     let is_active = state.tab.get() == ConnTab::Active;
     let id = conn.id.clone();
     let host = if conn.host.is_empty() {
@@ -37,8 +38,6 @@ pub(super) fn connection_row(
         conn.chain.clone()
     };
     let outbound_variant = outbound_badge_variant(&conn.outbound);
-    let traffic_up = format_bytes(conn.upload);
-    let traffic_down = format_bytes(conn.download);
 
     let can_add_rule = !conn.target.trim().is_empty() || !conn.process.trim().is_empty();
     let conn_direct = conn.clone();
@@ -60,7 +59,7 @@ pub(super) fn connection_row(
         .gap_2()
         .child(
             text(host)
-                .text_size(px(13.5))
+                .text_size(px(15.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .selectable(true),
         );
@@ -75,17 +74,18 @@ pub(super) fn connection_row(
 
     let mut header_right = view()
         .flex_row()
+        .flex_wrap()
         .items_center()
         .gap_3()
         .flex_none()
         .child(
-            text(format!("↑ {traffic_up}"))
-                .text_size(px(12.0))
+            text(move || format!("↑ {}", current.with(|c| format_bytes(c.upload))))
+                .text_size(px(13.0))
                 .text_color(move || theme().muted_foreground),
         )
         .child(
-            text(format!("↓ {traffic_down}"))
-                .text_size(px(12.0))
+            text(move || format!("↓ {}", current.with(|c| format_bytes(c.download))))
+                .text_size(px(13.0))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(move || theme().foreground),
         );
@@ -137,10 +137,13 @@ pub(super) fn connection_row(
         .gap_2()
         .child(
             view()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .justify_between()
+                .style_with(|s| {
+                    if window().width.0 < 920.0 || font_scale() > 1.3 {
+                        s.flex_col()
+                    } else {
+                        s.flex_row().items_center().justify_between()
+                    }
+                })
                 .gap_2()
                 .child(header_left)
                 .child(header_right),

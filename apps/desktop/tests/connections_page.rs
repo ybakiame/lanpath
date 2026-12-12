@@ -71,7 +71,14 @@ fn connections_page_tracks_live_traffic_filters_adds_quick_rules_and_closes() {
     assert_eq!(saved_rules.len(), after_dup.len());
 
     // 5. 搜索过滤仅保留匹配连接，清空后恢复。
+    app.type_text("id:connections-search", "missing.invalid")
+        .unwrap();
+    app.wait_for("没有匹配的连接，请修改关键词或出站筛选。")
+        .unwrap();
+    app.clear("id:connections-search").unwrap();
     app.type_text("id:connections-search", "114.114").unwrap();
+    app.wait_for_gone("id:connection-row-conn-gh-1", Duration::from_secs(5))
+        .unwrap();
     app.wait_for("id:connection-row-conn-dns-2").unwrap();
     app.clear("id:connections-search").unwrap();
     app.wait_for("id:connection-row-conn-gh-1").unwrap();

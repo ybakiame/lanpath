@@ -861,3 +861,4 @@ about.disclaimer.c5_body: 本应用集成了 sing-box、NSH 等第三方开源�
 logs.search: 搜索当前日志
 logs.no_match: 没有匹配的日志，请修改关键词或筛选条件。
 logs.matches: "匹配 %{count} / %{total} 条"
+connections.no_match: 没有匹配的连接，请修改关键词或出站筛选。

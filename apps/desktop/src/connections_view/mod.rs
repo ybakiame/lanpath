@@ -323,6 +323,8 @@ fn filter_bar(
                 view().flex_1().min_w(px(220.0)).child(
                     input(search)
                         .test_id("connections-search")
+                        .accessible_name(|| t!("connections.search_placeholder"))
+                        .on_change(move |value| search.set(value))
                         .placeholder(|| t!("connections.search_placeholder")),
                 ),
             ),
@@ -374,15 +376,17 @@ fn connections_list(
     page: Signal<Page>,
     rule_seed: Signal<String>,
 ) -> AnyElement {
-    let is_empty_state = state.clone();
+    let search = state.search;
+    let outbound = state.outbound_filter;
     let empty_state = state.clone();
     let list_state = state.clone();
+    let filtered = computed(move || list_state.filtered_list());
     let row_state = state;
     view()
         .flex_col()
         .gap_2()
         .child(when(
-            move || is_empty_state.filtered_list().is_empty(),
+            move || filtered.with(Vec::is_empty),
             move || {
                 let running = status.get().running;
                 let is_active_tab = empty_state.tab.get() == ConnTab::Active;
@@ -398,6 +402,8 @@ fn connections_list(
                     move || {
                         if !running && is_active_tab {
                             t!("connections.empty_stopped_hint")
+                        } else if !search.get().trim().is_empty() || !outbound.get().is_empty() {
+                            t!("connections.no_match")
                         } else {
                             t!("connections.empty_hint")
                         }
@@ -406,9 +412,9 @@ fn connections_list(
             },
         ))
         .child(each(
-            move || list_state.filtered_list(),
+            filtered,
             |conn| conn.id.clone(),
-            move |item, _| rows::connection_row(item.get(), row_state.clone(), page, rule_seed),
+            move |item, _| rows::connection_row(item, row_state.clone(), page, rule_seed),
         ))
         .into_element()
 }
