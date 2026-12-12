@@ -154,6 +154,7 @@ pub fn diagnostics_section(app: MobileState) -> AnyElement {
                         ))),
                 ),
         )
+        .child(crate::domain_check::card_for(app))
         .child(each(
             ui.items,
             |item| (item.id, item.badge),

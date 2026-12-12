@@ -10,8 +10,8 @@ use lanpath_client::singbox_overwrite::{
 };
 use lanpath_client::{
     CachedSubscriptionContent, ClientConfig, EffectiveOverrides, PanelFeatures, RemoteFetchContext,
-    RequestProxyMode, SubscriptionStore, apply_panel_features, clash_select_proxy,
-    compose_singbox_config, fetch_subscription_for_config,
+    RequestProxyMode, SubscriptionStore, clash_select_proxy, compose_singbox_config,
+    fetch_subscription_for_config,
 };
 use lanpath_common::{LanpathError, LanpathResult};
 use serde_json::Value;
@@ -64,48 +64,35 @@ pub async fn compose_active_singbox_config(root: &Path) -> LanpathResult<Compose
     let profile_config =
         build_core_config_from_overwrite(&nodes, &EffectiveOverrides::default(), &overwrite)
             .await?;
-    let mut value = compose_singbox_config(&profile_config, cfg.mixed_port, None)?;
-
+    let value = compose_singbox_config(&profile_config, cfg.mixed_port, None)?;
     let features = mobile_panel_features(root, &overwrite, &cfg);
-    apply_panel_features(&mut value, &features);
-    let rules = lanpath_client::rules::load_rules(root)?;
-    if !rules.is_empty() {
-        lanpath_client::rules::apply_singbox_rules(&mut value, &rules);
-    }
-
-    // 同步展开规则集分组（含 rules.toml 中的 @group）与本地受管规则集引用。
     let ruleset_store = lanpath_client::rulesets::RuleSetStore::new(root.to_path_buf());
-    let mut manifest = ruleset_store.load_manifest()?;
-    if !manifest.groups.is_empty() || !manifest.items.is_empty() {
-        let _ = lanpath_client::rulesets::expand_rule_set_groups(&mut value, &manifest.groups);
-        if !manifest.items.is_empty() {
-            let requests = if cfg.request_proxy_mode == RequestProxyMode::Core {
-                RemoteFetchContext::cache_only()
-            } else {
-                RemoteFetchContext::stopped(cfg.clone())
-                    .unwrap_or_else(|_| RemoteFetchContext::cache_only())
-            };
-            let (changed, _warnings) = lanpath_client::rulesets::prepare_referenced_missing(
-                root,
-                &value,
-                &mut manifest.items,
-                &requests,
-            )
-            .await;
-            if changed {
-                manifest.items = crate::storage::merge_updates(&ruleset_store, &manifest.items)?;
-            }
-            let missing_tags = lanpath_client::rulesets::apply_managed_rule_sets(
-                root,
-                &mut value,
-                &manifest.items,
-            );
-            if !missing_tags.is_empty() {
-                return Err(LanpathError::Client(format!(
-                    "规则集尚未下载到本地缓存：{}。请先在「规则集」页更新后再启动 VPN",
-                    missing_tags.join(", ")
-                )));
-            }
+    let (plan, mut manifest) = crate::policy::prepare(root, value, &features, false)?;
+    let mut value = plan.config;
+    if !manifest.items.is_empty() {
+        let requests = if cfg.request_proxy_mode == RequestProxyMode::Core {
+            RemoteFetchContext::cache_only()
+        } else {
+            RemoteFetchContext::stopped(cfg.clone())
+                .unwrap_or_else(|_| RemoteFetchContext::cache_only())
+        };
+        let (changed, _warnings) = lanpath_client::rulesets::prepare_referenced_missing(
+            root,
+            &value,
+            &mut manifest.items,
+            &requests,
+        )
+        .await;
+        if changed {
+            manifest.items = crate::storage::merge_updates(&ruleset_store, &manifest.items)?;
+        }
+        let missing_tags =
+            lanpath_client::rulesets::apply_managed_rule_sets(root, &mut value, &manifest.items);
+        if !missing_tags.is_empty() {
+            return Err(LanpathError::Client(format!(
+                "规则集尚未下载到本地缓存：{}。请先在「规则集」页更新后再启动 VPN",
+                missing_tags.join(", ")
+            )));
         }
     }
     resolve_local_rule_set_paths(root, &mut value);
@@ -179,7 +166,7 @@ pub async fn replay_saved_selections(root: &Path) {
     }
 }
 
-fn mobile_panel_features(
+pub(crate) fn mobile_panel_features(
     root: &Path,
     overwrite: &SingboxOverwriteBundle,
     cfg: &ClientConfig,
