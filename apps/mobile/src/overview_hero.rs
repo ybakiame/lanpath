@@ -20,7 +20,7 @@ pub fn vpn_hero_card(state: MobileState) -> impl IntoElement {
         .test_id("mobile-vpn-hero")
         .relative()
         .overflow_hidden()
-        .rounded(px(20.0))
+        .rounded(move || theme().number("radius-lg").map(px).unwrap_or(px(16.0)))
         .bg(move || theme().card)
         .border(px(1.0))
         .border_color(move || {
@@ -30,7 +30,7 @@ pub fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                 theme().border.opacity(0.30_f32)
             }
         })
-        .child(hero_aura_shader(running))
+        .child(hero_aura_shader(move || state.prefs.get().style, running))
         .child(
             view()
                 .flex_col()

@@ -66,28 +66,7 @@ pub fn brand_logo_badge(size: f32) -> AnyElement {
 }
 
 /// 概览主卡微光流动氛围着色器（与桌面端同源，静态与减少动效下自动暂停）。
-const HERO_AURA_WGSL: &str = r#"
-struct Uniforms {
-    primary: vec4f,
-    accent: vec4f,
-    params: vec4f,
-}
-
-fn shade(uv: vec2f) -> vec4f {
-    let running = uniforms.params.x;
-    let t = nsh.time * (0.20 + running * 0.38);
-    let p1 = vec2f(0.18 + 0.08 * sin(t * 0.8), 0.20 + 0.09 * cos(t * 0.6));
-    let p2 = vec2f(0.84 + 0.07 * cos(t * 0.55), 0.78 + 0.08 * sin(t * 0.72));
-    let d1 = length((uv - p1) * vec2f(1.3, 1.0));
-    let d2 = length((uv - p2) * vec2f(1.2, 1.0));
-    let g1 = exp(-d1 * d1 * 3.8);
-    let g2 = exp(-d2 * d2 * 3.4);
-    let strength = 0.08 + running * 0.12;
-    let col = uniforms.primary.rgb * g1 + uniforms.accent.rgb * g2;
-    let alpha = clamp((g1 * 0.65 + g2 * 0.48) * strength, 0.0, 0.24);
-    return vec4f(col, alpha);
-}
-"#;
+const HERO_AURA_WGSL: &str = include_str!("../../../assets/shaders/overview.wgsl");
 
 static HERO_AURA_SHADER: OnceLock<Option<Shader>> = OnceLock::new();
 
@@ -98,7 +77,10 @@ fn compiled_hero_aura() -> Option<Shader> {
 }
 
 /// 挂载在概览主卡底层的静态氛围光效（移动端保持暂停态避免持续 120fps 着色器与滚动抢占 GPU）。
-pub fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> AnyElement {
+pub fn hero_aura_shader(
+    style: impl Fn() -> lanpath_theme::Style + 'static,
+    running: impl Fn() -> bool + Copy + 'static,
+) -> AnyElement {
     let Some(program) = compiled_hero_aura() else {
         return view().into_element();
     };
@@ -111,12 +93,17 @@ pub fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> AnyEleme
         .uniform("accent", move || {
             color(
                 theme()
-                    .color("success")
+                    .color("path-line")
                     .unwrap_or(theme().accent_foreground),
             )
         })
         .uniform("params", move || {
-            [if running() { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0]
+            [
+                if running() { 1.0 } else { 0.0 },
+                style().background_index(),
+                0.0,
+                0.0,
+            ]
         })
         .paused(|| true)
         .absolute()

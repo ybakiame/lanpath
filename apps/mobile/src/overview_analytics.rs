@@ -196,9 +196,10 @@ fn mini_sparkline_canvas(history_memo: Memo<Vec<TrafficPoint>>) -> AnyElement {
 
                 let t = theme();
                 let base_line = color(t.border.opacity(0.28_f32));
-                let down_stroke = color(t.primary);
-                let down_fill = color(t.primary.opacity(0.18_f32));
-                let up_stroke = color(t.color("success").unwrap_or(t.accent_foreground));
+                let down = t.color("chart-download").unwrap_or(t.primary);
+                let down_stroke = color(down);
+                let down_fill = color(down.opacity(0.18_f32));
+                let up_stroke = color(t.color("chart-upload").unwrap_or(t.accent_foreground));
 
                 let mut p = Painter::new()
                     .begin_path()

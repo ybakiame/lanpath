@@ -17,28 +17,7 @@ use crate::app_state::TrafficPoint;
 use crate::ui;
 
 /// 概览主卡微光流动氛围着色器（48 字节 16 字节对齐 Uniforms）。
-const HERO_AURA_WGSL: &str = r#"
-struct Uniforms {
-    primary: vec4f,
-    accent: vec4f,
-    params: vec4f,
-}
-
-fn shade(uv: vec2f) -> vec4f {
-    let running = uniforms.params.x;
-    let t = nsh.time * (0.22 + running * 0.42);
-    let p1 = vec2f(0.16 + 0.08 * sin(t * 0.85), 0.22 + 0.10 * cos(t * 0.65));
-    let p2 = vec2f(0.84 + 0.07 * cos(t * 0.55), 0.74 + 0.09 * sin(t * 0.75));
-    let d1 = length((uv - p1) * vec2f(1.35, 1.0));
-    let d2 = length((uv - p2) * vec2f(1.25, 1.0));
-    let g1 = exp(-d1 * d1 * 4.0);
-    let g2 = exp(-d2 * d2 * 3.6);
-    let strength = 0.07 + running * 0.10;
-    let col = uniforms.primary.rgb * g1 + uniforms.accent.rgb * g2;
-    let alpha = clamp((g1 * 0.65 + g2 * 0.45) * strength, 0.0, 0.26);
-    return vec4f(col, alpha);
-}
-"#;
+const HERO_AURA_WGSL: &str = include_str!("../../../../assets/shaders/overview.wgsl");
 
 static HERO_AURA_SHADER: OnceLock<Option<Shader>> = OnceLock::new();
 
@@ -66,7 +45,7 @@ pub(super) fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> A
     if !shaders_available() {
         return view().into_element();
     }
-    let reduced = ui::prefs::prefs().reduced;
+    let prefs = ui::prefs::prefs();
     shader()
         .test_id("overview-hero-shader")
         .source(program)
@@ -74,14 +53,23 @@ pub(super) fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> A
         .uniform("accent", move || {
             color(
                 theme()
-                    .color("success")
+                    .color("path-line")
                     .unwrap_or(theme().accent_foreground),
             )
         })
         .uniform("params", move || {
-            [if running() { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0]
+            [
+                if running() { 1.0 } else { 0.0 },
+                prefs.style.get().background_index(),
+                if prefs.reduced.get() { 0.0 } else { 1.0 },
+                0.0,
+            ]
         })
-        .paused(move || reduced.get() || !ui::motion::window_active())
+        .paused(move || {
+            prefs.style.get() == lanpath_theme::Style::Minimal
+                || prefs.reduced.get()
+                || !ui::motion::window_active()
+        })
         .absolute()
         .inset(px(0.0))
         .pointer_events(PointerEvents::None)
@@ -115,9 +103,10 @@ pub(super) fn realtime_traffic_canvas(history: Memo<Vec<TrafficPoint>>, height: 
 
                 let t = theme();
                 let grid_c = color(t.border.opacity(0.35_f32));
-                let down_stroke = color(t.primary);
-                let down_fill = color(t.primary.opacity(0.16_f32));
-                let up_base = t.color("success").unwrap_or(t.accent_foreground);
+                let down = t.color("chart-download").unwrap_or(t.primary);
+                let down_stroke = color(down);
+                let down_fill = color(down.opacity(0.16_f32));
+                let up_base = t.color("chart-upload").unwrap_or(t.accent_foreground);
                 let up_stroke = color(up_base);
                 let up_fill = color(up_base.opacity(0.12_f32));
 

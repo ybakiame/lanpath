@@ -106,13 +106,13 @@ fn realtime_traffic_card(traffic: Signal<TrafficSnapshot>, page: Signal<Page>) -
                         .items_center()
                         .gap_4()
                         .child(legend_dot(
-                            move || theme().primary,
+                            move || theme().color("chart-download").unwrap_or(theme().primary),
                             || t!("overview.analytics.download"),
                         ))
                         .child(legend_dot(
                             move || {
                                 theme()
-                                    .color("success")
+                                    .color("chart-upload")
                                     .unwrap_or(theme().accent_foreground)
                             },
                             || t!("overview.analytics.upload"),
