@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use lanpath_client::settings;
+use lanpath_common::LanpathResult;
 use nsh_core::Hsla;
 use nsh_core::element::{AdaptiveColor, Appearance, Tokens, set_color_scheme, set_tokens};
 use nsh_core::i18n::set_locale;
@@ -109,6 +110,8 @@ struct StoredUiSection {
     mode: Option<String>,
     #[serde(default)]
     language: Option<String>,
+    #[serde(flatten)]
+    extra: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 pub fn load_prefs(root: &Path) -> UiPrefs {
@@ -135,13 +138,13 @@ pub fn load_prefs(root: &Path) -> UiPrefs {
     }
 }
 
-pub fn save_prefs(root: &Path, prefs: &UiPrefs) {
-    let section = StoredUiSection {
-        theme: Some(prefs.theme.id_name().to_owned()),
-        mode: Some(prefs.mode.id_name().to_owned()),
-        language: Some(prefs.language.id_name().to_owned()),
-    };
-    let _ = settings::persist_app_section(&settings::app_settings_path(root), "ui", &section);
+pub fn save_prefs(root: &Path, prefs: &UiPrefs) -> LanpathResult<()> {
+    let mut section =
+        settings::load_app_section::<StoredUiSection>(root, "ui")?.unwrap_or_default();
+    section.theme = Some(prefs.theme.id_name().to_owned());
+    section.mode = Some(prefs.mode.id_name().to_owned());
+    section.language = Some(prefs.language.id_name().to_owned());
+    settings::persist_app_section(root, "ui", &section)
 }
 
 pub fn apply_prefs(prefs: &UiPrefs) {
@@ -176,4 +179,43 @@ pub fn theme_tokens(id: ThemeId) -> Tokens {
         );
     }
     tokens
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preferences_survive_restart_without_overwriting_other_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let path = settings::app_settings_path(root);
+        std::fs::write(
+            &path,
+            "[ui]\ntheme='ocean'\nextra=42\n[client]\nport=1234\n",
+        )
+        .unwrap();
+        let mut prefs = load_prefs(root);
+        assert_eq!(prefs.theme, ThemeId::Ocean);
+        prefs.theme = ThemeId::Teal;
+        prefs.mode = AppearanceMode::Dark;
+        save_prefs(root, &prefs).unwrap();
+        assert_eq!(load_prefs(root), prefs);
+        let section = |key| {
+            settings::load_app_section::<serde_json::Value>(root, key)
+                .unwrap()
+                .unwrap()
+        };
+        assert_eq!(section("ui")["extra"], 42);
+        assert_eq!(section("client")["port"], 1234);
+    }
+
+    #[test]
+    fn failed_save_does_not_replace_invalid_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = settings::app_settings_path(dir.path());
+        std::fs::write(&path, "[ui").unwrap();
+        assert!(save_prefs(dir.path(), &UiPrefs::default()).is_err());
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "[ui");
+    }
 }

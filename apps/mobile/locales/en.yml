@@ -511,6 +511,7 @@ more:
     fakeip_hint: "Use FakeIP to reduce DNS leaks and speed up domain routing (applies on next VPN start)"
     toast:
       saved: "Appearance updated"
+      save_failed: "Could not save appearance settings. Check storage and try again."
       network_saved: "Network preference saved; applies on next VPN start"
   about:
     version_label: "App Version"

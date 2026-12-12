@@ -511,6 +511,7 @@ more:
     fakeip_hint: "使用 FakeIP 减少本地 DNS 泄露并提升域名路由速度（下次启动 VPN 生效）"
     toast:
       saved: "外观设置已生效"
+      save_failed: "无法保存外观设置，请检查存储后重试"
       network_saved: "网络偏好已保存，将在下次启动 VPN 时生效"
   about:
     version_label: "应用版本"

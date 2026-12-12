@@ -190,7 +190,10 @@ impl MobileState {
 
     pub fn update_prefs(&self, next: UiPrefs) {
         let root = self.data_dir();
-        save_prefs(&root, &next);
+        if save_prefs(&root, &next).is_err() {
+            show_toast(t!("more.appearance.toast.save_failed"));
+            return;
+        }
         apply_prefs(&next);
         self.prefs.set(next);
         haptic(Haptic::Selection);
