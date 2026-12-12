@@ -212,7 +212,10 @@ fn expanded_sidebar(active: Signal<Page>, requested: Signal<Page>) -> AnyElement
                     .child(when(
                         move || {
                             prefs.style.get() != VisualStyle::Minimal
-                                && !matches!(active.get(), Page::Appearance | Page::About)
+                                && !matches!(
+                                    active.get(),
+                                    Page::RequestSettings | Page::Appearance | Page::About
+                                )
                         },
                         move || {
                             view()
@@ -241,12 +244,6 @@ fn expanded_sidebar(active: Signal<Page>, requested: Signal<Page>) -> AnyElement
                     .child(nav_item(active, requested, positions, Page::Overwrite))
                     .child(nav_item(active, requested, positions, Page::Rules))
                     .child(nav_item(active, requested, positions, Page::RuleSets))
-                    .child(nav_item(
-                        active,
-                        requested,
-                        positions,
-                        Page::RequestSettings,
-                    ))
                     .child(group("nav.group.tools", false))
                     .child(nav_item(active, requested, positions, Page::Diagnostics))
                     .child(nav_item(active, requested, positions, Page::Logs))
@@ -261,6 +258,12 @@ fn expanded_sidebar(active: Signal<Page>, requested: Signal<Page>) -> AnyElement
                 .p_3()
                 .border_t(px(1.0))
                 .border_color(move || theme().sidebar_border)
+                .child(nav_item(
+                    active,
+                    requested,
+                    positions,
+                    Page::RequestSettings,
+                ))
                 .child(nav_item(active, requested, positions, Page::Appearance))
                 .child(nav_item(active, requested, positions, Page::About)),
         )
@@ -311,7 +314,10 @@ fn nav_item(
         .bg(move || {
             if selected()
                 && prefs.style.get() != VisualStyle::Minimal
-                && matches!(target, Page::Appearance | Page::About)
+                && matches!(
+                    target,
+                    Page::RequestSettings | Page::Appearance | Page::About
+                )
             {
                 theme().sidebar_accent
             } else {

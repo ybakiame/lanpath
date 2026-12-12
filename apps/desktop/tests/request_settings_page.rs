@@ -26,6 +26,20 @@ fn navigating_to_the_request_settings_page_shows_modes_and_scope_notes() {
     let mut app = start_app(entries).0;
     common::wait_ready(&mut app);
     open_request_settings(&mut app);
+    let nodes = app.screen().layout_nodes();
+    let y = |id: &str| {
+        nodes
+            .iter()
+            .find(|n| n.test_id.as_deref() == Some(id))
+            .unwrap()
+            .bounds
+            .origin
+            .y
+            .0
+    };
+    assert!(y("nav-request-settings") < y("nav-appearance"));
+    assert!(y("nav-appearance") < y("nav-about"));
+    assert!(!app.screen().matches("id:sidebar-selection").unwrap());
     let seen = texts(&app);
     for expected in [
         "直连（不使用代理）",
