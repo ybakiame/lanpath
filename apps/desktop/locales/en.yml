@@ -858,3 +858,6 @@ about.disclaimer.c4_title: Open-Source & Limitation of Liability
 about.disclaimer.c4_body: Distributed under the AGPL-3.0-or-later license on an "AS IS" basis without warranties of any kind. Developers assume no liability for direct or indirect damages arising from configuration errors, third-party subscriptions or rule sets, or network changes.
 about.disclaimer.c5_title: Third-Party Components
 about.disclaimer.c5_body: Lanpath integrates third-party open-source software including sing-box, and NSH. All respective copyrights, trademarks, and licenses remain with their original authors and communities.
+logs.search: Search visible logs
+logs.no_match: No matching logs. Change the search or filters.
+logs.matches: "%{count} of %{total} entries match"

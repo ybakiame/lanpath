@@ -28,6 +28,24 @@ pub fn logs_section(
     config_text: Signal<String>,
     log_tab: Signal<LogPreviewTab>,
 ) -> impl IntoElement {
+    let query = signal(String::new());
+    let preview = computed(move || {
+        let content = match log_tab.get() {
+            LogPreviewTab::CoreLog => logs_text,
+            LogPreviewTab::AppLog => app_logs_text,
+            LogPreviewTab::ComposedConfig => config_text,
+        };
+        let key = query.get().trim().to_lowercase();
+        if key.is_empty() {
+            return content.get();
+        }
+        content.with(|text| {
+            text.lines()
+                .filter(|line| line.to_lowercase().contains(&key))
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+    });
     view()
         .test_id("mobile-logs-card")
         .flex_col()
@@ -51,6 +69,7 @@ pub fn logs_section(
                             || t!("more.logs.tab_core"),
                             move || {
                                 logs_text.set(read_libbox_log_tail(&app.data_dir()));
+                                query.set(String::new());
                                 log_tab.set(LogPreviewTab::CoreLog);
                             },
                         ))
@@ -60,6 +79,7 @@ pub fn logs_section(
                             || t!("more.logs.tab_app"),
                             move || {
                                 app_logs_text.set(read_app_log_tail(&app.data_dir()));
+                                query.set(String::new());
                                 log_tab.set(LogPreviewTab::AppLog);
                             },
                         ))
@@ -69,6 +89,7 @@ pub fn logs_section(
                             || t!("more.logs.tab_config"),
                             move || {
                                 config_text.set(read_last_start_config(&app.data_dir()));
+                                query.set(String::new());
                                 log_tab.set(LogPreviewTab::ComposedConfig);
                             },
                         )),
@@ -108,35 +129,30 @@ pub fn logs_section(
                         )),
                 ),
         )
+        .child(crate::ui::text_field(
+            "mobile-logs-search",
+            query,
+            || t!("more.logs.search"),
+            false,
+        ))
         .child(
             card().p_3().child(
-                text(move || match log_tab.get() {
-                    LogPreviewTab::CoreLog => {
-                        let content = logs_text.get();
-                        if content.is_empty() {
-                            t!("more.logs.empty")
-                        } else {
-                            content
-                        }
+                text(move || {
+                    let body = preview.get();
+                    if !body.is_empty() {
+                        return body;
                     }
-                    LogPreviewTab::AppLog => {
-                        let content = app_logs_text.get();
-                        if content.is_empty() {
-                            t!("more.logs.app_empty")
-                        } else {
-                            content
-                        }
+                    if !query.get().trim().is_empty() {
+                        return t!("more.logs.no_match");
                     }
-                    LogPreviewTab::ComposedConfig => {
-                        let content = config_text.get();
-                        if content.is_empty() {
-                            t!("more.logs.config_empty")
-                        } else {
-                            content
-                        }
+                    match log_tab.get() {
+                        LogPreviewTab::CoreLog => t!("more.logs.empty"),
+                        LogPreviewTab::AppLog => t!("more.logs.app_empty"),
+                        LogPreviewTab::ComposedConfig => t!("more.logs.config_empty"),
                     }
                 })
-                .text_size(px(12.0))
+                .selectable(true)
+                .text_size(px(13.0))
                 .text_color(move || theme().foreground),
             ),
         )

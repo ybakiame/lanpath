@@ -325,6 +325,9 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.wait_for("id:mobile-logs-view-libbox").unwrap();
     app.wait_for("id:mobile-logs-view-app").unwrap();
     app.wait_for("text:/libbox ready/").unwrap();
+    app.type_text("id:mobile-logs-search", "NOT-PRESENT")
+        .unwrap();
+    app.wait_for("没有匹配的行，请修改关键词。").unwrap();
     app.press("id:mobile-logs-view-app").unwrap();
     app.wait_for("text:/Lanpath mobile initialized/").unwrap();
     app.press("id:mobile-logs-view-libbox").unwrap();

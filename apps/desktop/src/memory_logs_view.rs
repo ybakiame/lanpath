@@ -36,7 +36,7 @@ const SOURCES: [(LogSourceFilter, &str, &str); 3] = [
 #[derive(Clone, PartialEq)]
 struct MemoryRow {
     id: u64,
-    line: String,
+    line: Arc<str>,
 }
 
 #[derive(Clone)]
@@ -73,7 +73,7 @@ impl MemoryState {
                 .iter()
                 .map(|row| MemoryRow {
                     id: row.id,
-                    line: row.line.to_string(),
+                    line: row.line.clone(),
                 })
                 .collect(),
         );
@@ -118,6 +118,17 @@ pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
     let refresh = state.clone();
     let warning = state.clone();
     let warning_banner = state.clone();
+    let query = signal(String::new());
+    let source = state.rows;
+    let visible = computed(move || {
+        let key = query.get().trim().to_lowercase();
+        source.with(|rows| {
+            rows.iter()
+                .filter(|row| key.is_empty() || row.line.to_lowercase().contains(&key))
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+    });
     let status = state.clone();
     let rows = state.clone();
     let empty_source = state.clone();
@@ -183,10 +194,39 @@ pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
                         .child(limit_filter(toolbar)),
                 )
                 .child(
-                    text(move || status.status.get())
-                        .test_id("logs-memory-status")
-                        .text_size(px(12.0))
-                        .text_color(move || theme().muted_foreground),
+                    view()
+                        .flex_row()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            view().flex_1().min_w(px(180.0)).child(
+                                crate::ui::input(query)
+                                    .test_id("logs-memory-search")
+                                    .accessible_name(|| t!("logs.search"))
+                                    .placeholder(|| t!("logs.search"))
+                                    .on_change(move |value| {
+                                        query.set(value);
+                                        status.detail.set(None);
+                                    }),
+                            ),
+                        )
+                        .child(
+                            text(move || {
+                                if query.get().trim().is_empty() {
+                                    status.status.get()
+                                } else {
+                                    t!(
+                                        "logs.matches",
+                                        count = visible.with(Vec::len),
+                                        total = source.with(Vec::len)
+                                    )
+                                }
+                            })
+                            .test_id("logs-memory-status")
+                            .text_size(px(12.0))
+                            .text_color(move || theme().muted_foreground),
+                        ),
                 ),
         )
         .child(when(
@@ -216,14 +256,16 @@ pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
                             .flex_col()
                             .gap_1()
                             .child(when(
-                                move || rows.rows.get().is_empty(),
+                                move || visible.with(Vec::is_empty),
                                 move || {
                                     let empty_source = empty_source.clone();
                                     crate::ui::empty_with_icon(
                                         Some(Icon::Logs),
                                         || t!("nav.logs"),
                                         move || {
-                                            if empty_source.source_filter.get()
+                                            if !query.get().trim().is_empty() {
+                                                t!("logs.no_match")
+                                            } else if empty_source.source_filter.get()
                                                 == LogSourceFilter::Core
                                             {
                                                 t!("product.logs.core_empty")
@@ -235,7 +277,7 @@ pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
                                 },
                             ))
                             .child(each(
-                                rows.rows,
+                                visible,
                                 |row: &MemoryRow| row.id,
                                 move |item, _index| memory_row(rows.clone(), item),
                             )),
@@ -272,9 +314,17 @@ pub(super) fn memory_logs(service: Arc<LogService>) -> impl IntoElement {
                             ),
                     )
                     .child(
-                        text(move || panel.detail.get().map(|row| row.line).unwrap_or_default())
+                        scroll().max_h(px(160.0)).child(
+                            text(move || {
+                                panel
+                                    .detail
+                                    .get()
+                                    .map(|row| row.line.to_string())
+                                    .unwrap_or_default()
+                            })
                             .selectable(true)
                             .text_size(px(12.5)),
+                        ),
                     )
             },
         ))
@@ -351,7 +401,7 @@ fn memory_row(state: MemoryState, item: ReadSignal<MemoryRow>) -> impl IntoEleme
         .size(crate::ui::ButtonSize::Sm)
         .on_press(move || select.detail.set(Some(item.get())))
         .test_id(&test_id)
-        .label(move || item.get().line.clone())
+        .label(move || item.get().line.to_string())
 }
 
 fn clear_dialog(state: MemoryState) -> AnyElement {

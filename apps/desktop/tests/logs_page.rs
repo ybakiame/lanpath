@@ -535,3 +535,16 @@ fn memory_and_disk_tabs_filter_core_vs_app_logs() {
     app.press("id:disk-log-file-core.log").unwrap();
     app.wait_for(&format!("text:/core-{marker}/")).unwrap();
 }
+
+#[test]
+fn memory_search_filters_visible_rows_without_clearing_the_buffer() {
+    let (_dir, mut app) = open_logs_page();
+    emit_info("SearchNeedle");
+    emit_info("OtherMessage");
+    app.press("刷新").unwrap();
+    app.type_text("id:logs-memory-search", "needle").unwrap();
+    app.wait_for("text:/SearchNeedle/").unwrap();
+    assert!(!texts(&app).iter().any(|line| line.contains("OtherMessage")));
+    app.clear("id:logs-memory-search").unwrap();
+    app.wait_for("text:/OtherMessage/").unwrap();
+}

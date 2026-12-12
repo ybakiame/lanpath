@@ -472,6 +472,8 @@ more:
   logs:
     title: "日志与配置"
     hint: "区分查看核心运行日志（libbox.log）、应用日志（app.log）与最近一次合成配置，并支持一键打包导出至 Download/Lanpath/。"
+    search: "搜索当前预览"
+    no_match: "没有匹配的行，请修改关键词。"
     tab_core: "核心日志"
     tab_app: "应用日志"
     tab_config: "合成配置"

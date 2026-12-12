@@ -472,6 +472,8 @@ more:
   logs:
     title: "Logs & Config"
     hint: "Inspect core logs (libbox.log), app logs (app.log), and the latest composed config; export archive to Download/Lanpath/."
+    search: "Search this preview"
+    no_match: "No matching lines. Try another search."
     tab_core: "Core"
     tab_app: "App"
     tab_config: "Config"
