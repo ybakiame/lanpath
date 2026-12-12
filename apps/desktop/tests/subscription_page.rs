@@ -565,8 +565,8 @@ fn active_subscription_sets_persists_and_clears_on_disable_or_remove() {
 #[test]
 fn refresh_is_single_in_flight_globally_and_recovers_afterwards() {
     let server = TestServer::new(vec![
-        TestRoute::delayed("/a.yaml", YAML, Duration::from_millis(600)),
-        TestRoute::delayed("/b.yaml", YAML, Duration::from_millis(300)),
+        TestRoute::ok("/a.yaml", YAML),
+        TestRoute::ok("/b.yaml", YAML),
     ]);
     let (_dir, entries) = data_root();
     let mut app = start_app(entries).0;
@@ -585,9 +585,11 @@ fn refresh_is_single_in_flight_globally_and_recovers_afterwards() {
     assert_eq!(server.count_path("/b.yaml"), 1);
 
     // 甲刷新在途时点击乙刷新：被单飞拒绝，不产生第二个请求。
+    server.pause_requests(true);
     app.press("id:subscription-row-甲 >> text:刷新").unwrap();
     app.wait_for("正在刷新订阅…").unwrap();
     app.press("id:subscription-row-乙 >> text:刷新").unwrap();
+    server.pause_requests(false);
     app.wait_for_gone("正在刷新订阅…", Duration::from_secs(10))
         .unwrap();
     app.wait_for_within("text:/刷新完成：2 个节点/", Duration::from_secs(10))
@@ -598,8 +600,10 @@ fn refresh_is_single_in_flight_globally_and_recovers_afterwards() {
     assert!(!seen.contains(&"正在刷新订阅…"), "{seen:?}");
 
     // 完成后第二个订阅可以刷新；等待在途提示消失确认本轮真正完成。
+    server.pause_requests(true);
     app.press("id:subscription-row-乙 >> text:刷新").unwrap();
     app.wait_for("正在刷新订阅…").unwrap();
+    server.pause_requests(false);
     app.wait_for_gone("正在刷新订阅…", Duration::from_secs(10))
         .unwrap();
     app.wait_for_within("text:/刷新完成：2 个节点/", Duration::from_secs(10))

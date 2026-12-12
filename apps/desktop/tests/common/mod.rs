@@ -86,6 +86,7 @@ pub struct TestServer {
     addr: std::net::SocketAddr,
     requests: Arc<Mutex<Vec<RecordedRequest>>>,
     stop: Arc<AtomicBool>,
+    paused: Arc<AtomicBool>,
 }
 
 impl TestServer {
@@ -108,9 +109,15 @@ impl TestServer {
         let stop = Arc::new(AtomicBool::new(false));
         let thread_requests = requests.clone();
         let thread_stop = stop.clone();
+        let paused = Arc::new(AtomicBool::new(false));
+        let thread_paused = paused.clone();
         let thread_addr = addr.to_string();
         std::thread::spawn(move || {
             while !thread_stop.load(Ordering::Relaxed) {
+                if thread_paused.load(Ordering::Acquire) {
+                    std::thread::sleep(Duration::from_millis(5));
+                    continue;
+                }
                 match listener.accept() {
                     Ok((stream, _)) => {
                         let requests = thread_requests.clone();
@@ -128,7 +135,13 @@ impl TestServer {
             addr,
             requests,
             stop,
+            paused,
         }
+    }
+
+    /// Hold requests until the UI reaches the state under test.
+    pub fn pause_requests(&self, paused: bool) {
+        self.paused.store(paused, Ordering::Release);
     }
 
     pub fn url(&self, path: &str) -> String {

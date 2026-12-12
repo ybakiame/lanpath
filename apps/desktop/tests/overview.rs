@@ -143,11 +143,8 @@ fn steps_advance_with_real_configuration() {
 #[test]
 fn overview_updates_after_an_offpage_subscription_refresh_completes() {
     const YAML: &str = "proxies:\n  - name: 节点甲\n    type: ss\n    server: 192.0.2.1\n    port: 8388\n    cipher: aes-256-gcm\n    password: test-only\n  - name: 节点乙\n    type: ss\n    server: 192.0.2.2\n    port: 8388\n    cipher: aes-256-gcm\n    password: test-only\n";
-    let server = TestServer::new(vec![TestRoute::delayed(
-        "/overview.yaml",
-        YAML,
-        Duration::from_millis(1200),
-    )]);
+    let server = TestServer::new(vec![TestRoute::ok("/overview.yaml", YAML)]);
+    server.pause_requests(true);
     let (dir, entries) = data_root();
     init_root_then(&entries, dir.path(), |root| {
         seed_runtime_target(root, CoreType::SingBox, "1.2.3", 18401, 18402);
@@ -168,6 +165,7 @@ fn overview_updates_after_an_offpage_subscription_refresh_completes() {
     let seen = texts(&app);
     assert!(!seen.contains(&"当前订阅"), "{seen:?}");
 
+    server.pause_requests(false);
     // 旧 worker 完成后 App 级轮询读到版本变化，概览自动出现真实节点。
     app.wait_for_within(
         "text:/离页生效 · 2 个节点 · 格式 ClashYaml/",

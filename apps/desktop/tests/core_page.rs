@@ -466,7 +466,7 @@ fn start_button_validates_launches_and_stops_core() {
     .unwrap();
     app.wait_for_within("未运行", Duration::from_secs(30))
         .unwrap();
-    std::net::TcpStream::connect(("127.0.0.1", 18301)).expect_err("停止后端口释放");
+    std::net::TcpListener::bind(("127.0.0.1", 18301)).expect("停止后端口可重新绑定");
 }
 
 /// 二进制校验失败：真实错误上屏（含核心诊断），不进入运行态。
