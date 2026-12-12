@@ -40,51 +40,47 @@ pub(super) fn recommended_dns_dialog(
 
     let body = view()
         .test_id("overwrite-dns-presets-dialog")
+        .flex_1()
+        .min_h(px(0.))
+        .min_w(px(0.))
         .flex_col()
         .gap_3()
+        .child(segmented_group(
+            "overwrite-dns-preset-region",
+            vec![
+                segmented_radio(
+                    move || region.get() == DnsPresetRegion::Domestic,
+                    || t!("overwrite.dns.region_domestic"),
+                    "overwrite-dns-region-domestic",
+                    move || region.set(DnsPresetRegion::Domestic),
+                ),
+                segmented_radio(
+                    move || region.get() == DnsPresetRegion::International,
+                    || t!("overwrite.dns.region_international"),
+                    "overwrite-dns-region-international",
+                    move || region.set(DnsPresetRegion::International),
+                ),
+            ],
+        ))
         .child(
-            view()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    text(|| t!("overwrite.dns.presets_hint"))
-                        .text_size(px(12.0))
-                        .text_color(move || theme().muted_foreground),
-                )
-                .child(segmented_group(
-                    "overwrite-dns-preset-region",
-                    vec![
-                        segmented_radio(
-                            move || region.get() == DnsPresetRegion::Domestic,
-                            || t!("overwrite.dns.region_domestic"),
-                            "overwrite-dns-region-domestic",
-                            move || region.set(DnsPresetRegion::Domestic),
-                        ),
-                        segmented_radio(
-                            move || region.get() == DnsPresetRegion::International,
-                            || t!("overwrite.dns.region_international"),
-                            "overwrite-dns-region-international",
-                            move || region.set(DnsPresetRegion::International),
-                        ),
-                    ],
-                )),
-        )
-        .child(view().flex_row().flex_wrap().gap_2().child(each(
-            move || filtered.get(),
-            |spec: &DnsPresetSpec| spec.id.to_owned(),
-            move |spec, _| {
-                preset_card(
-                    card_state.clone(),
-                    owner,
-                    tasks,
-                    probes,
-                    spec.get_untracked(),
-                )
-            },
-        )));
+            scroll()
+                .test_id("dns-preset-scroll")
+                .flex_1()
+                .min_h(px(0.))
+                .child(view().w_full().min_w(px(0.)).flex_col().gap_2().child(each(
+                    move || filtered.get(),
+                    |spec: &DnsPresetSpec| spec.id.to_owned(),
+                    move |spec, _| {
+                        preset_card(
+                            card_state.clone(),
+                            owner,
+                            tasks,
+                            probes,
+                            spec.get_untracked(),
+                        )
+                    },
+                ))),
+        );
 
     let footer = view().flex_row().justify_end().child(
         button(ButtonVariant::Primary)
@@ -138,8 +134,10 @@ fn preset_card(
     let replace_state = state;
 
     view()
-        .w(px(280.0))
-        .flex_grow(1.0)
+        .test_id("dns-preset-card")
+        .w_full()
+        .min_w(px(0.))
+        .flex_none()
         .p_3()
         .rounded(move || theme().radius)
         .bg(move || theme().muted.opacity(0.32))

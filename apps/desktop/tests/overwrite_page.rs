@@ -370,3 +370,50 @@ fn reverting_one_section_keeps_other_drafts() {
         .unwrap();
     app.wait_for("通用").unwrap();
 }
+
+#[test]
+fn recommended_dns_cards_scroll_between_region_and_footer() {
+    let (_dir, entries) = data_root();
+    let mut app = start_app(entries).0;
+    common::wait_ready(&mut app);
+    app.set_viewport(nsh_core::Size::new(
+        nsh_core::Points(960.),
+        nsh_core::Points(640.),
+    ))
+    .unwrap();
+    common::navigate(&mut app, "配置切片");
+    app.press("id:overwrite-slice-dns >> text:DNS").unwrap();
+    app.press("id:overwrite-dns-presets-open").unwrap();
+    app.wait_for("id:dns-preset-card").unwrap();
+    for region in [
+        "id:overwrite-dns-region-international >> text:海外代理",
+        "id:overwrite-dns-region-domestic >> text:国内直连",
+    ] {
+        app.press(region).unwrap();
+        let nodes = app.screen().layout_nodes();
+        let bounds = |id: &str| {
+            nodes
+                .iter()
+                .find(|n| n.test_id.as_deref() == Some(id))
+                .unwrap()
+                .bounds
+        };
+        let list = bounds("dns-preset-scroll");
+        let footer = bounds("overwrite-dns-presets-close");
+        let card = bounds("dns-preset-card");
+        let tabs = bounds("overwrite-dns-preset-region");
+        assert!(list.size.height.0 > 0. && list.origin.y.0 >= tabs.origin.y.0 + tabs.size.height.0);
+        assert!(list.origin.y.0 + list.size.height.0 <= footer.origin.y.0);
+        assert!(card.size.width.0 > 0. && card.size.width.0 <= list.size.width.0 + 1.);
+        assert!(
+            nodes
+                .iter()
+                .filter(|n| n.test_id.as_deref() == Some("dns-preset-card"))
+                .any(|n| n.bounds.origin.y.0 + n.bounds.size.height.0
+                    > list.origin.y.0 + list.size.height.0)
+        );
+    }
+    app.press("id:overwrite-dns-presets-close").unwrap();
+    app.wait_for_gone("id:overwrite-dns-presets-dialog", Duration::from_secs(3))
+        .unwrap();
+}
