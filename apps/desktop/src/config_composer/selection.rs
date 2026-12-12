@@ -47,9 +47,13 @@ impl ConfigComposer {
         }
         self.root.ensure_writable()?;
         let preview = self.compose_with_config(&config).await?;
+        let mut displayed: Value = serde_json::from_str(preview.content())?;
+        if let Some(secret) = displayed.pointer_mut("/experimental/clash_api/secret") {
+            *secret = Value::String("••••••••".into());
+        }
         Ok(SelectedPreview {
             name: selected.name,
-            content: preview.content().into(),
+            content: serde_json::to_string_pretty(&displayed)?,
             language: "json".into(),
             generated: true,
             warnings: preview.warnings().to_vec(),

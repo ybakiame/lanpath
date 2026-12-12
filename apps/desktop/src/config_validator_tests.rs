@@ -13,7 +13,7 @@ fn bindings() -> ValidatorBindings {
         mixed_port: 17899,
         clash_api_enabled: true,
         clash_api_port: 19090,
-        clash_api_secret: String::new(),
+        clash_api_secret: "fixture-secret".into(),
     }
 }
 
@@ -38,6 +38,7 @@ fn valid_singbox() -> Value {
         "experimental": {
             "clash_api": {
                 "external_controller": "127.0.0.1:19090",
+                "secret": "fixture-secret",
                 "default_mode": "rule"
             }
         }
@@ -133,6 +134,13 @@ fn singbox_clash_api_must_match_saved_loopback_endpoint() {
         let mut config = valid_singbox();
         config["experimental"]["clash_api"][field] = json!("x");
         expect_denied(check_singbox(dir.path(), &config, &bindings()), field);
+    }
+    for secret in ["", "  "] {
+        let mut empty = bindings();
+        empty.clash_api_secret = secret.into();
+        let mut config = valid_singbox();
+        config["experimental"]["clash_api"]["secret"] = json!(secret);
+        expect_denied(check_singbox(dir.path(), &config, &empty), "secret");
     }
     // 已保存密钥匹配时通过
     let mut with_secret = bindings();

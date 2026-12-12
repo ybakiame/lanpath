@@ -30,6 +30,9 @@ pub(crate) struct ManagedBindings {
 
 impl ManagedBindings {
     pub(crate) fn validate(&self) -> LanpathResult<()> {
+        if self.clash_api_secret.trim().is_empty() {
+            return Err(LanpathError::Validation("Clash API 密钥不能为空".into()));
+        }
         if self.mixed_port == 0 {
             return Err(LanpathError::Validation(
                 "本地 Mixed 端口必须为 1–65535".into(),
@@ -294,6 +297,14 @@ mod tests {
         assert_eq!(saved_bindings.mixed_port, 17910);
         assert_eq!(saved_bindings.clash_api_port, 19110);
         assert_eq!(saved_bindings.clash_api_secret, "secret-token");
+
+        for enabled in [true, false] {
+            let mut invalid = saved_bindings.clone();
+            invalid.clash_api_enabled = enabled;
+            invalid.clash_api_secret = "  ".into();
+            assert!(service.save_bindings(&invalid).is_err());
+            assert!(service.load_bindings().unwrap() == saved_bindings);
+        }
 
         // 端口冲突必须被拒绝。
         let mut conflict = saved_bindings.clone();

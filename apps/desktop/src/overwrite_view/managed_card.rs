@@ -7,6 +7,7 @@ use nsh_base::theme;
 use nsh_core::prelude::*;
 
 use super::state::OverwriteState;
+use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use crate::ui::icon::{Icon, Tone, icon};
 use crate::ui::input::{field, input};
 use crate::ui::layout::{SurfaceLevel, section_title, surface};
@@ -17,6 +18,15 @@ pub(super) fn managed_bindings_card(state: OverwriteState) -> impl IntoElement {
     let clash_enabled = state.clash_api_enabled;
     let clash_port = state.clash_api_port;
     let clash_secret = state.clash_api_secret;
+    let revealed = signal(false);
+    let secret_input = move || {
+        input(clash_secret)
+            .test_id("overwrite-clash-api-secret")
+            .accessible_name(|| t!("overwrite.bindings.clash_api_secret"))
+            .placeholder(|| t!("overwrite.bindings.secret_placeholder"))
+            .invalid(move || clash_secret.with(|v| v.trim().is_empty()))
+            .on_change(move |v| clash_secret.set(v))
+    };
 
     surface(SurfaceLevel::Card)
         .p_5()
@@ -101,21 +111,51 @@ pub(super) fn managed_bindings_card(state: OverwriteState) -> impl IntoElement {
                                     .on_change(move |v| clash_port.set(v)),
                             ),
                     ),
-                )
-                .child(
-                    view().flex_1().min_w(px(200.0)).child(
-                        field()
-                            .label(|| t!("overwrite.bindings.clash_api_secret"))
-                            .control(
-                                input(clash_secret)
-                                    .test_id("overwrite-clash-api-secret")
-                                    .accessible_name(|| t!("overwrite.bindings.clash_api_secret"))
-                                    .placeholder(|| t!("overwrite.bindings.secret_placeholder"))
-                                    .masked()
-                                    .disabled(move || !clash_enabled.get())
-                                    .on_change(move |v| clash_secret.set(v)),
+                ),
+        )
+        .child(
+            field()
+                .label(|| t!("overwrite.bindings.clash_api_secret"))
+                .error(move || {
+                    clash_secret
+                        .with(|v| v.trim().is_empty())
+                        .then(|| t!("overwrite.bindings.secret_required"))
+                })
+                .control(
+                    view()
+                        .flex_row()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            view().flex_1().min_w(px(180.)).child(
+                                when(move || revealed.get(), secret_input)
+                                    .otherwise(move || secret_input().masked()),
                             ),
-                    ),
+                        )
+                        .child(
+                            button(ButtonVariant::Outline)
+                                .size(ButtonSize::Md)
+                                .test_id("overwrite-toggle-secret")
+                                .label(move || {
+                                    if revealed.get() {
+                                        t!("overwrite.bindings.hide_secret")
+                                    } else {
+                                        t!("overwrite.bindings.show_secret")
+                                    }
+                                })
+                                .on_press(move || revealed.set(!revealed.get())),
+                        )
+                        .child(
+                            button(ButtonVariant::Outline)
+                                .size(ButtonSize::Md)
+                                .test_id("overwrite-generate-secret")
+                                .label(|| t!("overwrite.bindings.generate_secret"))
+                                .on_press(move || {
+                                    revealed.set(false);
+                                    clash_secret.set(crate::storage_init::generate_clash_secret())
+                                }),
+                        ),
                 ),
         )
 }

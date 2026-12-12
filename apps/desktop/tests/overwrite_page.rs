@@ -417,3 +417,45 @@ fn recommended_dns_cards_scroll_between_region_and_footer() {
     app.wait_for_gone("id:overwrite-dns-presets-dialog", Duration::from_secs(3))
         .unwrap();
 }
+
+#[test]
+fn clash_secret_is_required_and_generation_only_changes_the_draft() {
+    let (dir, entries) = data_root();
+    let mut app = start_app(entries).0;
+    common::wait_ready(&mut app);
+    common::navigate(&mut app, "配置切片");
+    let saved = || {
+        lanpath_client::ClientConfig::load(dir.path())
+            .unwrap()
+            .clash_api_secret
+    };
+    let initial = saved();
+    assert_eq!(initial.len(), 32);
+    app.clear("id:overwrite-clash-api-secret").unwrap();
+    app.wait_for("Clash API 密钥不能为空").unwrap();
+    app.type_text("id:overwrite-clash-api-secret", "   ")
+        .unwrap();
+    let _ = app.press("id:overwrite-bindings-save");
+    assert!(saved() == initial);
+    app.press("id:overwrite-toggle-secret").unwrap();
+    app.wait_for("id:overwrite-toggle-secret >> text:隐藏")
+        .unwrap();
+    app.press("id:overwrite-generate-secret").unwrap();
+    app.wait_for("id:overwrite-toggle-secret >> text:显示")
+        .unwrap();
+    app.wait_for_gone("Clash API 密钥不能为空", Duration::from_secs(2))
+        .unwrap();
+    assert!(saved() == initial);
+    app.press("id:overwrite-bindings-save").unwrap();
+    app.wait_for_gone("id:overwrite-actions", Duration::from_secs(2))
+        .unwrap();
+    let generated = saved();
+    assert!(generated != initial && generated.len() == 32);
+    app.clear("id:overwrite-clash-api-secret").unwrap();
+    app.type_text("id:overwrite-clash-api-secret", "custom-test-secret")
+        .unwrap();
+    app.press("id:overwrite-bindings-save").unwrap();
+    app.wait_for_gone("id:overwrite-actions", Duration::from_secs(2))
+        .unwrap();
+    assert!(saved() == "custom-test-secret");
+}

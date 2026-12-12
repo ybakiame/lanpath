@@ -330,10 +330,10 @@ fn check_singbox_clash_api(
                 .get("secret")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
-            if secret != bindings.clash_api_secret {
+            if secret.trim().is_empty() || secret != bindings.clash_api_secret {
                 return Err(denied(
                     "experimental.clash_api.secret",
-                    "必须与已保存的 Clash API 密钥一致",
+                    "密钥不能为空，且必须与已保存的 Clash API 密钥一致",
                 ));
             }
             for field in ["external_ui", "external_ui_download_url"] {

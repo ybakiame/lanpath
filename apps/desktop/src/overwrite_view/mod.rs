@@ -253,6 +253,7 @@ fn actions(state: OverwriteState, general: Signal<bool>) -> impl IntoElement {
                             button(ButtonVariant::Primary)
                                 .size(ButtonSize::Md)
                                 .test_id("overwrite-bindings-save")
+                                .disabled(move || st.clash_api_secret.with(|v| v.trim().is_empty()))
                                 .label(|| t!("common.save"))
                                 .on_press(move || st.save_bindings())
                         },

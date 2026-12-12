@@ -522,6 +522,14 @@ async fn compose_applies_singbox_overwrite_slices_and_expands_nodes() {
     let value: serde_json::Value = serde_json::from_str(preview.content()).unwrap();
     assert_eq!(value["log"]["level"], "debug");
     assert_eq!(value["log"]["timestamp"], false);
+    let secret = ClientConfig::load(temporary.path())
+        .unwrap()
+        .clash_api_secret;
+    assert!(!secret.is_empty());
+    assert!(value["experimental"]["clash_api"]["secret"] == secret);
+    let displayed = composer.selected_preview().await.unwrap();
+    assert!(!displayed.content.contains(&secret));
+    assert!(displayed.content.contains("••••••••"));
     let proxy = value["outbounds"]
         .as_array()
         .unwrap()
