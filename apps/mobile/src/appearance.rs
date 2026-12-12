@@ -68,6 +68,25 @@ fn miniature(style: Look) -> AnyElement {
         .into_element()
 }
 
+// Account for page insets and card padding before sizing text-bearing controls.
+fn available_width() -> f32 {
+    (window().width.0 - 56.0) / font_scale().max(1.0)
+}
+
+pub(super) fn option_grid(count: u16) -> View {
+    view()
+        .grid()
+        .w_full()
+        .grid_cols(move || {
+            if available_width() < 96. * f32::from(count) {
+                1u16
+            } else {
+                count
+            }
+        })
+        .gap_2()
+}
+
 pub(super) fn choices(app: MobileState) -> AnyElement {
     let editing = signal(false);
     view()
@@ -75,156 +94,170 @@ pub(super) fn choices(app: MobileState) -> AnyElement {
         .gap_3()
         .child(text(|| t!("more.appearance.style_label")).font_weight(FontWeight::SEMIBOLD))
         .child(
-            view().flex_row().gap_2().children(
-                [
-                    (Look::Lanpath, "mobile-style-lanpath", "Lanpath"),
-                    (Look::Midnight, "mobile-style-midnight", "Midnight"),
-                    (Look::Minimal, "mobile-style-minimal", "Minimal"),
-                ]
-                .into_iter()
-                .map(move |(style, id, name)| {
-                    let active = move || app.prefs.get().style == style;
-                    button()
-                        .test_id(id)
-                        .selected(active)
-                        .on_press(move || {
-                            let mut p = app.prefs.get();
-                            p.style = style;
-                            app.update_prefs(p);
-                        })
-                        .flex_1()
-                        .flex_col()
-                        .items_center()
-                        .gap_1()
-                        .child(
-                            view()
-                                .w_full()
-                                .p(px(3.))
-                                .rounded(crate::theme::small_radius)
-                                .border(px(2.))
-                                .border_color(move || {
+            view()
+                .grid()
+                .w_full()
+                .grid_cols(|| if available_width() < 258. { 1u16 } else { 3 })
+                .gap_2()
+                .children(
+                    [
+                        (Look::Lanpath, "mobile-style-lanpath", "Lanpath"),
+                        (Look::Midnight, "mobile-style-midnight", "Midnight"),
+                        (Look::Minimal, "mobile-style-minimal", "Minimal"),
+                    ]
+                    .into_iter()
+                    .map(move |(style, id, name)| {
+                        let active = move || app.prefs.get().style == style;
+                        button()
+                            .test_id(id)
+                            .selected(active)
+                            .on_press(move || {
+                                let mut p = app.prefs.get();
+                                p.style = style;
+                                app.update_prefs(p);
+                            })
+                            .w_full()
+                            .flex_col()
+                            .items_center()
+                            .gap_1()
+                            .child(
+                                view()
+                                    .w_full()
+                                    .p(px(3.))
+                                    .rounded(crate::theme::small_radius)
+                                    .border(px(2.))
+                                    .border_color(move || {
+                                        if active() {
+                                            theme().primary
+                                        } else {
+                                            theme().border
+                                        }
+                                    })
+                                    .child(miniature(style)),
+                            )
+                            .child(
+                                text(move || {
                                     if active() {
-                                        theme().primary
+                                        format!("✓ {name}")
                                     } else {
-                                        theme().border
+                                        name.to_owned()
                                     }
                                 })
-                                .child(miniature(style)),
-                        )
-                        .child(
-                            text(move || {
-                                if active() {
-                                    format!("✓ {name}")
-                                } else {
-                                    name.to_owned()
-                                }
-                            })
-                            .text_size(px(12.))
-                            .text_color(move || theme().foreground),
-                        )
-                }),
-            ),
+                                .text_size(px(12.))
+                                .text_color(move || theme().foreground),
+                            )
+                    }),
+                ),
         )
         .child(view().h(px(1.)).bg(move || theme().border))
         .child(text(|| t!("more.appearance.theme_label")).font_weight(FontWeight::SEMIBOLD))
         .child(
-            view().flex_row().children(
-                [
-                    (None, "mobile-theme-auto", "more.appearance.auto_short"),
-                    (
-                        Some(ThemeId::Lanpath),
-                        "mobile-theme-lanpath",
-                        "more.appearance.theme_lanpath",
-                    ),
-                    (
-                        Some(ThemeId::Ocean),
-                        "mobile-theme-ocean",
-                        "more.appearance.theme_ocean",
-                    ),
-                    (
-                        Some(ThemeId::Teal),
-                        "mobile-theme-teal",
-                        "more.appearance.theme_teal",
-                    ),
-                    (
-                        Some(ThemeId::Custom),
-                        "mobile-theme-custom",
-                        "more.appearance.custom",
-                    ),
-                ]
-                .into_iter()
-                .map(move |(choice, id, key)| {
-                    let active = move || app.prefs.get().theme == choice;
-                    let swatch = computed(move || {
-                        let prefs = app.prefs.get();
-                        let tokens = seeded_tokens(
-                            prefs.style,
-                            choice,
-                            CustomPalette::deserialize(&prefs.custom_theme),
-                        );
-                        ["primary", "primary-foreground"]
-                            .map(|k| tokens.color(k).unwrap_or(AdaptiveColor::TRANSPARENT))
-                    });
-                    button()
-                        .test_id(id)
-                        .selected(active)
-                        .on_press(move || {
-                            if choice == Some(ThemeId::Custom) {
-                                editing.set(true);
-                                return;
-                            }
-                            editing.set(false);
-                            let mut prefs = app.prefs.get();
-                            prefs.theme = choice;
-                            app.update_prefs(prefs);
-                        })
-                        .flex_1()
-                        .flex_col()
-                        .items_center()
-                        .gap_1()
-                        .min_h(px(52.))
-                        .child(
-                            view()
-                                .size(px(34.))
-                                .rounded_full()
-                                .p(px(2.))
-                                .border(px(2.))
-                                .border_color(move || {
-                                    if active() {
-                                        theme().primary
-                                    } else {
-                                        theme().card
-                                    }
-                                })
-                                .child(
-                                    view()
-                                        .flex_1()
-                                        .w_full()
-                                        .rounded_full()
-                                        .bg(move || swatch.get()[0])
-                                        .items_center()
-                                        .justify_center()
-                                        .child(
-                                            text(move || {
-                                                if active() {
-                                                    "✓"
-                                                } else if choice == Some(ThemeId::Custom) {
-                                                    "+"
-                                                } else {
-                                                    ""
-                                                }
-                                            })
-                                            .text_color(move || swatch.get()[1]),
-                                        ),
-                                ),
-                        )
-                        .child(
-                            text(move || t!(key))
-                                .text_size(px(12.))
-                                .text_color(move || theme().foreground),
-                        )
-                }),
-            ),
+            view()
+                .grid()
+                .w_full()
+                .grid_cols(|| match available_width() {
+                    w if w >= 306. => 5u16,
+                    w if w >= 198. => 3,
+                    _ => 2,
+                })
+                .gap_1()
+                .children(
+                    [
+                        (None, "mobile-theme-auto", "more.appearance.auto_short"),
+                        (
+                            Some(ThemeId::Lanpath),
+                            "mobile-theme-lanpath",
+                            "more.appearance.theme_lanpath",
+                        ),
+                        (
+                            Some(ThemeId::Ocean),
+                            "mobile-theme-ocean",
+                            "more.appearance.theme_ocean",
+                        ),
+                        (
+                            Some(ThemeId::Teal),
+                            "mobile-theme-teal",
+                            "more.appearance.theme_teal",
+                        ),
+                        (
+                            Some(ThemeId::Custom),
+                            "mobile-theme-custom",
+                            "more.appearance.custom",
+                        ),
+                    ]
+                    .into_iter()
+                    .map(move |(choice, id, key)| {
+                        let active = move || app.prefs.get().theme == choice;
+                        let swatch = computed(move || {
+                            let prefs = app.prefs.get();
+                            let tokens = seeded_tokens(
+                                prefs.style,
+                                choice,
+                                CustomPalette::deserialize(&prefs.custom_theme),
+                            );
+                            ["primary", "primary-foreground"]
+                                .map(|k| tokens.color(k).unwrap_or(AdaptiveColor::TRANSPARENT))
+                        });
+                        button()
+                            .test_id(id)
+                            .selected(active)
+                            .on_press(move || {
+                                if choice == Some(ThemeId::Custom) {
+                                    editing.set(true);
+                                    return;
+                                }
+                                editing.set(false);
+                                let mut prefs = app.prefs.get();
+                                prefs.theme = choice;
+                                app.update_prefs(prefs);
+                            })
+                            .w_full()
+                            .flex_col()
+                            .items_center()
+                            .gap_1()
+                            .min_h(px(52.))
+                            .child(
+                                view()
+                                    .size(px(34.))
+                                    .rounded_full()
+                                    .p(px(2.))
+                                    .border(px(2.))
+                                    .border_color(move || {
+                                        if active() {
+                                            theme().primary
+                                        } else {
+                                            theme().card
+                                        }
+                                    })
+                                    .child(
+                                        view()
+                                            .flex_1()
+                                            .w_full()
+                                            .rounded_full()
+                                            .bg(move || swatch.get()[0])
+                                            .items_center()
+                                            .justify_center()
+                                            .child(
+                                                text(move || {
+                                                    if active() {
+                                                        "✓"
+                                                    } else if choice == Some(ThemeId::Custom) {
+                                                        "+"
+                                                    } else {
+                                                        ""
+                                                    }
+                                                })
+                                                .text_color(move || swatch.get()[1]),
+                                            ),
+                                    ),
+                            )
+                            .child(
+                                text(move || t!(key))
+                                    .text_size(px(12.))
+                                    .text_color(move || theme().foreground),
+                            )
+                    }),
+                ),
         )
         .child(when(move || editing.get(), move || editor(app, editing)))
         .child(view().h(px(1.)).bg(move || theme().border))
@@ -317,39 +350,47 @@ fn editor(app: MobileState, editing: Signal<bool>) -> AnyElement {
             .zip(fields)
             .map(|((id, key), field)| {
                 view()
-                    .flex_row()
+                    .grid()
+                    .w_full()
+                    .grid_cols(|| if available_width() < 248. { 1u16 } else { 2 })
                     .gap_2()
                     .items_center()
                     .child(
                         view()
-                            .size(px(20.))
-                            .rounded_full()
-                            .border(px(1.))
-                            .border_color(move || theme().input)
-                            .bg(move || {
-                                field_color(field)
-                                    .map(|c| {
-                                        let color = crate::theme::to_nsh(c);
-                                        AdaptiveColor {
-                                            light: color,
-                                            dark: color,
-                                        }
-                                    })
-                                    .unwrap_or(theme().card)
-                            })
+                            .flex_row()
+                            .gap_2()
                             .items_center()
-                            .justify_center()
-                            .child(when(
-                                move || field_color(field).is_none(),
-                                || text("!").text_color(move || theme().destructive),
-                            )),
+                            .child(
+                                view()
+                                    .size(px(20.))
+                                    .rounded_full()
+                                    .border(px(1.))
+                                    .border_color(move || theme().input)
+                                    .bg(move || {
+                                        field_color(field)
+                                            .map(|c| {
+                                                let color = crate::theme::to_nsh(c);
+                                                AdaptiveColor {
+                                                    light: color,
+                                                    dark: color,
+                                                }
+                                            })
+                                            .unwrap_or(theme().card)
+                                    })
+                                    .items_center()
+                                    .justify_center()
+                                    .child(when(
+                                        move || field_color(field).is_none(),
+                                        || text("!").text_color(move || theme().destructive),
+                                    )),
+                            )
+                            .child(
+                                text(move || t!(key))
+                                    .flex_1()
+                                    .text_color(move || theme().foreground),
+                            ),
                     )
-                    .child(
-                        text(move || t!(key))
-                            .flex_1()
-                            .text_color(move || theme().foreground),
-                    )
-                    .child(view().flex_1().child(text_field(
+                    .child(view().w_full().child(text_field(
                         id,
                         field,
                         || "#RRGGBB".to_owned(),

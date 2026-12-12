@@ -401,6 +401,33 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     assert_eq!(saved()["theme"], "ocean");
     app.type_text("id:mobile-custom-primary", "#aa3377")
         .unwrap();
+    app.set_viewport(Size::new(Points(320.), Points(700.)))
+        .unwrap();
+    app.set_environment("large text", |env| env.font_scale = 1.5)
+        .unwrap();
+    app.press("id:mobile-lang-en").unwrap();
+    app.wait_for("Appearance & Language").unwrap();
+    let nodes = app.screen().layout_nodes();
+    let bounds = |id: &str| {
+        nodes
+            .iter()
+            .find(|n| n.test_id.as_deref() == Some(id))
+            .unwrap()
+            .bounds
+    };
+    assert!(bounds("mobile-theme-custom").origin.y.0 > bounds("mobile-theme-auto").origin.y.0);
+    assert!(bounds("mobile-style-midnight").origin.y.0 > bounds("mobile-style-lanpath").origin.y.0);
+    assert!(bounds("mobile-custom-primary").size.width.0 > 190.);
+    assert!(bounds("mobile-mode-light").origin.y.0 > bounds("mobile-mode-system").origin.y.0);
+    assert!(bounds("mobile-lang-en").origin.y.0 > bounds("mobile-lang-zh").origin.y.0);
+    assert_eq!(
+        app.screen().input_text("id:mobile-custom-primary").unwrap(),
+        Some("#aa3377")
+    );
+    app.set_environment("normal text", |env| env.font_scale = 1.)
+        .unwrap();
+    app.set_viewport(Size::new(Points(412.), Points(915.)))
+        .unwrap();
     app.press("id:mobile-custom-apply").unwrap();
     assert!(
         saved()["custom_theme"]
@@ -421,7 +448,6 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
             .unwrap()
             .starts_with("#aa3377,")
     );
-    app.press("id:mobile-lang-en").unwrap();
     app.wait_for_within("Appearance & Language", Duration::from_secs(5))
         .unwrap();
     // 二级页自动收起底部导航栏，返回「更多」列表后恢复显示，并验证英文关于页 slogan。

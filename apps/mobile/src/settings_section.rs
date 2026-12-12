@@ -35,10 +35,8 @@ fn appearance_card(app: MobileState) -> impl IntoElement {
                 .text_color(move || theme().muted_foreground),
         )
         .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(segment_chip(
+            crate::appearance::option_grid(3)
+                .child(view().w_full().child(segment_chip(
                     "mobile-mode-system",
                     move || app.prefs.get().mode == AppearanceMode::System,
                     || t!("more.appearance.mode_system"),
@@ -48,7 +46,7 @@ fn appearance_card(app: MobileState) -> impl IntoElement {
                         app.update_prefs(p);
                     },
                 )))
-                .child(view().flex_1().child(segment_chip(
+                .child(view().w_full().child(segment_chip(
                     "mobile-mode-light",
                     move || app.prefs.get().mode == AppearanceMode::Light,
                     || t!("more.appearance.mode_light"),
@@ -58,7 +56,7 @@ fn appearance_card(app: MobileState) -> impl IntoElement {
                         app.update_prefs(p);
                     },
                 )))
-                .child(view().flex_1().child(segment_chip(
+                .child(view().w_full().child(segment_chip(
                     "mobile-mode-dark",
                     move || app.prefs.get().mode == AppearanceMode::Dark,
                     || t!("more.appearance.mode_dark"),
@@ -75,10 +73,8 @@ fn appearance_card(app: MobileState) -> impl IntoElement {
                 .text_color(move || theme().muted_foreground),
         )
         .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(segment_chip(
+            crate::appearance::option_grid(2)
+                .child(view().w_full().child(segment_chip(
                     "mobile-lang-zh",
                     move || app.prefs.get().language == AppLanguage::ZhCn,
                     || t!("more.appearance.lang_zh"),
@@ -88,7 +84,7 @@ fn appearance_card(app: MobileState) -> impl IntoElement {
                         app.update_prefs(p);
                     },
                 )))
-                .child(view().flex_1().child(segment_chip(
+                .child(view().w_full().child(segment_chip(
                     "mobile-lang-en",
                     move || app.prefs.get().language == AppLanguage::En,
                     || t!("more.appearance.lang_en"),
@@ -141,22 +137,20 @@ fn request_settings_card(app: MobileState, gh_prefix_input: Signal<String>) -> i
                 .text_color(move || theme().muted_foreground),
         )
         .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(segment_chip(
+            crate::appearance::option_grid(3)
+                .child(view().w_full().child(segment_chip(
                     "mobile-req-proxy-system",
                     move || app.request_proxy_mode.get() == RequestProxyMode::System,
                     || t!("more.settings.proxy_system"),
                     move || app.set_request_proxy_mode(RequestProxyMode::System),
                 )))
-                .child(view().flex_1().child(segment_chip(
+                .child(view().w_full().child(segment_chip(
                     "mobile-req-proxy-none",
                     move || app.request_proxy_mode.get() == RequestProxyMode::None,
                     || t!("more.settings.proxy_none"),
                     move || app.set_request_proxy_mode(RequestProxyMode::None),
                 )))
-                .child(view().flex_1().child(segment_chip(
+                .child(view().w_full().child(segment_chip(
                     "mobile-req-proxy-core",
                     move || app.request_proxy_mode.get() == RequestProxyMode::Core,
                     || t!("more.settings.proxy_core"),
