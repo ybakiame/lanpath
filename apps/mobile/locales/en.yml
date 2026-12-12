@@ -89,6 +89,7 @@ proxies:
     rule: "Rule"
     global: "Global"
     direct: "Direct"
+  test_one: "Test"
   test_group: "Test Group"
   testing: "Testing…"
   pick_fastest: "Fastest"

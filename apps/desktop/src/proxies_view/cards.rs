@@ -239,7 +239,12 @@ fn node_member_card(
     view()
         .w(px(236.0))
         .p_3()
-        .rounded(move || theme().radius)
+        .rounded(move || {
+            theme()
+                .number("radius-lg")
+                .map(px)
+                .unwrap_or(theme().radius)
+        })
         .border(px(1.5))
         .border_color(move || {
             if is_selected.get() {
@@ -249,11 +254,12 @@ fn node_member_card(
             }
         })
         .bg(move || {
-            if is_selected.get() {
-                theme().primary.opacity(0.08)
-            } else {
-                theme().card
-            }
+            crate::ui::cards::inventory_bg(crate::ui::prefs().style.get(), is_selected.get())
+        })
+        .role(AccessibilityRole::Group)
+        .accessibility_state(move || AccessibilityState {
+            selected: is_selected.get(),
+            ..Default::default()
         })
         .flex_col()
         .gap_2()
@@ -267,8 +273,8 @@ fn node_member_card(
                     text(member_name)
                         .flex_1()
                         .min_w(px(0.0))
-                        .text_size(px(13.0))
-                        .font_weight(FontWeight::MEDIUM)
+                        .text_size(px(14.0))
+                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(move || theme().foreground)
                         .truncate(),
                 )
@@ -283,6 +289,7 @@ fn node_member_card(
                 .items_center()
                 .justify_between()
                 .gap_2()
+                .flex_wrap()
                 .child(
                     view()
                         .flex_row()
@@ -345,19 +352,31 @@ fn latency_pill(delay: Memo<Option<DelayCell>>) -> AnyElement {
         Some(DelayCell::Timeout) => t!("proxies.timeout"),
         None => "—".to_owned(),
     };
-    text(label)
-        .text_size(px(11.5))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(move || match delay.get() {
-            Some(DelayCell::Measured(ms)) if ms < 150 => {
-                theme().color("success").unwrap_or(theme().primary)
-            }
-            Some(DelayCell::Measured(ms)) if ms < 350 => {
-                theme().color("warning").unwrap_or(theme().foreground)
-            }
-            Some(DelayCell::Measured(_)) | Some(DelayCell::Timeout) => theme().destructive,
-            _ => theme().muted_foreground,
-        })
+    let tone = move || match delay.get() {
+        Some(DelayCell::Measured(ms)) if ms < 150 => {
+            theme().color("success").unwrap_or(theme().primary)
+        }
+        Some(DelayCell::Measured(ms)) if ms < 350 => {
+            theme().color("warning").unwrap_or(theme().foreground)
+        }
+        Some(DelayCell::Measured(_)) | Some(DelayCell::Timeout) => theme().destructive,
+        Some(DelayCell::Testing) => theme().primary,
+        None => theme().muted_foreground,
+    };
+    view()
+        .flex_row()
+        .items_center()
+        .gap_1()
+        .child(when(
+            move || delay.get().is_some(),
+            move || view().size(px(7.0)).rounded_full().bg(tone),
+        ))
+        .child(
+            text(label)
+                .text_size(px(13.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(move || theme().foreground),
+        )
         .into_element()
 }
 

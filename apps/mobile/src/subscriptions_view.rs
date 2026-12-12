@@ -236,6 +236,7 @@ fn subscription_card(
     let name_for_del = row.name.clone();
 
     card()
+        .bg(move || crate::ui::inventory_bg(app.prefs.get().style, row_sig.get().is_active))
         .border_color(move || {
             if row_sig.get().is_active {
                 theme().primary

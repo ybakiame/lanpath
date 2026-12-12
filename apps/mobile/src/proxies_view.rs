@@ -1,5 +1,5 @@
 //! 策略与节点页：高密度产品化布局——顶栏纯图标工具条（搜索/测速/选最快/排序/刷新）、
-//! 紧凑模式条、横向分组胶囊与 2 列节点卡片网格。
+//! 紧凑模式条、横向分组胶囊与 自适应节点网格。
 
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
@@ -209,7 +209,12 @@ fn group_bar(page: ProxiesPageState) -> impl IntoElement {
         )))
 }
 
+fn node_columns(width: f32, scale: f32) -> usize {
+    if width < 360.0 || scale > 1.2 { 1 } else { 2 }
+}
+
 fn nodes_grid(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
+    let columns = move || node_columns(window().width.0, font_scale());
     let rows = move || {
         let members = proxies_service::filter_and_sort_members(
             &page.groups.get(),
@@ -219,7 +224,7 @@ fn nodes_grid(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
             &page.delays.get(),
         );
         members
-            .chunks(2)
+            .chunks(columns())
             .map(|pair| (pair[0].clone(), pair.get(1).cloned()))
             .collect::<Vec<_>>()
     };
@@ -256,7 +261,7 @@ fn nodes_grid(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
                     .child(node_tile(app, page, left));
                 row_el = match right {
                     Some(item) => row_el.child(node_tile(app, page, item)),
-                    None => row_el.child(view().flex_1()),
+                    None => row_el.child(when(move || columns() == 2, || view().flex_1())),
                 };
                 row_el
             },
@@ -280,27 +285,31 @@ fn node_tile(
         .min_w(px(0.0))
         .flex_col()
         .justify_between()
-        .gap(px(8.0))
-        .p(px(11.0))
-        .rounded(px(14.0))
-        .bg(move || {
-            if selected {
-                theme().primary.opacity(0.14_f32)
-            } else {
-                theme().card
-            }
+        .px(px(12.0))
+        .rounded(move || {
+            theme()
+                .number("radius-lg")
+                .map(px)
+                .unwrap_or(theme().radius)
         })
+        .role(AccessibilityRole::Group)
+        .accessibility_state(move || AccessibilityState {
+            selected,
+            ..Default::default()
+        })
+        .bg(move || crate::ui::inventory_bg(app.prefs.get().style, selected))
         .border(px(1.0))
         .border_color(move || {
             if selected {
-                theme().primary.opacity(0.65_f32)
+                theme().primary
             } else {
-                theme().border.opacity(0.28_f32)
+                theme().border
             }
         })
         .child(
             button()
                 .w_full()
+                .min_h(px(48.0))
                 .flex_row()
                 .items_center()
                 .gap(px(6.0))
@@ -312,11 +321,11 @@ fn node_tile(
                 .child(when(
                     move || selected,
                     || {
-                        view()
-                            .size(px(7.0))
-                            .flex_none()
-                            .rounded_full()
-                            .bg(move || theme().primary)
+                        crate::ui_motion::vector_icon(
+                            crate::ui_motion::ICON_CHECK_CIRCLE,
+                            16.0,
+                            move || theme().primary,
+                        )
                     },
                 ))
                 .child(
@@ -342,14 +351,25 @@ fn node_tile(
         .child(
             view().flex_row().items_center().justify_end().child(
                 button()
-                    .min_h(px(28.0))
+                    .min_h(px(48.0))
+                    .w_full()
+                    .flex_row()
+                    .items_center()
+                    .justify_end()
                     .on_press(move || {
                         test_single_node(app, page, node_test.clone());
                     })
                     .child(delay_pill(move || {
-                        page.delays.get().get(&node_delay).copied()
+                        page.delays.with(|map| map.get(&node_delay).copied())
                     })),
             ),
         )
         .into_element()
+}
+
+#[test]
+fn narrow_windows_and_large_text_give_nodes_the_full_row() {
+    assert_eq!(node_columns(359.0, 1.0), 1);
+    assert_eq!(node_columns(360.0, 1.0), 2);
+    assert_eq!(node_columns(412.0, 1.3), 1);
 }

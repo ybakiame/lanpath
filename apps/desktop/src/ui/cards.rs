@@ -3,6 +3,15 @@ use nsh_base::theme;
 use nsh_core::prelude::*;
 use std::rc::Rc;
 
+pub(crate) fn inventory_bg(style: lanpath_theme::Style, selected: bool) -> AdaptiveColor {
+    use lanpath_theme::Style;
+    match (selected, style) {
+        (true, Style::Lanpath) => theme().primary.opacity(0.10),
+        (true, Style::Midnight) => theme().accent,
+        _ => theme().card,
+    }
+}
+
 pub fn selection_card(
     enabled: impl Fn() -> bool + 'static,
     selected: impl Fn() -> bool + 'static,

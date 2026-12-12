@@ -107,6 +107,15 @@ pub fn card() -> View {
         .border_color(move || theme().border.opacity(0.30_f32))
 }
 
+pub(crate) fn inventory_bg(style: lanpath_theme::Style, selected: bool) -> AdaptiveColor {
+    use lanpath_theme::Style;
+    match (selected, style) {
+        (true, Style::Lanpath) => theme().primary.opacity(0.10),
+        (true, Style::Midnight) => theme().accent,
+        _ => theme().card,
+    }
+}
+
 /// 状态胶囊徽章。
 pub fn pill(tone: Tone, label: impl Fn() -> String + 'static) -> AnyElement {
     let bg = move || match tone {
@@ -145,13 +154,13 @@ pub fn pill(tone: Tone, label: impl Fn() -> String + 'static) -> AnyElement {
         .into_element()
 }
 
-/// 按延迟区间着色的节点延迟徽章（<150ms 绿 / ≤450ms 琥珀 / >450ms 或超时红 / 未测灰）。
+/// 按延迟区间着色的节点延迟徽章（<150ms 绿 / <350ms 琥珀 / ≥350ms 或超时红 / 未测灰）。
 pub fn delay_pill(delay: impl Fn() -> Option<Option<u16>> + Clone + 'static) -> AnyElement {
     let d_bg = delay.clone();
     let d_fg = delay.clone();
     let bg = move || match d_bg() {
         Some(Some(ms)) if ms < 150 => theme().color("success").unwrap_or(theme().primary),
-        Some(Some(ms)) if ms <= 450 => theme().color("warning").unwrap_or(theme().secondary),
+        Some(Some(ms)) if ms < 350 => theme().color("warning").unwrap_or(theme().secondary),
         Some(_) => theme().destructive,
         None => theme().secondary,
     };
@@ -159,7 +168,7 @@ pub fn delay_pill(delay: impl Fn() -> Option<Option<u16>> + Clone + 'static) -> 
         Some(Some(ms)) if ms < 150 => theme()
             .color("success-foreground")
             .unwrap_or(theme().primary_foreground),
-        Some(Some(ms)) if ms <= 450 => theme()
+        Some(Some(ms)) if ms < 350 => theme()
             .color("warning-foreground")
             .unwrap_or(theme().foreground),
         Some(_) => theme()
@@ -172,13 +181,18 @@ pub fn delay_pill(delay: impl Fn() -> Option<Option<u16>> + Clone + 'static) -> 
         .items_center()
         .px(px(10.0))
         .py(px(4.0))
-        .rounded_full()
+        .rounded(move || {
+            theme()
+                .number("radius-sm")
+                .map(px)
+                .unwrap_or(theme().radius)
+        })
         .bg(bg)
         .child(
             text(move || match delay() {
                 Some(Some(ms)) => format!("{ms} ms"),
                 Some(None) => t!("proxies.timeout"),
-                None => "—".into(),
+                None => t!("proxies.test_one"),
             })
             .text_size(px(12.5))
             .font_weight(FontWeight::MEDIUM)

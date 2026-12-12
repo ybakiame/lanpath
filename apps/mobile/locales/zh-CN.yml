@@ -89,6 +89,7 @@ proxies:
     rule: "规则"
     global: "全局"
     direct: "直连"
+  test_one: "测速"
   test_group: "测速本组"
   testing: "测速中…"
   pick_fastest: "选最快"

@@ -6,6 +6,7 @@ use nsh_base::{menu, menu_item, theme};
 use nsh_core::prelude::*;
 use uuid::Uuid;
 
+use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::overlay::confirm_dialog;
 
 use super::{SubscriptionPageState, spawn_refresh};
@@ -113,6 +114,22 @@ fn subscription_row(
         move || enabled.get().enabled,
         move || selected.get() == Some(id),
     )
+    .rounded(move || {
+        theme()
+            .number("radius-lg")
+            .map(px)
+            .unwrap_or(theme().radius)
+    })
+    .bg(move || {
+        crate::ui::cards::inventory_bg(crate::ui::prefs().style.get(), selected.get() == Some(id))
+    })
+    .border_color(move || {
+        if selected.get() == Some(id) {
+            theme().primary
+        } else {
+            theme().border
+        }
+    })
     .test_id(&row_test_id)
     .optional_label(move || Some(item.get().name.into()))
     .flex_col()
@@ -120,7 +137,7 @@ fn subscription_row(
     .gap_2()
     .p(px(12.0))
     .child(
-        // Quick settings 顶部行：左侧状态联动圆形图标徽章，右侧原生开关。
+        // Quick settings 顶部行：左侧状态图标，右侧原生开关。
         view()
             .flex_row()
             .items_center()
@@ -130,53 +147,44 @@ fn subscription_row(
                 view()
                     .size(px(32.0))
                     .flex_none()
-                    .rounded_full()
+                    .rounded(move || theme().radius)
                     .items_center()
                     .justify_center()
                     .bg(move || {
-                        if item.get().enabled {
+                        if icon_active.get() == Some(id) {
                             theme().primary
                         } else {
                             theme().muted
                         }
                     })
-                    .text_color(move || {
-                        if item.get().enabled {
-                            theme().primary_foreground
-                        } else {
-                            theme().muted_foreground
-                        }
-                    })
-                    .child(when(
-                        move || item.get().enabled,
-                        move || {
-                            let is_active = icon_active.get() == Some(id);
-                            crate::ui::icon::icon_sized(
-                                if is_active {
-                                    crate::ui::icon::Icon::Check
-                                } else {
-                                    crate::ui::icon::Icon::Subscription
-                                },
-                                crate::ui::icon::Tone::OnPrimary,
-                                15.0,
+                    .child(
+                        when(
+                            move || icon_active.get() == Some(id),
+                            || icon_sized(Icon::Check, Tone::OnPrimary, 16.0),
+                        )
+                        .otherwise(move || {
+                            when(
+                                move || item.get().enabled,
+                                || icon_sized(Icon::Subscription, Tone::Primary, 16.0),
                             )
-                        },
-                    ))
-                    .child(when(
-                        move || !item.get().enabled,
-                        || {
-                            crate::ui::icon::icon_sized(
-                                crate::ui::icon::Icon::Subscription,
-                                crate::ui::icon::Tone::Muted,
-                                15.0,
-                            )
-                        },
-                    )),
+                            .otherwise(|| icon_sized(Icon::Subscription, Tone::Muted, 16.0))
+                        }),
+                    ),
             )
+            .child(view().flex_1().min_w(px(0.0)).child(when(
+                move || active_state.active.get() == Some(id),
+                || {
+                    text(|| t!("subscription.active_mark"))
+                        .text_size(px(12.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(move || theme().primary)
+                        .truncate()
+                },
+            )))
             .child(enabled_switch(switch_state, item)),
     )
     .child(
-        // Quick settings 主体信息：名称 + 当前生效/刷新标记 + 节点与格式摘要。
+        // Quick settings 主体信息：名称 + 刷新标记 + 节点与格式摘要。
         view()
             .flex_1()
             .min_h(px(0.0))
@@ -201,18 +209,6 @@ fn subscription_row(
                             text(move || t!("subscription.refreshing"))
                                 .text_size(px(11.0))
                                 .text_color(move || theme().muted_foreground)
-                        },
-                    ))
-                    .child(when(
-                        move || {
-                            active_state.active.get() == Some(id)
-                                && !refresh_status_state.refreshing.get().contains(&id)
-                        },
-                        || {
-                            text(|| t!("subscription.active_mark"))
-                                .text_size(px(11.0))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(move || theme().primary)
                         },
                     )),
             )
@@ -400,7 +396,12 @@ fn compact_action(label: impl Fn() -> String + 'static) -> nsh_base::ButtonEleme
         .px(px(6.0))
         .py(px(3.0))
         .min_h(px(24.0))
-        .rounded(px(6.0))
+        .rounded(move || {
+            theme()
+                .number("radius-sm")
+                .map(px)
+                .unwrap_or(theme().radius)
+        })
         .cursor(Cursor::Default)
         .text_color(move || theme().muted_foreground)
         .hover(|s| {
