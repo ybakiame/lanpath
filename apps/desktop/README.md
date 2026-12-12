@@ -61,7 +61,7 @@ $env:LANPATH_DATA_DIR = 'D:\LanpathData'
 - **规则集与分组**：受管规则集支持远程 URL（ETag / SHA-256 条件更新）与手动 JSON 规则集，并提供精选社区市场（含按需自选的 `geosite-private` / `geoip-private` 等，不强制内置）；支持将多个规则集聚合成应用内 `@分组`，可从「规则集」页与「规则」页随时呼出共用右侧抽屉进行管理，并在配置合成时自动展开、按引用注入本地规则集。
 - **规则与诊断**：支持 `domain`、`suffix`、`keyword`、`cidr`、`process`、`port`、`ruleset` 七类匹配，提供快速表单（含 `@分组`/规则集快捷点选）、批量简写、筛选、启停与排序；诊断页支持系统 DNS、直连 TCP、已保存 DNS 上游与本地端口探测。
   - Direct（直连）、Proxy（代理）、Block（拦截）各绑定一个本地 JSON 规则集。快速添加、批量输入和连接页一键添加都会按出口归集并去重。规则集引用和自定义出口仍单独排序。清空条件会保留文件、顺序和启停状态。
-  - 从「规则 → 内置规则集」或「规则集 → 编辑」管理条件，例如 `domain example.com` 精确匹配，`suffix example.com` 包含子域名。规则集文件位于 `rulesets/files/lanpath-{direct,proxy,block}.json`，由应用管理，随备份保存。合成配置时按选中核心调整源格式版本。
+  - 在「规则集」列表顶部找到 Direct、Proxy、Block，点击对应行的「编辑」管理条件，也可从「规则」页对应行编辑，例如 `domain example.com` 精确匹配，`suffix example.com` 包含子域名。规则集文件位于 `rulesets/files/lanpath-{direct,proxy,block}.json`，由应用管理，随备份保存。合成配置时按选中核心调整源格式版本。
   - 规则模式下，建议将例外域名放在「规则」，通用分流放在「配置切片 → 路由」。自定义规则优先，重复或被覆盖的规则可在诊断中核对。DNS 上游在「配置切片 → DNS」单独配置，路由直连不保证 DNS 查询也直连。
   - 在「诊断」输入域名并点击「检查本地规则」，可查看已保存的匹配顺序、DNS 上游、预计出口和最近一条同域名活动连接。检查会用已选择的 sing-box 离线匹配本地规则集。进程、解析后的 IP、脚本修改及未重启的设置都可能影响实际结果。
 - **覆写脚本**：本地 TypeScript 编辑器，带语法高亮、行号、撤销、括号缩进与常用字段补全，新建以 `function main(config) { return config; }` 起步。

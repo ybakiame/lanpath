@@ -42,6 +42,10 @@ pub(super) struct State {
 
 impl State {
     fn new(seed: String) -> Self {
+        let rs_snapshot = RuleSetsService::open()
+            .ok()
+            .and_then(|s| s.list_snapshot().ok())
+            .unwrap_or_default();
         let service = Rules::open();
         let (rules, error) = match &service {
             Ok(service) => match service.load() {
@@ -50,10 +54,6 @@ impl State {
             },
             Err(error) => (vec![], Some(error.to_string())),
         };
-        let rs_snapshot = RuleSetsService::open()
-            .ok()
-            .and_then(|s| s.list_snapshot().ok())
-            .unwrap_or_default();
         let outbound_tags = crate::singbox_overwrite::SingboxOverwriteService::open()
             .map(|s| s.load_outbound_tags())
             .unwrap_or_default();

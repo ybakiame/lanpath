@@ -192,11 +192,7 @@ impl ConfigComposer {
             lanpath_client::rulesets::RuleSetStore::new(self.root.path().to_path_buf());
         let (rules, mut manifest) = {
             let _guard = self.root.business_guard();
-            crate::rules::builtins::initialize(self.root.path())?;
-            (
-                lanpath_client::rules::load_rules(self.root.path())?,
-                ruleset_store.load_manifest()?,
-            )
+            crate::rules::builtins::initialize(self.root.path())?
         };
         crate::rules::apply_singbox_rules(&mut value, &rules);
         crate::rules::normalize_singbox_ports(&mut value);

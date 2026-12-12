@@ -47,6 +47,13 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
 
     common::navigate(&mut app, "规则集");
     app.wait_for("id:rulesets-add").unwrap();
+    for id in [
+        "ruleset-edit-lanpath-direct",
+        "ruleset-edit-lanpath-proxy",
+        "ruleset-edit-lanpath-block",
+    ] {
+        assert!(app.screen().matches(&format!("id:{id}")).unwrap());
+    }
 
     common::assert_action_height(
         &app,

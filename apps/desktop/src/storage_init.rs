@@ -58,8 +58,13 @@ pub(crate) fn initialize(root: &Path) -> LanpathResult<()> {
     }
     lanpath_client::singbox_overwrite::SingboxOverwriteStore::new(root.to_path_buf())
         .ensure_initialized()?;
-    if !root.join(lanpath_client::rules::RULES_FILE).exists() {
-        crate::rules::builtins::initialize(root)?;
+    // 损坏的用户规则交由规则页报告，不覆盖文件或阻止打开其他页面。
+    match crate::rules::builtins::initialize(root) {
+        Ok(_) => (),
+        Err(lanpath_common::LanpathError::Config(error)) => {
+            tracing::warn!("规则初始化失败：{error}")
+        }
+        Err(error) => return Err(error),
     }
     Ok(())
 }

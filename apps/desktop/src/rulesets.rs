@@ -58,7 +58,11 @@ impl RuleSetsService {
     pub(crate) fn list_snapshot(&self) -> LanpathResult<RuleSetsSnapshot> {
         let _guard = self.root.business_guard();
         let store = self.store();
-        let manifest = store.load_manifest()?;
+        let manifest = if self.root.is_restore_pending() {
+            store.load_manifest()?
+        } else {
+            crate::rules::builtins::initialize(self.root.path())?.1
+        };
         Ok(to_snapshot(&store, manifest))
     }
 
@@ -288,7 +292,10 @@ impl RuleSetsService {
     }
 }
 
-fn to_snapshot(store: &RuleSetStore, manifest: RuleSetManifest) -> RuleSetsSnapshot {
+fn to_snapshot(store: &RuleSetStore, mut manifest: RuleSetManifest) -> RuleSetsSnapshot {
+    manifest
+        .items
+        .sort_by_key(|e| crate::rules::builtins::index(&e.id).unwrap_or(usize::MAX));
     let items = manifest
         .items
         .into_iter()

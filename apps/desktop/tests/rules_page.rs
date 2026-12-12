@@ -126,7 +126,8 @@ fn builtin_lists_keep_drafts_across_tabs_and_use_one_rule_each() {
     let mut app = start_app(entries).0;
     common::wait_ready(&mut app);
     common::navigate(&mut app, "规则");
-    app.press("id:rules-open-builtins").unwrap();
+    assert!(!app.screen().matches("id:rules-open-builtins").unwrap());
+    app.press("text:编辑 >> nth=0").unwrap();
     app.type_text("id:builtins-input", "kimi.com\ncodebuddy.cn")
         .unwrap();
     app.press("id:builtins-block >> role:tab").unwrap();

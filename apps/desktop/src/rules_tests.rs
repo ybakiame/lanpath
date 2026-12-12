@@ -183,3 +183,49 @@ fn source_versions_track_sing_box_releases() {
         assert_eq!(builtins::format_version(v), n);
     }
 }
+
+#[test]
+fn existing_rules_get_default_files_and_missing_entries_are_repaired() {
+    use lanpath_client::rulesets::RuleSetStore;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let service = Rules::for_root(root).unwrap();
+    let store = RuleSetStore::new(root.to_owned());
+    let existing = parse_lines("domain existing.example -> corp").unwrap();
+    persist_rules(root, &existing).unwrap();
+    store.save(&[]).unwrap();
+    crate::storage_init::initialize(root).unwrap();
+    let initialized = service.load().unwrap();
+    assert_eq!(initialized.len(), 4);
+    assert_eq!(initialized[0], existing[0]);
+    let ordered = service.move_rule("lanpath-block", -1).unwrap();
+    assert_eq!(ordered[2].id, "lanpath-block");
+    let before = service.toggle("lanpath-proxy").unwrap();
+    let document = std::fs::read(root.join(RULES_FILE)).unwrap();
+    service
+        .add_lines("suffix kimi.com -> direct\nport 443 -> proxy", true)
+        .unwrap();
+    let mut manifest = store.load_manifest().unwrap();
+    manifest.items.retain(|entry| entry.tag != "lanpath-direct");
+    std::fs::write(
+        store.manifest_path(),
+        serde_json::to_vec(&manifest).unwrap(),
+    )
+    .unwrap();
+    std::fs::remove_file(root.join("rulesets/files/lanpath-proxy.json")).unwrap();
+    let sets = crate::rulesets::RuleSetsService::for_root(root).unwrap();
+    for _ in 0..2 {
+        let snapshot = sets.list_snapshot().unwrap();
+        assert_eq!(snapshot.items.len(), 3);
+        for (row, (tag, _, _)) in snapshot.items.iter().zip(builtins::LISTS) {
+            assert_eq!(row.entry.tag, tag);
+            assert!(row.has_file);
+        }
+    }
+    assert_eq!(
+        service.builtin_lists().unwrap(),
+        ["suffix kimi.com", "port 443", ""]
+    );
+    assert_eq!(service.load().unwrap(), before);
+    assert_eq!(std::fs::read(root.join(RULES_FILE)).unwrap(), document);
+}

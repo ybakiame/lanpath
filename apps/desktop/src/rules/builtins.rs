@@ -2,7 +2,7 @@
 use super::*;
 use lanpath_client::{
     RuleAction, RuleMatchType,
-    rulesets::{RuleSetEntry, RuleSetManifest, RuleSetSource, RuleSetStore},
+    rulesets::{RuleSetEntry, RuleSetFormat, RuleSetManifest, RuleSetSource, RuleSetStore},
 };
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -213,7 +213,8 @@ fn persist(
     result
 }
 
-pub(crate) fn initialize(root: &Path) -> LanpathResult<()> {
+/// 启动时或持有数据根业务锁时调用，已有引用保持原顺序和启停状态。
+pub(crate) fn initialize(root: &Path) -> LanpathResult<(Vec<LocalRule>, RuleSetManifest)> {
     let store = RuleSetStore::new(root.to_owned());
     let old = store.load_manifest()?;
     let mut next = old.clone();
@@ -235,15 +236,26 @@ pub(crate) fn initialize(root: &Path) -> LanpathResult<()> {
             let entry = entry_mut(&mut next, tag)?;
             entry.source = decode(entry)?.source(version)?;
         } else {
-            next.items.push(RuleSetEntry {
+            // 清单条目丢失时先找回本地文件，避免以空集合覆盖已保存的条件。
+            let path = store.backing_file_path(tag, RuleSetFormat::Source);
+            let source = match std::fs::read_to_string(path) {
+                Ok(content) => RuleSetSource::Manual { content },
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    Conditions::default().source(version)?
+                }
+                Err(e) => return Err(e.into()),
+            };
+            let mut entry = RuleSetEntry {
                 id: tag.into(),
                 tag: tag.into(),
                 name: name.into(),
                 category: "custom".into(),
-                source: Conditions::default().source(version)?,
+                source,
                 remote_state: Default::default(),
                 created_at: chrono::Utc::now().timestamp().max(0) as u64,
-            });
+            };
+            entry.source = decode(&entry)?.source(version)?;
+            next.items.push(entry);
         }
     }
     persist(root, &old, &next, &mut rules, added)?;
@@ -254,7 +266,7 @@ pub(crate) fn initialize(root: &Path) -> LanpathResult<()> {
     {
         store.sync_files(&next.items)?
     }
-    Ok(())
+    Ok((rules, next))
 }
 
 fn texts(manifest: &RuleSetManifest) -> LanpathResult<[String; 3]> {
@@ -308,10 +320,9 @@ impl Rules {
         let _guard = self.root.business_guard();
         self.root.ensure_writable()?;
         let root = self.root.path();
-        let old = RuleSetStore::new(root.to_owned()).load_manifest()?;
+        let (mut rules, old) = initialize(root)?;
         let mut next = old.clone();
         let version = selected_version(root)?;
-        let mut rules = self.read_unlocked()?;
         let mut separate = vec![];
         let mut grouped: [Vec<LocalRule>; 3] = Default::default();
         for rule in incoming {
