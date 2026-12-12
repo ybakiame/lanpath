@@ -100,6 +100,11 @@ fn overwrite_hub(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
         ),
     ];
 
+    let customized = computed(move || {
+        let _ = ui.refresh_rev.get();
+        let bundle = SingboxOverwriteStore::new(app.data_dir()).load_bundle_resilient();
+        categories.map(|(kind, _, _)| bundle.is_slice_customized(kind))
+    });
     scroll().flex_1().min_h(px(0.0)).child(
         view()
             .flex_col()
@@ -126,7 +131,10 @@ fn overwrite_hub(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
             .children(
                 categories
                     .into_iter()
-                    .map(move |(kind, test_id, icon)| category_card(app, ui, kind, test_id, icon)),
+                    .enumerate()
+                    .map(move |(i, (kind, test_id, icon))| {
+                        category_card(app, ui, kind, test_id, icon, move || customized.get()[i])
+                    }),
             ),
     )
 }
@@ -137,12 +145,8 @@ fn category_card(
     kind: SingboxSliceKind,
     test_id: &'static str,
     icon: nsh_icon_lucide::Icon,
+    is_custom: impl Fn() -> bool + Copy + 'static,
 ) -> AnyElement {
-    let is_custom = move || {
-        let _ = ui.refresh_rev.get();
-        let store = SingboxOverwriteStore::new(app.data_dir());
-        store.load_bundle_resilient().is_slice_customized(kind)
-    };
     button()
         .test_id(test_id)
         .on_press(move || {
@@ -152,10 +156,21 @@ fn category_card(
         })
         .w_full()
         .p(px(14.0))
-        .rounded(px(18.0))
+        .rounded(move || {
+            theme()
+                .number("radius-lg")
+                .map(px)
+                .unwrap_or(theme().radius)
+        })
         .bg(move || theme().card)
         .border(px(1.0))
-        .border_color(move || theme().border.opacity(0.30_f32))
+        .border_color(move || {
+            if is_custom() {
+                theme().primary.opacity(0.5)
+            } else {
+                theme().border
+            }
+        })
         .transition_colors()
         .duration(move || duration(INSTANT_MS))
         .active(|s| s.bg(move || theme().accent.opacity(0.5_f32)))
@@ -173,6 +188,7 @@ fn category_card(
                 .child(
                     view()
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .gap_2()
                         .child(
@@ -188,8 +204,7 @@ fn category_card(
                 .child(
                     text(move || slice_card_desc(kind))
                         .text_size(px(12.5))
-                        .text_color(move || theme().muted_foreground)
-                        .truncate(),
+                        .text_color(move || theme().muted_foreground),
                 ),
         )
         .child(crate::ui_motion::vector_icon(
@@ -333,7 +348,7 @@ fn json_editor_card(ui: OverwriteUiState) -> impl IntoElement {
             .on_change(move |next: &str| ui.editor_text.set(next.to_owned()))
             .min_h(px(280.0))
             .p_3()
-            .rounded(px(12.0))
+            .rounded(move || theme().radius)
             .bg(move || theme().background)
             .border(px(1.0))
             .border_color(move || theme().border.opacity(0.5_f32))

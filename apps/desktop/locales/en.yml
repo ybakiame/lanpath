@@ -503,6 +503,7 @@ profiles.count: "%{count} override scripts"
 
 sidebar.hide: "Hide sidebar"
 sidebar.show: "Show sidebar"
+config.metadata: "%{format} · %{count} lines"
 config.raw: "Subscription source"
 config.final: "Final configuration with overrides"
 config.refresh: "Reload"

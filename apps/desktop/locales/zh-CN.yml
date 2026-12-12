@@ -503,6 +503,7 @@ profiles.count: "共 %{count} 个覆写脚本"
 
 sidebar.hide: "隐藏侧栏"
 sidebar.show: "显示侧栏"
+config.metadata: "%{format} · %{count} 行"
 config.raw: "订阅原文"
 config.final: "覆写后的最终配置"
 config.refresh: "重新读取"

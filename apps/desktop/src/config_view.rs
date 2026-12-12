@@ -27,6 +27,7 @@ pub(crate) fn config_page() -> AnyElement {
     let busy = state.busy;
     let error = state.error;
     let refresh = state.clone();
+    let has_document = move || document.with(Option::is_some);
     let text_value = signal(String::new());
     let language = signal("yaml".to_owned());
     effect(move || {
@@ -46,34 +47,59 @@ pub(crate) fn config_page() -> AnyElement {
         .child(
             view()
                 .flex_row()
+                .p_3()
+                .rounded(move || {
+                    theme()
+                        .number("radius-lg")
+                        .map(px)
+                        .unwrap_or(theme().radius)
+                })
+                .bg(move || theme().card)
                 .flex_wrap()
                 .items_center()
                 .gap_3()
                 .child(
-                    text(move || document.get().map(|p| p.name).unwrap_or_default())
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .truncate()
-                        .text_size(px(15.0))
-                        .font_weight(FontWeight::SEMIBOLD),
+                    text(move || {
+                        document
+                            .with(|doc| doc.as_ref().map(|p| p.name.clone()).unwrap_or_default())
+                    })
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .truncate()
+                    .text_size(px(17.0))
+                    .font_weight(FontWeight::SEMIBOLD),
                 )
+                .child(when(has_document, move || {
+                    text(move || {
+                        let lines = text_value.with(|body| body.lines().count());
+                        t!(
+                            "config.metadata",
+                            format = language.get().to_ascii_uppercase(),
+                            count = lines
+                        )
+                    })
+                    .test_id("config-metadata")
+                    .text_size(px(12.5))
+                    .text_color(move || theme().muted_foreground)
+                }))
                 .child(when(
-                    move || busy.get() || document.get().is_some(),
+                    move || busy.get() || has_document(),
                     move || {
                         crate::ui::badge(crate::ui::BadgeVariant::Outline, move || {
                             if busy.get() {
                                 t!("config.loading")
                             } else {
-                                document
-                                    .get()
-                                    .map(|p| {
-                                        if p.generated {
-                                            t!("config.final")
-                                        } else {
-                                            t!("config.raw")
-                                        }
-                                    })
-                                    .unwrap_or_default()
+                                document.with(|doc| {
+                                    doc.as_ref()
+                                        .map(|p| {
+                                            if p.generated {
+                                                t!("config.final")
+                                            } else {
+                                                t!("config.raw")
+                                            }
+                                        })
+                                        .unwrap_or_default()
+                                })
                             }
                         })
                     },
@@ -89,7 +115,7 @@ pub(crate) fn config_page() -> AnyElement {
                 ),
         )
         .child(when(
-            move || document.get().is_some_and(|p| p.generated),
+            move || document.with(|doc| doc.as_ref().is_some_and(|p| p.generated)),
             || {
                 text(|| t!("config.subtitle"))
                     .text_size(px(12.0))
@@ -109,19 +135,20 @@ pub(crate) fn config_page() -> AnyElement {
             },
         ))
         .child(when(
-            move || document.get().is_some_and(|p| !p.warnings.is_empty()),
+            move || document.with(|doc| doc.as_ref().is_some_and(|p| !p.warnings.is_empty())),
             move || {
                 alert_banner(
                     AlertTone::Warning,
                     text(move || {
-                        document
-                            .get()
-                            .map(|p| p.warnings.join("\n"))
-                            .unwrap_or_default()
+                        document.with(|doc| {
+                            doc.as_ref()
+                                .map(|p| p.warnings.join("\n"))
+                                .unwrap_or_default()
+                        })
                     })
                     .selectable(true)
                     .text_size(px(12.5))
-                    .text_color(move || theme().destructive),
+                    .text_color(move || theme().foreground),
                 )
             },
         ))

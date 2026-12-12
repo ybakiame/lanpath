@@ -96,6 +96,7 @@ fn no_script_shows_exact_saved_source_without_network_or_composition() {
     let mut app = start_app(entries).0;
     preview(&mut app);
     app.wait_for("订阅原文").unwrap();
+    app.wait_for("id:config-metadata").unwrap();
     assert_eq!(content(&app), YAML);
     assert!(server.recorded().is_empty());
     assert!(!content(&app).contains("listen_port"));
