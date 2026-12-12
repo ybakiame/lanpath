@@ -69,19 +69,13 @@ fn rules_reach_sing_box_config_in_order() {
 #[test]
 fn suffix_boundaries_and_unknown_context_do_not_claim_real_routing() {
     let rules = parse_lines("process chrome.exe -> direct\nsuffix example.com -> proxy").unwrap();
-    let trace = trace_rules(&rules, "www.example.com");
-    assert_eq!(trace.outbound.as_deref(), Some("proxy"));
-    assert_eq!(trace.uncertain_before, 1);
-    assert!(trace_rules(&rules, "notexample.com").matched.is_none());
+    let trace = trace::local(&rules, "www.example.com");
+    assert_eq!(trace.via, "proxy");
+    assert_eq!(trace.uncertain, 1);
+    assert!(trace::local(&rules, "notexample.com").index.is_none());
     let cidr = parse_lines("cidr 10.0.0.0/8 -> direct\ncidr 2001:db8::/32 -> reject").unwrap();
-    assert_eq!(
-        trace_rules(&cidr, "10.2.3.4").outbound.as_deref(),
-        Some("direct")
-    );
-    assert_eq!(
-        trace_rules(&cidr, "2001:db8::1").outbound.as_deref(),
-        Some("reject")
-    );
+    assert_eq!(trace::local(&cidr, "10.2.3.4").via, "direct");
+    assert_eq!(trace::local(&cidr, "2001:db8::1").via, "reject");
 }
 #[test]
 fn invalid_ports_networks_and_domains_are_rejected() {

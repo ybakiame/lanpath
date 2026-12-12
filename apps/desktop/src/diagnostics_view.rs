@@ -1,7 +1,8 @@
 //! 诊断：目标、一次性检查、本地规则预估与快速规则交接。
+mod routing;
 use crate::{
     Page,
-    rules::{RuleTrace, Rules, trace_rules},
+    rules::{RuleTrace, Rules},
     ui::{
         BadgeVariant, badge, badge_with_icon,
         button::{ButtonSize, ButtonVariant, button},
@@ -20,6 +21,7 @@ use nsh_core::prelude::*;
 struct State {
     target: Signal<String>,
     busy: Signal<bool>,
+    tracing: Signal<bool>,
     report: Signal<Option<DiagReport>>,
     checked_at: Signal<String>,
     trace: Signal<Option<RuleTrace>>,
@@ -31,6 +33,7 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
     let state = State {
         target: signal("example.com".into()),
         busy: signal(false),
+        tracing: signal(false),
         report: signal_with(None, SignalEquals::Never),
         checked_at: signal(String::new()),
         trace: signal(None),
@@ -48,6 +51,7 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
     let trace = state.trace;
     let report = state.report;
     let busy = state.busy;
+    let tracing = state.tracing;
     let error = state.error;
     view()
         .flex_1()
@@ -90,7 +94,8 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
                                 .size(ButtonSize::Md)
                                 .prefix(|| icon_sized(Icon::Activity, Tone::OnPrimary, 14.0))
                                 .label(|| t!("diagnostics.run"))
-                                .loading(move || busy.get())
+                                .loading(move || busy.get() && !tracing.get())
+                                .disabled(move || tracing.get())
                                 .test_id("diagnostics-run")
                                 .on_press(move || run_checks(run.clone())),
                         ),
@@ -107,20 +112,9 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
                                 .prefix(|| icon_sized(Icon::Rules, Tone::Muted, 14.0))
                                 .label(|| t!("diagnostics.trace"))
                                 .disabled(move || busy.get())
-                                .on_press(move || {
-                                    match crate::diagnostics::normalize_target(&local.target.get())
-                                        .and_then(|target| {
-                                            Rules::open()?
-                                                .load()
-                                                .map(|rules| trace_rules(&rules, &target))
-                                        }) {
-                                        Ok(trace) => {
-                                            local.trace.set(Some(trace));
-                                            local.error.set(None);
-                                        }
-                                        Err(error) => local.error.set(Some(error.to_string())),
-                                    }
-                                }),
+                                .loading(move || tracing.get())
+                                .test_id("diagnostics-trace")
+                                .on_press(move || routing::inspect(local.clone())),
                         )
                         .child(
                             button(ButtonVariant::Ghost)
@@ -152,7 +146,7 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
             },
         ))
         .child(when(
-            move || busy.get(),
+            move || busy.get() && !tracing.get(),
             || {
                 alert_banner(
                     AlertTone::Info,
@@ -227,57 +221,11 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
                     .child(when(
                         move || state.trace.get().is_some(),
                         move || {
-                            let trace = state.trace;
-                            surface(SurfaceLevel::Card)
-                                .p_4()
-                                .flex_col()
-                                .gap_2()
-                                .child(section_title(|| t!("diagnostics.local_title")))
-                                .child(
-                                    text(move || {
-                                        trace
-                                            .get()
-                                            .as_ref()
-                                            .map(|r| {
-                                                t!(
-                                                    "diagnostics.local_result",
-                                                    outbound = r.outbound.clone().unwrap_or_else(
-                                                        || t!("diagnostics.no_match")
-                                                    ),
-                                                    uncertain = r.uncertain_before.to_string()
-                                                )
-                                            })
-                                            .unwrap_or_default()
-                                    })
-                                    .text_size(px(13.5))
-                                    .font_weight(FontWeight::MEDIUM),
-                                )
-                                .child(
-                                    text({
-                                        let trace = state.trace;
-                                        move || {
-                                            trace
-                                                .get()
-                                                .map(|r| {
-                                                    format!(
-                                                        "{} · {}",
-                                                        r.target,
-                                                        r.matched.unwrap_or_else(|| {
-                                                            t!("diagnostics.no_match")
-                                                        })
-                                                    )
-                                                })
-                                                .unwrap_or_default()
-                                        }
-                                    })
-                                    .text_size(px(12.5))
-                                    .selectable(true),
-                                )
-                                .child(
-                                    text(|| t!("diagnostics.local_hint"))
-                                        .text_size(px(12.0))
-                                        .text_color(move || theme().muted_foreground),
-                                )
+                            state
+                                .trace
+                                .get()
+                                .map(routing::card)
+                                .unwrap_or_else(|| view().into_element())
                         },
                     ))
                     .child(when(
@@ -382,6 +330,7 @@ fn run_checks(state: State) {
         }
     };
     state.report.set(None);
+    state.trace.set(None);
     state.busy.set(true);
     state.error.set(None);
     let done = state.clone();

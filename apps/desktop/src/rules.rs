@@ -4,7 +4,7 @@ pub(crate) mod syntax;
 mod trace;
 
 pub(crate) use syntax::{parse_lines, rule_line};
-pub(crate) use trace::{RuleTrace, trace_rules};
+pub(crate) use trace::{RuleTrace, conflict_count};
 
 use crate::data_root::{DataRoot, open_root, resolve_data_location};
 #[cfg(test)]

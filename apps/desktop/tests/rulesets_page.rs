@@ -72,6 +72,7 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
     app.type_text("id:ruleset-draft-name", "内部规则").unwrap();
     app.press("id:ruleset-editor-save").unwrap();
     app.wait_for("规则集已保存。").unwrap();
+    app.wait_for("未引用").unwrap();
     assert!(dir.path().join("rulesets/manifest.json").is_file());
     let store = lanpath_client::rulesets::RuleSetStore::new(dir.path().to_path_buf());
     let loaded = store.load().unwrap();

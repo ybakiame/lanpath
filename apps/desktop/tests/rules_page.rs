@@ -82,6 +82,11 @@ fn diagnostics_domain_prefills_quick_rule_and_checks_saved_order() {
         .unwrap();
     app.press("检查本地规则").unwrap();
     app.wait_for("text:/首个可判定出口：proxy/").unwrap();
+    app.wait_for("text:/8.8.8.8/").unwrap();
+    app.press("id:diagnostics-order").unwrap();
+    app.wait_for("id:diagnostics-order-list").unwrap();
+    app.wait_for("text:/domain_suffix.*docs.example.com/")
+        .unwrap();
     app.clear("id:diagnostics-target").unwrap();
     assert!(!app.screen().matches("text:/首个可判定出口/").unwrap());
     app.type_text("id:diagnostics-target", "https://example.com/path")

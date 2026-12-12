@@ -16,6 +16,17 @@ pub(super) fn managed_panel(state: RulesetsState) -> AnyElement {
     let search = state.search;
     let category = state.category;
     let items = state.items;
+    let groups = state.groups;
+    let saved = crate::rules::Rules::open().and_then(|s| s.policy()).ok();
+    let used = computed(move || {
+        let (rules, base) = saved.as_ref()?;
+        let mut config = base.clone();
+        crate::rules::apply_singbox_rules(&mut config, rules);
+        groups.with(|g| lanpath_client::rulesets::expand_rule_set_groups(&mut config, g));
+        Some(lanpath_client::rulesets::collect_referenced_rule_set_tags(
+            &config,
+        ))
+    });
 
     let filtered = computed(move || {
         let query = search.get().trim().to_lowercase();
@@ -94,7 +105,7 @@ pub(super) fn managed_panel(state: RulesetsState) -> AnyElement {
                     row.entry.id, row.entry.tag, row.has_file, row.entry.remote_state.checked_at
                 )
             },
-            move |row, _| ruleset_card(list_state.clone(), row.get_untracked()),
+            move |row, _| ruleset_card(list_state.clone(), row.get_untracked(), used),
         )))
         .into_element()
 }
@@ -130,7 +141,11 @@ pub(super) fn filter_toolbar(search: Signal<String>, category: Signal<String>) -
         .into_element()
 }
 
-fn ruleset_card(state: RulesetsState, row: RuleSetRow) -> AnyElement {
+fn ruleset_card(
+    state: RulesetsState,
+    row: RuleSetRow,
+    used: Memo<Option<std::collections::HashSet<String>>>,
+) -> AnyElement {
     let entry = row.entry;
     let id = entry.id.clone();
     let tag = entry.tag.clone();
@@ -202,7 +217,13 @@ fn ruleset_card(state: RulesetsState, row: RuleSetRow) -> AnyElement {
                         .child(badge(BadgeVariant::Default, move || {
                             format_label.to_owned()
                         }))
-                        .child(badge(status_variant, move || status_text.clone())),
+                        .child(badge(status_variant, move || status_text.clone()))
+                        .child(when(
+                            move || {
+                                used.with(|v| v.as_ref().is_some_and(|set| !set.contains(&tag)))
+                            },
+                            || badge(BadgeVariant::Outline, || t!("rulesets.unused")),
+                        )),
                 )
                 .child(
                     text(source_summary)

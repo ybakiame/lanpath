@@ -144,6 +144,21 @@ pub(crate) fn rules_page(seed: Signal<String>) -> impl IntoElement {
             crate::navigation::LeaveState::Clean
         }
     });
+    let route = state
+        .service
+        .as_ref()
+        .and_then(|s| s.policy().ok())
+        .and_then(|(_, v)| {
+            v.pointer("/route/rules")
+                .and_then(serde_json::Value::as_array)
+                .cloned()
+        })
+        .unwrap_or_default();
+    let local = state.rules;
+    let groups = state.ruleset_groups;
+    let conflicts = computed(move || {
+        local.with(|rules| groups.with(|g| crate::rules::conflict_count(rules, &route, g)))
+    });
     let form_state = state.clone();
     let remove_state = state.clone();
     let sheet_ctrl = state.group_sheet.clone();
@@ -166,7 +181,16 @@ pub(crate) fn rules_page(seed: Signal<String>) -> impl IntoElement {
         .min_h(px(0.0))
         .flex_col()
         .gap_4()
-        .child(page_header(|| t!("rules.title"), || t!("rules.subtitle")))
+        .child(page_header(
+            || t!("rules.title"),
+            move || {
+                if conflicts.get() > 0 {
+                    t!("rules.conflicts", count = conflicts.get().to_string())
+                } else {
+                    t!("rules.subtitle")
+                }
+            },
+        ))
         .child(editor::editor(form_state))
         .child(when(
             move || error.get().is_some(),

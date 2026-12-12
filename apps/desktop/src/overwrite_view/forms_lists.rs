@@ -112,6 +112,13 @@ pub(super) fn route_form(state: OverwriteState) -> impl IntoElement {
             .and_then(|v| v.pointer("/route/rules").and_then(Value::as_array).cloned())
             .unwrap_or_default()
     });
+    let local = crate::rules::Rules::open()
+        .and_then(|s| s.load())
+        .unwrap_or_default();
+    let conflicts = computed(move || {
+        route_rules_memo
+            .with(|list| rs_groups.with(|g| crate::rules::conflict_count(&local, list, g)))
+    });
     let used_other_rs_memo = computed(move || {
         let edit_i = editing_idx.get();
         let other: Vec<Value> = route_rules_memo
@@ -266,6 +273,9 @@ pub(super) fn route_form(state: OverwriteState) -> impl IntoElement {
                 )
                 .child(
                     text(move || {
+                        if conflicts.get() > 0 {
+                            return t!("rules.conflicts", count = conflicts.get().to_string());
+                        }
                         let final_tag = read_str(&flow_state, "/route/final", "final");
                         t!("overwrite.route.flow_hint", final_tag = final_tag)
                     })
