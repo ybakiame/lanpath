@@ -186,6 +186,7 @@ pub(crate) fn main_window_shell<E: nsh_core::element::IntoElements>(
         .id("main")
         .title(title)
         .default_size(size(px(1180.0), px(800.0)))
+        .default_position(nsh_core::desktop::WindowPosition::Center)
         .attributes(move || {
             let mut attributes = WindowAttributes::default();
             attributes.min_size = Some(Some(size(px(960.0), px(640.0))));
