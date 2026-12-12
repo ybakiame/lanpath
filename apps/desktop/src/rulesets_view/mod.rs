@@ -178,7 +178,7 @@ pub(crate) fn rulesets_page() -> impl IntoElement {
                             ),
                     )
                     .child(when(
-                        move || error.get().is_some(),
+                        move || !editor_open.get() && error.get().is_some(),
                         move || {
                             alert_banner(
                                 AlertTone::Danger,
@@ -187,10 +187,6 @@ pub(crate) fn rulesets_page() -> impl IntoElement {
                                     .text_color(move || theme().destructive),
                             )
                         },
-                    ))
-                    .child(when(
-                        move || editor_open.get(),
-                        move || editor::editor_card(editor_state.clone()),
                     ))
                     .child(when(
                         move || tab.get() == RulesetsTab::Managed,
@@ -202,6 +198,10 @@ pub(crate) fn rulesets_page() -> impl IntoElement {
                     )),
             ),
         )
+        .child(when(
+            move || editor_open.get(),
+            move || editor::editor_dialog(editor_state.clone()),
+        ))
         .child(groups_sheet(group_sheet))
         .child(
             crate::ui::confirm_dialog(move || confirm_delete.get().is_some())

@@ -127,6 +127,7 @@ impl RulesetsState {
         self.draft_format.set(RuleSetFormat::Binary);
         self.draft_manual.set(DEFAULT_MANUAL_JSON.to_owned());
         self.error.set(None);
+        self.error.set(None);
         self.editor_open.set(true);
     }
 
@@ -153,6 +154,7 @@ impl RulesetsState {
                 self.draft_manual.set(content.clone());
             }
         }
+        self.error.set(None);
         self.error.set(None);
         self.editor_open.set(true);
     }

@@ -66,6 +66,20 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
     assert_eq!(tabs.bounds.size.height.0, 32.);
     // 1. 新增手动 JSON 规则集
     app.press("id:rulesets-add").unwrap();
+    let panel = app
+        .screen()
+        .layout_nodes()
+        .into_iter()
+        .find(|node| node.test_id.as_deref() == Some("form-dialog-panel"))
+        .unwrap()
+        .bounds;
+    assert!((panel.origin.x.0 + panel.size.width.0 / 2. - 550.).abs() <= 1.);
+    assert!((panel.origin.y.0 + panel.size.height.0 / 2. - 400.).abs() <= 1.);
+    app.press("id:ruleset-editor-save").unwrap();
+    app.wait_for("id:ruleset-draft-tag").unwrap();
+    app.press("id:ruleset-editor-cancel").unwrap();
+    assert!(!app.screen().matches("id:form-dialog-panel").unwrap());
+    app.press("id:rulesets-add").unwrap();
     app.wait_for("id:ruleset-source-manual").unwrap();
     app.press("id:ruleset-source-manual").unwrap();
     app.type_text("id:ruleset-draft-tag", "my-manual").unwrap();

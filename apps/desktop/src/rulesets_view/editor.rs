@@ -1,4 +1,4 @@
-//! 新增/编辑规则集表单卡片：支持远程 URL（`.srs`/`.json`）与手动 sing-box JSON 源码。
+//! 新增/编辑规则集对话框：支持远程 URL（`.srs`/`.json`）与手动 sing-box JSON 源码。
 
 use lanpath_client::rulesets::RuleSetFormat;
 use nsh_base::{SelectItem, editor, theme};
@@ -6,12 +6,12 @@ use nsh_core::prelude::*;
 
 use super::state::{DraftSourceKind, RulesetsState};
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
+use crate::ui::dialog::{DialogSize, form_dialog};
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::input::{field, input};
-use crate::ui::layout::{SurfaceLevel, section_title, surface};
 use crate::ui::select::{segmented_group, segmented_radio, select};
 
-pub(super) fn editor_card(state: RulesetsState) -> AnyElement {
+pub(super) fn editor_dialog(state: RulesetsState) -> AnyElement {
     let editing_id = state.editing_id;
     let draft_tag = state.draft_tag;
     let draft_name = state.draft_name;
@@ -22,50 +22,45 @@ pub(super) fn editor_card(state: RulesetsState) -> AnyElement {
     let draft_manual = state.draft_manual;
 
     let save_state = state.clone();
-    let cancel_state = state;
+    let error = state.error;
+    let focus = element_ref();
+    let cancel = move || {
+        error.set(None);
+        state.close_editor()
+    };
 
     let format_value = computed(move || match draft_format.get() {
         RuleSetFormat::Binary => "binary".to_owned(),
         RuleSetFormat::Source => "source".to_owned(),
     });
 
-    surface(SurfaceLevel::Card)
-        .p_5()
+    let title = move || {
+        if editing_id.get().is_some() {
+            t!("rulesets.editor.edit_title")
+        } else {
+            t!("rulesets.editor.add_title")
+        }
+    };
+    let fields = view()
         .flex_col()
         .gap_4()
-        .border(px(1.5))
-        .border_color(move || theme().primary.opacity(0.45))
-        .child(
-            view()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_3()
-                .child(section_title(move || {
-                    if editing_id.get().is_some() {
-                        t!("rulesets.editor.edit_title")
-                    } else {
-                        t!("rulesets.editor.add_title")
-                    }
-                }))
-                .child(segmented_group(
-                    "ruleset-source-kind",
-                    vec![
-                        segmented_radio(
-                            move || draft_source_kind.get() == DraftSourceKind::Remote,
-                            || t!("rulesets.source.remote"),
-                            "ruleset-source-remote",
-                            move || draft_source_kind.set(DraftSourceKind::Remote),
-                        ),
-                        segmented_radio(
-                            move || draft_source_kind.get() == DraftSourceKind::Manual,
-                            || t!("rulesets.source.manual"),
-                            "ruleset-source-manual",
-                            move || draft_source_kind.set(DraftSourceKind::Manual),
-                        ),
-                    ],
-                )),
-        )
+        .child(view().flex_row().child(segmented_group(
+            "ruleset-source-kind",
+            vec![
+                segmented_radio(
+                    move || draft_source_kind.get() == DraftSourceKind::Remote,
+                    || t!("rulesets.source.remote"),
+                    "ruleset-source-remote",
+                    move || draft_source_kind.set(DraftSourceKind::Remote),
+                ),
+                segmented_radio(
+                    move || draft_source_kind.get() == DraftSourceKind::Manual,
+                    || t!("rulesets.source.manual"),
+                    "ruleset-source-manual",
+                    move || draft_source_kind.set(DraftSourceKind::Manual),
+                ),
+            ],
+        )))
         .child(
             view()
                 .flex_row()
@@ -79,6 +74,7 @@ pub(super) fn editor_card(state: RulesetsState) -> AnyElement {
                             .hint(|| t!("rulesets.field.tag_hint"))
                             .control(
                                 input(draft_tag)
+                                    .element_ref(focus)
                                     .test_id("ruleset-draft-tag")
                                     .placeholder(|| "geosite-custom".to_owned())
                                     .on_change(move |value| draft_tag.set(value)),
@@ -192,28 +188,30 @@ pub(super) fn editor_card(state: RulesetsState) -> AnyElement {
                             .rounded(move || theme().radius),
                     )
             },
+        ));
+    let body = scroll().flex_1().min_h(px(0.)).child(fields);
+    let footer = view()
+        .flex_row()
+        .items_center()
+        .justify_end()
+        .child(view().flex_1().min_w(px(0.)).child(
+            text(move || error.get().unwrap_or_default()).text_color(move || theme().destructive),
         ))
+        .gap_2()
         .child(
-            view()
-                .flex_row()
-                .items_center()
-                .justify_end()
-                .gap_2()
-                .child(
-                    button(ButtonVariant::Ghost)
-                        .test_id("ruleset-editor-cancel")
-                        .size(ButtonSize::Md)
-                        .label(|| t!("common.cancel"))
-                        .on_press(move || cancel_state.close_editor()),
-                )
-                .child(
-                    button(ButtonVariant::Primary)
-                        .test_id("ruleset-editor-save")
-                        .size(ButtonSize::Md)
-                        .prefix(|| icon_sized(Icon::Check, Tone::OnPrimary, 16.0).into_element())
-                        .label(|| t!("rulesets.editor.save"))
-                        .on_press(move || save_state.save_editor()),
-                ),
+            button(ButtonVariant::Ghost)
+                .test_id("ruleset-editor-cancel")
+                .size(ButtonSize::Md)
+                .label(|| t!("common.cancel"))
+                .on_press(cancel.clone()),
         )
-        .into_element()
+        .child(
+            button(ButtonVariant::Primary)
+                .test_id("ruleset-editor-save")
+                .size(ButtonSize::Md)
+                .prefix(|| icon_sized(Icon::Check, Tone::OnPrimary, 16.0).into_element())
+                .label(|| t!("rulesets.editor.save"))
+                .on_press(move || save_state.save_editor()),
+        );
+    form_dialog(title, DialogSize::Form, focus, cancel, body, footer)
 }
