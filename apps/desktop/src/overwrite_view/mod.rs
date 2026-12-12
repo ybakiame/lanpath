@@ -22,9 +22,7 @@ use nsh_core::prelude::*;
 use crate::singbox_overwrite::SingboxOverwriteService;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use crate::ui::icon::{Icon, Tone, icon_sized};
-use crate::ui::layout::{
-    AlertTone, SurfaceLevel, alert_banner, page_header, section_title, surface,
-};
+use crate::ui::layout::{AlertTone, SurfaceLevel, alert_banner, section_title, surface};
 use crate::ui::select::{
     popup_ending, popup_starting, popup_surface, segmented_group, segmented_radio,
 };
@@ -52,209 +50,43 @@ pub(crate) fn overwrite_page() -> impl IntoElement {
     });
 
     let active_slice = state.active_slice;
-    let edit_mode = state.edit_mode;
+    let general = signal(true);
+    let load_error = state.load_error;
     let error = state.error;
-    let more_open = signal(false);
+    let message = computed(move || error.get().or_else(|| load_error.get()));
     let confirm_reset = state.confirm_reset;
-    let reset_confirm_state = state.clone();
-    let save_state = state.clone();
-    let format_state = state.clone();
-    let dirty_state = state.clone();
-    let customized_badge_state = state.clone();
-    let reset_vis_state = state.clone();
-    let slice_tabs_state = state.clone();
-    let form_state = state.clone();
-    let editor_state = state.clone();
-    let bindings_state = state.clone();
-    let dir_hint = state
-        .service
-        .as_ref()
-        .map(SingboxOverwriteService::overwrite_dir_display)
-        .unwrap_or_else(|| "overwrite/sing-box".to_owned());
-
+    let reset = state.clone();
+    let bindings = state.clone();
+    let sections = state.clone();
     view()
         .flex_1()
+        .min_h(px(0.))
         .flex_col()
-        .min_h(px(0.0))
+        .gap_3()
+        .child(tabs(state.clone(), general))
         .child(
-            scroll().flex_1().min_h(px(0.0)).child(
-                view()
-                    .flex_col()
-                    .gap_5()
-                    .child(page_header(
-                        || t!("overwrite.title"),
-                        || t!("overwrite.subtitle"),
-                    ))
-                    .child(managed_card::managed_bindings_card(bindings_state))
-                    .child(
-                        surface(SurfaceLevel::Card)
-                            .p_5()
-                            .flex_col()
-                            .gap_4()
-                            .child(
-                                view()
-                                    .flex_row()
-                                    .flex_wrap()
-                                    .items_center()
-                                    .justify_between()
-                                    .gap_3()
-                                    .child(
-                                        view()
-                                            .flex_row()
-                                            .flex_wrap()
-                                            .items_center()
-                                            .gap_2()
-                                            .child(section_title(|| t!("overwrite.slices_title")))
-                                            .child(crate::ui::badge(
-                                                crate::ui::BadgeVariant::Outline,
-                                                move || {
-                                                    format!(
-                                                        "overwrite/sing-box/{}",
-                                                        active_slice.get().file_name()
-                                                    )
-                                                },
-                                            ))
-                                            .child(when(
-                                                move || {
-                                                    let idx = OverwriteState::slice_index(
-                                                        customized_badge_state.active_slice.get(),
-                                                    );
-                                                    customized_badge_state.customized.with(|f| {
-                                                        f.get(idx).copied().unwrap_or(false)
-                                                    })
-                                                },
-                                                || {
-                                                    crate::ui::badge(
-                                                        crate::ui::BadgeVariant::Default,
-                                                        || t!("overwrite.customized"),
-                                                    )
-                                                },
-                                            )),
-                                    )
-                                    .child(
-                                        view()
-                                            .flex_row()
-                                            .items_center()
-                                            .gap_2()
-                                            .child(segmented_group(
-                                                "overwrite-mode-group",
-                                                vec![
-                                                    segmented_radio(
-                                                        move || edit_mode.get() == EditMode::Form,
-                                                        || t!("overwrite.mode.form"),
-                                                        "overwrite-mode-form",
-                                                        move || edit_mode.set(EditMode::Form),
-                                                    )
-                                                    .into_element(),
-                                                    segmented_radio(
-                                                        move || edit_mode.get() == EditMode::Json,
-                                                        || t!("overwrite.mode.json"),
-                                                        "overwrite-mode-json",
-                                                        move || edit_mode.set(EditMode::Json),
-                                                    )
-                                                    .into_element(),
-                                                ],
-                                            ))
-                                            .child(slice_more_menu(
-                                                active_slice,
-                                                more_open,
-                                                confirm_reset,
-                                                reset_vis_state,
-                                            )),
-                                    ),
-                            )
-                            .child(
-                                text(move || t!("overwrite.dir_hint", path = dir_hint.clone()))
-                                    .text_size(px(12.0))
-                                    .text_color(move || theme().muted_foreground)
-                                    .selectable(true),
-                            )
-                            .child(segmented_group(
-                                "overwrite-slice-group",
-                                SingboxSliceKind::ALL
-                                    .into_iter()
-                                    .map(|kind| {
-                                        let st = slice_tabs_state.clone();
-                                        let idx = OverwriteState::slice_index(kind);
-                                        segmented_radio(
-                                            move || st.active_slice.get() == kind,
-                                            move || {
-                                                let mark = if st
-                                                    .customized
-                                                    .with(|f| f.get(idx).copied().unwrap_or(false))
-                                                {
-                                                    " •"
-                                                } else {
-                                                    ""
-                                                };
-                                                format!("{}{mark}", slice_label(kind))
-                                            },
-                                            format!("overwrite-slice-{}", kind.id()),
-                                            move || st.active_slice.set(kind),
-                                        )
-                                        .into_element()
-                                    })
-                                    .collect(),
-                            ))
-                            .child(when(
-                                move || edit_mode.get() == EditMode::Form,
-                                move || forms::slice_form(form_state.clone()),
-                            ))
-                            .child(when(
-                                move || edit_mode.get() == EditMode::Json,
-                                move || editor::json_editor(editor_state.clone()),
-                            ))
-                            .child(crate::ui::separator())
-                            .child(
-                                view()
-                                    .flex_row()
-                                    .flex_wrap()
-                                    .items_center()
-                                    .gap_3()
-                                    .child(
-                                        button(ButtonVariant::Primary)
-                                            .size(ButtonSize::Md)
-                                            .test_id("overwrite-save")
-                                            .label(|| t!("overwrite.save_slice"))
-                                            .on_press(move || save_state.save_active_slice()),
-                                    )
-                                    .child(when(
-                                        move || edit_mode.get() == EditMode::Json,
-                                        move || {
-                                            let fmt = format_state.clone();
-                                            button(ButtonVariant::Outline)
-                                                .size(ButtonSize::Md)
-                                                .test_id("overwrite-format")
-                                                .label(|| t!("overwrite.format_json"))
-                                                .on_press(move || fmt.format_active_slice())
-                                        },
-                                    ))
-                                    .child(when(
-                                        move || dirty_state.is_active_slice_dirty(),
-                                        || {
-                                            crate::ui::badge(
-                                                crate::ui::BadgeVariant::Warning,
-                                                || t!("navigation.dirty_title"),
-                                            )
-                                        },
-                                    )),
-                            )
-                            .child(when(
-                                move || error.get().is_some(),
-                                move || {
-                                    alert_banner(
-                                        AlertTone::Danger,
-                                        text(move || error.get().unwrap_or_default())
-                                            .test_id("overwrite-error")
-                                            .text_size(px(12.5))
-                                            .text_color(move || theme().destructive)
-                                            .selectable(true),
-                                    )
-                                },
-                            )),
-                    ),
+            scroll().flex_1().min_h(px(0.)).child(
+                when(
+                    move || general.get(),
+                    move || managed_card::managed_bindings_card(bindings.clone()),
+                )
+                .otherwise(move || section(sections.clone())),
             ),
         )
+        .child(when(
+            move || message.get().is_some(),
+            move || {
+                alert_banner(
+                    AlertTone::Danger,
+                    text(move || message.get().unwrap_or_default())
+                        .test_id("overwrite-error")
+                        .text_size(px(12.5))
+                        .text_color(move || theme().destructive)
+                        .selectable(true),
+                )
+            },
+        ))
+        .child(actions(state, general))
         .child(
             crate::ui::confirm_dialog(move || confirm_reset.get())
                 .destructive()
@@ -269,8 +101,202 @@ pub(crate) fn overwrite_page() -> impl IntoElement {
                 .description(|| t!("overwrite.reset_hint"))
                 .confirm_label(|| t!("overwrite.reset_confirm"))
                 .on_cancel(move || confirm_reset.set(false))
-                .on_confirm(move || reset_confirm_state.reset_active_slice()),
+                .on_confirm(move || reset.reset_active_slice()),
         )
+}
+
+fn tabs(state: OverwriteState, general: Signal<bool>) -> AnyElement {
+    let active = state.active_slice;
+    let error = state.error;
+    let bindings = state.clone();
+    let mut tabs = vec![
+        segmented_radio(
+            move || general.get(),
+            move || marked(t!("overwrite.general"), bindings.is_bindings_dirty()),
+            "overwrite-general",
+            move || {
+                if !general.get() {
+                    error.set(None);
+                    general.set(true);
+                }
+            },
+        )
+        .into_element(),
+    ];
+    tabs.extend(SingboxSliceKind::ALL.into_iter().map(|kind| {
+        let draft = state.clone();
+        segmented_radio(
+            move || !general.get() && active.get() == kind,
+            move || marked(slice_label(kind), draft.is_slice_dirty(kind)),
+            format!("overwrite-slice-{}", kind.id()),
+            move || {
+                if general.get() || active.get() != kind {
+                    error.set(None);
+                    active.set(kind);
+                    general.set(false);
+                }
+            },
+        )
+        .into_element()
+    }));
+    segmented_group("overwrite-slice-group", tabs)
+}
+
+fn marked(mut label: String, dirty: bool) -> String {
+    if dirty {
+        label.push_str(" •");
+    }
+    label
+}
+
+fn section(state: OverwriteState) -> AnyElement {
+    let active = state.active_slice;
+    let mode = state.edit_mode;
+    let form = state.clone();
+    let editor = state.clone();
+    surface(SurfaceLevel::Card)
+        .flex_col()
+        .p_4()
+        .gap_4()
+        .child(
+            view()
+                .flex_row()
+                .flex_wrap()
+                .gap_2()
+                .items_center()
+                .justify_between()
+                .child(section_title(move || slice_label(active.get())))
+                .child(
+                    view()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .child(segmented_group(
+                            "overwrite-mode-group",
+                            vec![
+                                segmented_radio(
+                                    move || mode.get() == EditMode::Form,
+                                    || t!("overwrite.mode.form"),
+                                    "overwrite-mode-form",
+                                    move || mode.set(EditMode::Form),
+                                )
+                                .into_element(),
+                                segmented_radio(
+                                    move || mode.get() == EditMode::Json,
+                                    || t!("overwrite.mode.json"),
+                                    "overwrite-mode-json",
+                                    move || mode.set(EditMode::Json),
+                                )
+                                .into_element(),
+                            ],
+                        ))
+                        .child(slice_more_menu(
+                            active,
+                            signal(false),
+                            state.confirm_reset,
+                            state,
+                        )),
+                ),
+        )
+        .child(
+            when(
+                move || mode.get() == EditMode::Form,
+                move || forms::slice_form(form.clone()),
+            )
+            .otherwise(move || editor::json_editor(editor.clone())),
+        )
+        .into_element()
+}
+
+fn actions(state: OverwriteState, general: Signal<bool>) -> impl IntoElement {
+    let dirty = state.clone();
+    when(
+        move || {
+            if general.get() {
+                dirty.is_bindings_dirty()
+            } else {
+                dirty.is_active_slice_dirty()
+            }
+        },
+        move || {
+            let revert = state.clone();
+            let save = state.clone();
+            let bindings = state.clone();
+            view()
+                .test_id("overwrite-actions")
+                .flex_none()
+                .flex_row()
+                .flex_wrap()
+                .items_center()
+                .gap_2()
+                .border_t(px(1.))
+                .border_color(move || theme().border)
+                .pt_3()
+                .child(
+                    text(|| t!("overwrite.unsaved"))
+                        .flex_1()
+                        .text_size(px(13.))
+                        .text_color(move || theme().muted_foreground),
+                )
+                .child(
+                    button(ButtonVariant::Outline)
+                        .size(ButtonSize::Md)
+                        .test_id("overwrite-revert")
+                        .label(|| t!("overwrite.revert"))
+                        .on_press(move || revert.revert(general.get())),
+                )
+                .child(
+                    when(
+                        move || general.get(),
+                        move || {
+                            let st = bindings.clone();
+                            button(ButtonVariant::Primary)
+                                .size(ButtonSize::Md)
+                                .test_id("overwrite-bindings-save")
+                                .label(|| t!("common.save"))
+                                .on_press(move || st.save_bindings())
+                        },
+                    )
+                    .otherwise(move || {
+                        let st = save.clone();
+                        button(ButtonVariant::Primary)
+                            .size(ButtonSize::Md)
+                            .test_id("overwrite-save")
+                            .label(|| t!("common.save"))
+                            .on_press(move || st.save_active_slice())
+                    }),
+                )
+        },
+    )
+}
+
+fn editor_sheet(
+    title: impl Fn() -> String + 'static,
+    close: impl Fn() + 'static,
+    body: impl IntoElement,
+    footer: impl IntoElement,
+) -> AnyElement {
+    crate::ui::sheet::sheet(
+        440.,
+        title,
+        || true,
+        close,
+        || {},
+        view()
+            .flex_1()
+            .min_h(px(0.))
+            .flex_col()
+            .gap_4()
+            .child(scroll().flex_1().min_h(px(0.)).child(body))
+            .child(
+                view()
+                    .flex_none()
+                    .border_t(px(1.))
+                    .border_color(move || theme().border)
+                    .pt_4()
+                    .child(footer),
+            ),
+    )
 }
 
 fn slice_more_menu(
@@ -280,6 +306,13 @@ fn slice_more_menu(
     state: OverwriteState,
 ) -> AnyElement {
     let reduced = crate::ui::prefs::prefs().reduced;
+    let dir = state
+        .service
+        .as_ref()
+        .map(SingboxOverwriteService::overwrite_dir_display)
+        .unwrap_or_else(|| "overwrite/sing-box".to_owned());
+    let format = state.clone();
+    let mode = state.edit_mode;
     let can_reset = move || {
         let idx = OverwriteState::slice_index(state.active_slice.get());
         let is_custom = state
@@ -303,6 +336,29 @@ fn slice_more_menu(
         .test_id("overwrite-more-menu")
         .flex_col()
         .gap(px(2.0))
+        .child(
+            text(move || format!("{}/{}", dir, active_slice.get().file_name()))
+                .test_id("overwrite-path")
+                .selectable(true)
+                .text_size(px(12.))
+                .px_3()
+                .py_2()
+                .text_color(move || theme().muted_foreground),
+        )
+        .child(when(
+            move || mode.get() == EditMode::Json,
+            move || {
+                let fmt = format.clone();
+                button(ButtonVariant::Ghost)
+                    .size(ButtonSize::Md)
+                    .test_id("overwrite-format")
+                    .label(|| t!("overwrite.format_json"))
+                    .on_press(move || {
+                        more_open.set(false);
+                        fmt.format_active_slice();
+                    })
+            },
+        ))
         .child(
             base_button()
                 .test_id("overwrite-docs")
@@ -401,7 +457,7 @@ fn slice_more_menu(
                 more_open.set(*next);
             }
         })
-        .popup_style(|s| popup_surface(s).min_w(px(196.0)))
+        .popup_style(|s| popup_surface(s).w(move || px((window().width.0 - 32.).clamp(196., 320.))))
         .popup_starting_style(popup_starting)
         .popup_ending_style(popup_ending)
         .trigger(trigger)

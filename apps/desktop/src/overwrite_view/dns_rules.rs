@@ -9,6 +9,7 @@ use nsh_base::{SelectItem, theme};
 use nsh_core::prelude::*;
 use serde_json::{Value, json};
 
+use super::editor_sheet;
 use super::forms::{mutate_section, parse_active_json, read_str};
 use super::state::OverwriteState;
 use crate::rulesets::RuleSetsSnapshot;
@@ -16,7 +17,6 @@ use crate::rulesets_view::picker::{
     PickerIds, contains_token, extract_used_rule_sets, ruleset_picker_popover,
 };
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
-use crate::ui::dialog::{DialogSize, form_dialog};
 use crate::ui::feedback::show_toast;
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::input::field;
@@ -238,7 +238,6 @@ pub(super) fn dns_ruleset_rules_section(
         vec![tags]
     });
 
-    let focus = element_ref();
     let dlg_state = add_state;
 
     view()
@@ -469,7 +468,7 @@ pub(super) fn dns_ruleset_rules_section(
                     );
                 view()
                     .test_id("overwrite-dns-rule-dialog")
-                    .child(form_dialog(
+                    .child(editor_sheet(
                         move || {
                             if editing_idx.get().is_some() {
                                 t!("overwrite.dns.edit_rule")
@@ -477,8 +476,6 @@ pub(super) fn dns_ruleset_rules_section(
                                 t!("overwrite.dns.add_rule")
                             }
                         },
-                        DialogSize::Form,
-                        focus,
                         move || dialog_open.set(false),
                         body,
                         footer,

@@ -8,11 +8,11 @@ use nsh_base::{SelectItem, theme};
 use nsh_core::prelude::*;
 use serde_json::{Map, Value, json};
 
+use super::editor_sheet;
 use super::forms::mutate_section;
 use super::outbounds_presets::OutboundEditorDraft;
 use super::state::OverwriteState;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
-use crate::ui::dialog::{DialogSize, form_dialog};
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::input::{field, input};
 use crate::ui::layout::{AlertTone, alert_banner};
@@ -86,7 +86,6 @@ pub(super) fn outbound_editor_dialog(
     });
 
     let save_state = state;
-    let focus = element_ref();
 
     let body = view()
         .test_id("overwrite-outbound-editor-dialog")
@@ -346,7 +345,7 @@ pub(super) fn outbound_editor_dialog(
                 .on_press(move || save_outbound_draft(&save_state, draft)),
         );
 
-    form_dialog(
+    editor_sheet(
         move || {
             if draft.editing_index.get().is_some() {
                 t!("overwrite.outbounds.edit_title")
@@ -354,8 +353,6 @@ pub(super) fn outbound_editor_dialog(
                 t!("overwrite.outbounds.add_title")
             }
         },
-        DialogSize::Form,
-        focus,
         move || draft.close(),
         body,
         footer,

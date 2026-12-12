@@ -27,6 +27,7 @@ pub(super) struct OverwriteState {
     pub(super) clash_api_port: Signal<String>,
     pub(super) clash_api_secret: Signal<String>,
     pub(super) saved_bindings: Signal<Option<ManagedBindings>>,
+    pub(super) load_error: Signal<Option<String>>,
     pub(super) error: Signal<Option<String>>,
     pub(super) confirm_reset: Signal<bool>,
 }
@@ -87,7 +88,8 @@ impl OverwriteState {
                     clash_api_port: signal(clash_api_port),
                     clash_api_secret: signal(clash_api_secret),
                     saved_bindings: signal(bindings),
-                    error: signal(error),
+                    load_error: signal(error),
+                    error: signal(None),
                     confirm_reset: signal(false),
                 }
             }
@@ -108,7 +110,8 @@ impl OverwriteState {
                     clash_api_port: signal(crate::core_runtime::DEFAULT_CLASH_API_PORT.to_string()),
                     clash_api_secret: signal(String::new()),
                     saved_bindings: signal(None),
-                    error: signal(Some(format!("打开数据根失败：{err}"))),
+                    load_error: signal(Some(format!("打开数据根失败：{err}"))),
+                    error: signal(None),
                     confirm_reset: signal(false),
                 }
             }
@@ -142,7 +145,11 @@ impl OverwriteState {
     }
 
     pub(super) fn is_active_slice_dirty(&self) -> bool {
-        let idx = Self::slice_index(self.active_slice.get());
+        self.is_slice_dirty(self.active_slice.get())
+    }
+
+    pub(super) fn is_slice_dirty(&self, kind: SingboxSliceKind) -> bool {
+        let idx = Self::slice_index(kind);
         self.drafts
             .with(|d| self.saved_raws.with(|s| d.get(idx) != s.get(idx)))
     }
@@ -155,6 +162,23 @@ impl OverwriteState {
             || self.clash_api_enabled.get() != saved.clash_api_enabled
             || self.clash_api_port.get().trim() != saved.clash_api_port.to_string()
             || self.clash_api_secret.get() != saved.clash_api_secret
+    }
+
+    pub(super) fn revert(&self, general: bool) {
+        if general {
+            if let Some(saved) = self.saved_bindings.get() {
+                self.mixed_port.set(saved.mixed_port.to_string());
+                self.clash_api_enabled.set(saved.clash_api_enabled);
+                self.clash_api_port.set(saved.clash_api_port.to_string());
+                self.clash_api_secret.set(saved.clash_api_secret);
+                self.error.set(None);
+            }
+        } else {
+            let idx = Self::slice_index(self.active_slice.get());
+            if let Some(raw) = self.saved_raws.with(|s| s.get(idx).cloned()) {
+                self.set_active_draft(raw);
+            }
+        }
     }
 
     pub(super) fn is_any_dirty(&self) -> bool {

@@ -6,11 +6,11 @@ use nsh_core::prelude::*;
 use serde_json::Value;
 
 use super::dns_servers::{DnsEditorDraft, default_port_for};
+use super::editor_sheet;
 use super::forms::mutate_section;
 use super::state::OverwriteState;
 use crate::singbox_overwrite::SingboxOverwriteService;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
-use crate::ui::dialog::{DialogSize, form_dialog};
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::input::{field, input};
 use crate::ui::select::select;
@@ -197,7 +197,7 @@ pub(super) fn dns_server_dialog(state: OverwriteState, draft: DnsEditorDraft) ->
                 }),
         );
 
-    form_dialog(
+    editor_sheet(
         move || {
             if editing_index.get().is_some() {
                 t!("overwrite.dns.edit_server")
@@ -205,8 +205,6 @@ pub(super) fn dns_server_dialog(state: OverwriteState, draft: DnsEditorDraft) ->
                 t!("overwrite.dns.add_server")
             }
         },
-        DialogSize::Form,
-        element_ref(),
         move || draft.close(),
         body,
         footer,

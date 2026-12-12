@@ -10,6 +10,7 @@ use nsh_core::prelude::*;
 use serde_json::{Value, json};
 
 use super::dns_rules::{RuleRowProps, route_dest_badge, structured_rule_row, swap_slice_rule};
+use super::editor_sheet;
 use super::forms::{mutate_section, parse_active_json, read_bool, read_str, toggle_row};
 use super::state::OverwriteState;
 use crate::rulesets::RuleSetsService;
@@ -18,7 +19,6 @@ use crate::rulesets_view::picker::{
 };
 use crate::singbox_overwrite::SingboxOverwriteService;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
-use crate::ui::dialog::{DialogSize, form_dialog};
 use crate::ui::feedback::show_toast;
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::input::field;
@@ -123,7 +123,6 @@ pub(super) fn route_form(state: OverwriteState) -> impl IntoElement {
             .collect();
         extract_used_rule_sets(&other)
     });
-    let focus = element_ref();
 
     view()
         .flex_col()
@@ -448,7 +447,7 @@ pub(super) fn route_form(state: OverwriteState) -> impl IntoElement {
                     );
                 view()
                     .test_id("overwrite-route-rule-dialog")
-                    .child(form_dialog(
+                    .child(editor_sheet(
                         move || {
                             if editing_idx.get().is_some() {
                                 t!("overwrite.route.edit_rule")
@@ -456,8 +455,6 @@ pub(super) fn route_form(state: OverwriteState) -> impl IntoElement {
                                 t!("overwrite.route.add_rule")
                             }
                         },
-                        DialogSize::Form,
-                        focus,
                         move || dialog_open.set(false),
                         body,
                         footer,

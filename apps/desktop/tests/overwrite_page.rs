@@ -32,6 +32,8 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     app.wait_for("id:overwrite-slice-group").unwrap();
 
     // 1. 修改受管端口并保存到 app.toml；默认未定制切片顶栏展示「更多」菜单，内置文档入口与禁用的恢复默认项。
+    assert!(!app.screen().matches("id:overwrite-actions").unwrap());
+    app.press("id:overwrite-slice-log >> text:日志").unwrap();
     app.wait_for("id:overwrite-more").unwrap();
     app.press("id:overwrite-more").unwrap();
     app.wait_for("id:overwrite-more-menu").unwrap();
@@ -42,6 +44,7 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     app.press("id:overwrite-more").unwrap();
     app.wait_for_gone("id:overwrite-more-menu", std::time::Duration::from_secs(3))
         .unwrap();
+    app.press("id:overwrite-general >> text:通用").unwrap();
     app.clear("id:overwrite-mixed-port").unwrap();
     app.type_text("id:overwrite-mixed-port", "17911").unwrap();
     app.press("id:overwrite-bindings-save").unwrap();
@@ -51,6 +54,7 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     assert_eq!(saved_cfg.mixed_port, 17911);
 
     // 2. 在表单模式下修改 log.json 的 output 并保存。
+    app.press("id:overwrite-slice-log >> text:日志").unwrap();
     app.type_text("id:overwrite-log-output", "logs/custom.log")
         .unwrap();
     app.press("id:overwrite-save").unwrap();
@@ -59,33 +63,16 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     let log_text = std::fs::read_to_string(dir.path().join("overwrite/sing-box/log.json")).unwrap();
     assert!(log_text.contains("logs/custom.log"), "{log_text}");
 
-    // 3. 切到 JSON 源码模式查看同步结果（保存/格式化按钮等高）并切换到 DNS 切片添加上游。
-    app.press("id:overwrite-mode-json >> text:JSON 源码")
-        .unwrap();
+    // JSON 模式下通过更多菜单格式化。
+    app.press("id:overwrite-mode-json >> text:JSON").unwrap();
     app.wait_for("id:overwrite-json-editor").unwrap();
     app.wait_for("JSON 结构有效").unwrap();
-    let nodes = app.screen().layout_nodes();
-    let btn_height = |id: &str| {
-        let anchor = nodes
-            .iter()
-            .find(|n| n.test_id.as_deref() == Some(id))
-            .unwrap();
-        nodes
-            .iter()
-            .find(|n| n.id == anchor.parent)
-            .unwrap()
-            .bounds
-            .size
-            .height
-            .0
-    };
-    assert!(
-        (btn_height("overwrite-save") - btn_height("overwrite-format")).abs() < 1.0,
-        "保存切片与格式化 JSON 按钮高度应一致"
-    );
-
-    app.press("id:overwrite-mode-form >> text:可视化表单")
+    app.press("id:overwrite-more").unwrap();
+    app.wait_for("id:overwrite-path").unwrap();
+    app.press("id:overwrite-format").unwrap();
+    app.wait_for_gone("id:overwrite-more-menu", Duration::from_secs(3))
         .unwrap();
+    app.press("id:overwrite-mode-form >> text:表单").unwrap();
     app.press("id:overwrite-slice-dns >> text:DNS").unwrap();
     app.wait_for("id:overwrite-dns-presets-open").unwrap();
     // 从「推荐…」弹窗一键添加国内 DNS 预设并替换内置 local 上游
@@ -101,6 +88,16 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
         .unwrap();
     // 从「添加上游」弹窗手动添加自定义上游
     app.press("id:overwrite-dns-add-open").unwrap();
+    app.wait_for("id:workspace-sheet-header").unwrap();
+    let header = app
+        .screen()
+        .layout_nodes()
+        .into_iter()
+        .find(|n| n.test_id.as_deref() == Some("workspace-sheet-header"))
+        .unwrap()
+        .bounds;
+    assert!((header.size.width.0 - 440.).abs() < 2.);
+    assert!((header.origin.x.0 + header.size.width.0 - 1100.).abs() < 2.);
     app.wait_for("id:overwrite-dns-server-dialog").unwrap();
     app.type_text("id:overwrite-dns-new-tag", "cf").unwrap();
     app.type_text("id:overwrite-dns-new-server", "1.1.1.1")
@@ -342,4 +339,34 @@ fn route_and_dns_ruleset_pickers_separate_tabs_filter_search_and_exclude_configu
     app.press("id:overwrite-dns-picker-trigger").unwrap();
     app.wait_for("id:overwrite-dns-pick-set-geosite-cn")
         .unwrap();
+}
+
+#[test]
+fn reverting_one_section_keeps_other_drafts() {
+    let (_dir, entries) = common::data_root();
+    let mut app = start_app(entries).0;
+    common::wait_ready(&mut app);
+    common::navigate(&mut app, "配置切片");
+    app.clear("id:overwrite-mixed-port").unwrap();
+    app.type_text("id:overwrite-mixed-port", "17922").unwrap();
+    app.press("id:overwrite-slice-log >> text:日志").unwrap();
+    app.type_text("id:overwrite-log-output", "logs/draft.log")
+        .unwrap();
+    app.wait_for("通用 •").unwrap();
+    app.wait_for("日志 •").unwrap();
+    common::assert_action_height(&app, &["overwrite-revert", "overwrite-save"], 32.);
+    app.press("id:overwrite-slice-dns >> text:DNS").unwrap();
+    app.wait_for_gone("id:overwrite-actions", Duration::from_secs(2))
+        .unwrap();
+    app.press("id:overwrite-slice-log >> text:日志 •").unwrap();
+    app.wait_for("id:overwrite-actions").unwrap();
+    app.press("id:overwrite-revert").unwrap();
+    app.wait_for_gone("id:overwrite-actions", Duration::from_secs(2))
+        .unwrap();
+    app.press("id:overwrite-general >> text:通用 •").unwrap();
+    app.wait_for("id:overwrite-bindings-save").unwrap();
+    app.press("id:overwrite-revert").unwrap();
+    app.wait_for_gone("id:overwrite-actions", Duration::from_secs(2))
+        .unwrap();
+    app.wait_for("通用").unwrap();
 }

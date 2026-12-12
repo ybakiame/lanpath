@@ -7,7 +7,6 @@ use nsh_base::theme;
 use nsh_core::prelude::*;
 
 use super::state::OverwriteState;
-use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use crate::ui::icon::{Icon, Tone, icon};
 use crate::ui::input::{field, input};
 use crate::ui::layout::{SurfaceLevel, section_title, surface};
@@ -18,8 +17,6 @@ pub(super) fn managed_bindings_card(state: OverwriteState) -> impl IntoElement {
     let clash_enabled = state.clash_api_enabled;
     let clash_port = state.clash_api_port;
     let clash_secret = state.clash_api_secret;
-    let save_state = state.clone();
-    let dirty_state = state;
 
     surface(SurfaceLevel::Card)
         .p_5()
@@ -120,27 +117,5 @@ pub(super) fn managed_bindings_card(state: OverwriteState) -> impl IntoElement {
                             ),
                     ),
                 ),
-        )
-        .child(
-            view()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .gap_3()
-                .child(
-                    button(ButtonVariant::Outline)
-                        .size(ButtonSize::Md)
-                        .test_id("overwrite-bindings-save")
-                        .label(|| t!("overwrite.bindings.save"))
-                        .on_press(move || save_state.save_bindings()),
-                )
-                .child(when(
-                    move || dirty_state.is_bindings_dirty(),
-                    || {
-                        crate::ui::badge(crate::ui::BadgeVariant::Warning, || {
-                            t!("navigation.dirty_title")
-                        })
-                    },
-                )),
         )
 }
