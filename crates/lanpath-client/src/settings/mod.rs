@@ -404,5 +404,8 @@ fn config_error(path: &Path, error: impl std::fmt::Display) -> LanpathError {
     LanpathError::Config(format!("{}: {error}", path.display()))
 }
 
+mod secret;
+pub use secret::{ensure_clash_secret, generate_clash_secret};
+
 #[cfg(test)]
 mod tests;

@@ -114,8 +114,15 @@ pub async fn compose_active_singbox_config(root: &Path) -> LanpathResult<Compose
     strip_dashboard_downloads(&mut value);
 
     let config_json = serde_json::to_string_pretty(&value)?;
-    // 落盘到 logs/last_start_config.json，便于 MobileFiles.exportLogs 一并打包排查。
-    let _ = fs::write(root.join("logs/last_start_config.json"), &config_json);
+    if let Some(secret) = value.pointer_mut("/experimental/clash_api/secret") {
+        *secret = Value::String("[redacted]".into());
+    }
+    if let Err(error) = fs::write(
+        root.join("logs/last_start_config.json"),
+        serde_json::to_vec_pretty(&value)?,
+    ) {
+        tracing::warn!("启动配置日志写入失败：{error}");
+    }
 
     Ok(ComposedMobileConfig {
         config_json,
@@ -315,7 +322,13 @@ mod tests {
             }),
             "expected custom rule from rules.toml to be injected into route.rules"
         );
-        assert!(root.join("logs/last_start_config.json").is_file());
+        let log = fs::read_to_string(root.join("logs/last_start_config.json")).unwrap();
+        assert!(!composed.clash_api_secret.is_empty());
+        assert!(!log.contains(&composed.clash_api_secret));
+        assert_eq!(
+            parsed["experimental"]["clash_api"]["secret"],
+            composed.clash_api_secret
+        );
     }
 
     #[tokio::test]

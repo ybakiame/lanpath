@@ -11,31 +11,11 @@ use lanpath_client::resource_storage;
 use lanpath_client::{ClientConfig, RequestProxyMode, settings};
 use lanpath_common::LanpathResult;
 
-/// 与桌面端「随机生成」共用，使用不含分隔符的随机 UUID。
-pub(crate) fn generate_clash_secret() -> String {
-    uuid::Uuid::new_v4().simple().to_string()
-}
-
+pub(crate) use settings::generate_clash_secret;
 /// 数据根准入（归属/树/独占锁）完成后运行，确保统一 TOML 布局存在。
 /// 任何失败都真实报错，不用空数据覆盖已有文件。
 pub(crate) fn initialize(root: &Path) -> LanpathResult<()> {
-    if let Some(mut client) =
-        settings::load_app_section::<serde_json::Map<String, serde_json::Value>>(root, "client")?
-    {
-        let blank = match client.get("clash_api_secret") {
-            None => true,
-            Some(serde_json::Value::String(secret)) => secret.trim().is_empty(),
-            Some(_) => {
-                return Err(lanpath_common::LanpathError::Validation(
-                    "Clash API 密钥必须为字符串".into(),
-                ));
-            }
-        };
-        if blank {
-            client.insert("clash_api_secret".into(), generate_clash_secret().into());
-            settings::persist_app_section(root, "client", &client)?;
-        }
-    } else {
+    if !settings::ensure_clash_secret(root)? {
         let mut config = ClientConfig::new(
             root.to_path_buf(),
             String::new(),

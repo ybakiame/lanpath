@@ -31,7 +31,7 @@ pub fn ensure_initialized(root: &Path) -> LanpathResult<PathBuf> {
     fs::create_dir_all(root.join("runtime/db"))?;
     lanpath_client::backup::apply_pending_at_startup(root)?;
 
-    if settings::load_app_section::<serde_json::Value>(root, "client")?.is_none() {
+    if !settings::ensure_clash_secret(root)? {
         let mut config = ClientConfig::new(
             root.to_path_buf(),
             String::new(),
@@ -44,6 +44,7 @@ pub fn ensure_initialized(root: &Path) -> LanpathResult<PathBuf> {
         config.mixed_port = DEFAULT_MIXED_PORT;
         config.clash_api_port = DEFAULT_CLASH_API_PORT;
         config.clash_api_enabled = true;
+        config.clash_api_secret = settings::generate_clash_secret();
         config.tun_enabled = true;
         config.tun_stack = "go".to_owned();
         config.tun_auto_route = true;
@@ -77,5 +78,10 @@ pub fn load_config(root: &Path) -> LanpathResult<ClientConfig> {
 
 pub fn save_config(cfg: &ClientConfig) -> LanpathResult<()> {
     let _guard = lock();
+    if cfg.clash_api_secret.trim().is_empty() {
+        return Err(lanpath_common::LanpathError::Validation(
+            "Clash API 密钥不能为空".into(),
+        ));
+    }
     cfg.save()
 }
