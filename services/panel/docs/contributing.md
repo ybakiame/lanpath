@@ -260,7 +260,6 @@ docs: 更新部署指南中的 Nginx 配置示例
 - [ ] 代码遵循项目规范
 - [ ] 测试已添加或更新
 - [ ] 文档已更新
-- [ ] CHANGELOG 已更新（如适用）
 - [ ] 手动测试通过
 
 ## 相关 Issue
@@ -325,7 +324,6 @@ Closes #456
 | 开发指南 | `docs/development.md` | 开发环境、变更工作流、测试与调试 |
 | API 参考 | `docs/api_reference.md` | REST API 文档 |
 | 部署指南 | `docs/deployment.md` | 生产部署说明 |
-| 变更日志 | `CHANGELOG.md` | 各版本用户可见变更 |
 | 贡献指南 | `docs/contributing.md` | 本文档 |
 
 ### 文档规范
@@ -350,33 +348,15 @@ Closes #456
 
 ### 发布步骤
 
-1. 将 `CHANGELOG.md` 的 `[Unreleased]` 条目移入新的版本标题下并补发布日期
-2. 更新 `Cargo.toml` 中的版本号
-3. 创建 Git Tag: `git tag -a v0.1.0 -m "Release v0.1.0"`
-4. 推送 Tag: `git push origin v0.1.0`
-5. 在 GitHub 创建 Release，填写变更说明
-6. CI 自动构建并发布二进制文件
+1. 从上一个面板标签到待发布提交，按 Git 历史整理面板的用户可见变更、升级注意事项与兼容性说明。核对共享工具和依赖的影响。
+2. 核对 `services/panel/Cargo.toml` 中的版本号、锁文件与验证结果。
+3. 为通过验证的提交创建并推送与版本匹配的 `panel/v<版本>` 标签。根目录的 `v<版本>` 标签用于桌面端。
+4. 等待面板发布工作流创建 GitHub Release，核对制品和校验文件，再将整理好的发布说明补入该 Release。
 
-### CHANGELOG 格式
+在仓库根目录下，以下示例列出两个已有面板标签之间的候选变更。整理新版本时将范围替换为实际的面板标签和待发布提交。
 
-```markdown
-## [0.2.0] - 2024-02-15
-
-### Added
-- 新增 Hysteria2 协议支持
-- 添加节点批量导入功能
-- 支持自定义订阅模板
-
-### Changed
-- 优化配置推送性能，减少 50% 延迟
-- 升级依赖: tokio 1.45, axum 0.8
-
-### Fixed
-- 修复 Agent 断连后偶发崩溃问题 (#789)
-- 修复订阅链接凭证注入错误 (#790)
-
-### Security
-- 更新 rustls 到 0.23.5，修复潜在漏洞
+```sh
+git log --oneline panel/v0.5.0-rc.7..panel/v0.5.0-rc.8 -- services/panel .github/workflows/panel-*.yaml package.json bun.lock devenv.nix devenv.yaml devenv.lock nix
 ```
 
 ---

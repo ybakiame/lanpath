@@ -126,7 +126,7 @@ git commit -m "feat: your feature description"
 - **验证**：`cargo fmt --all --check`、`cargo clippy --workspace --all-targets -- -D warnings`、
   `cargo test --workspace`；涉及 Rust 提交前跑 `bun run verify:rust`；前端改动跑对应包
   `bun run --filter <pkg> verify`。
-- **文档**：按 AGENTS.md 的文档同步要求更新受影响文档；用户可见变更写入 `CHANGELOG.md`。
+- **文档**：按 AGENTS.md 的文档同步要求更新受影响文档。
 - **最终复查**：`git diff` 逐项复查，确认无无关改动、无半成品；提交遵循[贡献指南](contributing.md)。
 
 #### 缺陷修复（bugfix）
@@ -138,7 +138,7 @@ git commit -m "feat: your feature description"
 - **实现**：最小修复；禁止顺带重构无关代码或格式化无关文件（原子化提交）。
 - **验证**：为缺陷补充回归测试（无法自动化的前端场景记录手动验证步骤）；运行受影响
   crate 测试与 CI 同款命令。
-- **文档**：若行为或配置语义变化，同步 `docs/` 与 `CHANGELOG.md`（`### Fixed`）。
+- **文档**：若行为或配置语义变化，同步受影响的使用说明。
 - **最终复查**：确认修复能通过原始复现步骤，且未掩盖相邻问题。
 
 #### 重构（refactor）
@@ -155,7 +155,7 @@ git commit -m "feat: your feature description"
 
 #### 文档（docs）
 
-- **使用时机**：仅修改说明性内容（README、docs/、AGENTS.md、CHANGELOG）。
+- **使用时机**：仅修改说明性内容（README、docs/、AGENTS.md）。
 - **上下文发现**：相关内容以**当前实现与可验证行为**为准（见 [AGENTS.md 停止条件](../AGENTS.md#停止与升级)）；
   采集代码/配置证据，避免凭印象改写。
 - **计划**：列出涉及的文档、交叉引用与需要同步的索引（`docs/README.md`）。
@@ -624,7 +624,6 @@ SELECT * FROM clients; # 查看客户端
 - [ ] README.md 已更新（如添加新功能或变更使用方式）
 - [ ] AGENTS.md 已更新（如变更架构或规范）
 - [ ] `docs/` 下相关文档及 `docs/README.md` 索引已更新
-- [ ] `CHANGELOG.md` 已记录用户可见变更
 
 ---
 

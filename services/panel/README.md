@@ -143,7 +143,6 @@ bun run --filter lanpath-panel-web verify
 - [API 参考](docs/api_reference.md)
 - [架构说明](docs/architecture.md)
 - [Nix 开发环境](../../devenv.md)
-- [变更日志](CHANGELOG.md)
 
 ## 安全说明
 
