@@ -202,6 +202,18 @@ pub(crate) fn rulesets_page() -> impl IntoElement {
             move || editor_open.get(),
             move || editor::editor_dialog(editor_state.clone()),
         ))
+        .child(crate::rules_view::builtins::dialog(
+            state.builtin,
+            error,
+            move |_| match crate::rulesets::RuleSetsService::open().and_then(|s| s.list_snapshot())
+            {
+                Ok(snapshot) => {
+                    items.set(snapshot.items);
+                    group_list.set(snapshot.groups);
+                }
+                Err(e) => error.set(Some(e.to_string())),
+            },
+        ))
         .child(groups_sheet(group_sheet))
         .child(
             crate::ui::confirm_dialog(move || confirm_delete.get().is_some())

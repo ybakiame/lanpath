@@ -305,7 +305,7 @@ rules.kind: "Match type"
 rules.target: "Match value"
 rules.action: "Route"
 rules.lines: "One rule per line"
-rules.first: "Insert first (highest priority)"
+rules.first: "Place standalone rules first"
 rules.save_edit: "Save changes"
 rules.add: "Add rules"
 rules.reset: "Reset editor"
@@ -843,11 +843,9 @@ logs.search: Search visible logs
 logs.no_match: No matching logs. Change the search or filters.
 logs.matches: "%{count} of %{total} entries match"
 connections.no_match: No matching connections. Change the search or outbound filter.
-rules.domains.title: Domain lists
-rules.domains.hint: One domain per line, including subdomains. Saving an empty list removes its rule.
-rules.domains.managed: Edit on Rules
-rules.domains.delete: This deletes the entire domain list and its rule.
-rules.domains.direct: Direct
-rules.domains.proxy: Proxy
-rules.domains.block: Block
-rules.domains.count: "%{name} · %{count} domains"
+rules.builtins.title: "Built-in rule sets"
+rules.builtins.hint: "One per line, e.g. suffix example.com, cidr 10.0.0.0/8 or port 443. Bare domains match suffixes."
+rules.builtins.direct: Direct
+rules.builtins.proxy: Proxy
+rules.builtins.block: Block
+rules.builtins.count: "%{name} · %{count} conditions"

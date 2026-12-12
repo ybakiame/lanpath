@@ -32,3 +32,54 @@ async fn quick_rules_and_typescript_pass_real_sing_box_validator() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+#[ignore = "set LANPATH_TEST_SINGBOX to a sing-box 1.14 binary"]
+fn default_sets_and_all_condition_types_pass_real_core_check() {
+    let singbox = std::env::var_os("LANPATH_TEST_SINGBOX").unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let service = Rules::for_root(root.path()).unwrap();
+    lanpath_client::settings::persist_app_section(root.path(),"core",&json!({"type":"sing-box","channel":"stable","current":{"version":"1.14.4","path":"cores/sing-box/1.14.4/sing-box.exe"}})).unwrap();
+    builtins::initialize(root.path()).unwrap();
+    for input in [
+        "",
+        "domain example.com -> direct\nsuffix kimi.com -> direct\nkeyword abc -> proxy\ncidr 10.0.0.0/8 -> proxy\nprocess sample.exe -> block\nport 443 -> reject\nport 100-200 -> block",
+    ] {
+        if !input.is_empty() {
+            service.add_lines(input, false).unwrap();
+        }
+        let mut config = json!({"outbounds":[{"tag":"direct","type":"direct"},{"tag":"proxy","type":"direct"}],"route":{"rules":[],"final":"direct"}});
+        apply_singbox_rules(&mut config, &service.load().unwrap());
+        let entries = lanpath_client::rulesets::RuleSetStore::new(root.path().to_owned())
+            .load()
+            .unwrap();
+        for entry in &entries {
+            let lanpath_client::rulesets::RuleSetSource::Manual { content } = &entry.source else {
+                panic!()
+            };
+            assert_eq!(
+                serde_json::from_str::<serde_json::Value>(content).unwrap()["version"],
+                5
+            );
+        }
+        assert!(
+            lanpath_client::rulesets::apply_managed_rule_sets(root.path(), &mut config, &entries)
+                .is_empty()
+        );
+        let path = root.path().join("test.json");
+        std::fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
+        let result = Command::new(&singbox)
+            .arg("check")
+            .arg("-D")
+            .arg(root.path())
+            .arg("-c")
+            .arg(path)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+}

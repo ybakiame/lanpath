@@ -147,7 +147,7 @@ fn ruleset_card(
     used: Memo<Option<std::collections::HashSet<String>>>,
 ) -> AnyElement {
     let entry = row.entry;
-    let managed = crate::rules::domains::index(&entry.id).is_some();
+    let managed = crate::rules::builtins::index(&entry.id).is_some();
     let id = entry.id.clone();
     let tag = entry.tag.clone();
     let is_remote = matches!(entry.source, RuleSetSource::Remote { .. });
@@ -273,15 +273,14 @@ fn ruleset_card(
                     button(ButtonVariant::Ghost)
                         .test_id(format!("ruleset-edit-{}", edit_entry.tag))
                         .size(ButtonSize::Sm)
-                        .disabled(move || managed)
-                        .label(move || {
-                            if managed {
-                                t!("rules.domains.managed")
+                        .label(|| t!("rulesets.edit"))
+                        .on_press(move || {
+                            if let Some(i) = crate::rules::builtins::index(&edit_entry.id) {
+                                edit_state.builtin.set(Some(i));
                             } else {
-                                t!("rulesets.edit")
+                                edit_state.open_edit(&edit_entry)
                             }
-                        })
-                        .on_press(move || edit_state.open_edit(&edit_entry)),
+                        }),
                 )
                 .child(
                     button(ButtonVariant::Ghost)

@@ -19,7 +19,7 @@ fn add_edit_disable_reorder_and_remove_persist() {
     let service = Rules::for_root(dir.path()).unwrap();
     let added = service
         .add_lines(
-            "# personal rules\nsuffix Example.COM. -> proxy\nprocess chrome.exe -> direct",
+            "# personal rules\nsuffix Example.COM. -> regional\nprocess chrome.exe -> regional",
             true,
         )
         .unwrap();
@@ -39,13 +39,13 @@ fn add_edit_disable_reorder_and_remove_persist() {
     service.move_rule(&second, -1).unwrap();
     assert_eq!(service.load().unwrap()[0].id, second);
     service
-        .edit(&first, "domain www.example.com -> reject")
+        .edit(&first, "domain www.example.com -> alternate")
         .unwrap();
     service.toggle(&first).unwrap();
     let reloaded = Rules::for_root(dir.path()).unwrap().load().unwrap();
     let edited = reloaded.iter().find(|r| r.id == first).unwrap();
     assert_eq!(edited.target, "www.example.com");
-    assert_eq!(edited.action, RuleAction::Reject);
+    assert_eq!(edited.action.outbound_tag(), "alternate");
     assert!(!edited.enabled);
     service.remove(&first).unwrap();
     assert!(!service.load().unwrap().iter().any(|r| r.id == first));
@@ -105,82 +105,81 @@ fn rules_share_the_existing_backup_document() {
         .unwrap();
     let raw = std::fs::read_to_string(dir.path().join(RULES_FILE)).unwrap();
     let document = lanpath_client::rules::parse_rules_toml(&raw).unwrap();
-    assert!(document.iter().any(|r| r.target == "example.com"));
+    assert!(document.iter().any(|r| r.target == "lanpath-direct"));
 }
 
 #[test]
-fn domain_lists_preserve_order_toggle_and_existing_rules() {
+fn builtin_sets_group_all_match_types_and_preserve_bindings() {
     let dir = tempfile::tempdir().unwrap();
     let service = Rules::for_root(dir.path()).unwrap();
-    let first = service
-        .add_lines("domain existing.example -> proxy", false)
-        .unwrap();
-    let empty = service.domain_lists().unwrap();
-    let draft = [
-        "Kimi.com.\nkimi.com\ncodebuddy.cn".into(),
-        "proxy.example".into(),
-        "ads.example".into(),
-    ];
-    let rows = service.save_domains(&empty, draft).unwrap();
-    assert_eq!(rows.len(), 4);
-    assert_eq!(first[0], rows[0]);
-    assert_eq!(rows[3].action, RuleAction::Reject);
-    let path = dir
-        .path()
-        .join("rulesets/files/lanpath-domains-direct.json");
-    let raw: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    assert_eq!(
-        raw["rules"][0]["domain_suffix"],
-        json!(["kimi.com", "codebuddy.cn"])
+    let initial = service.load().unwrap();
+    assert_eq!(initial.len(), 3);
+    assert_eq!(initial[2].action, RuleAction::Reject);
+    let source = |name: &str| -> Value {
+        serde_json::from_slice(
+            &std::fs::read(
+                dir.path()
+                    .join(format!("rulesets/files/lanpath-{name}.json")),
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    for name in ["direct", "proxy", "block"] {
+        assert_eq!(source(name), json!({"version":2,"rules":[]}));
+    }
+    let empty = service.builtin_lists().unwrap();
+    service.move_rule(&initial[1].id, -1).unwrap();
+    let before = service.toggle(&initial[0].id).unwrap();
+    let input = "suffix Kimi.com. -> direct\nsuffix kimi.com -> direct\nsuffix codebuddy.cn -> direct\ndomain www.example.org -> direct\nkeyword abc -> proxy\ncidr 10.0.0.0/8 -> proxy\nprocess browser.exe -> block\nport 443 -> reject\nport 100-200 -> block";
+    assert_eq!(service.add_lines(input, true).unwrap(), before);
+    assert!(
+        !service
+            .insert_rules(parse_lines(input).unwrap(), false)
+            .unwrap()
+            .1
     );
-    let saved = service.domain_lists().unwrap();
-    service.move_rule(&rows[1].id, -1).unwrap();
-    service.toggle(&rows[1].id).unwrap();
-    let mut update = saved.clone();
-    update[0].push_str("\nwot-ui.cn");
-    let result = service.save_domains(&saved, update.clone()).unwrap();
-    assert_eq!(rows[1].id, result[0].id);
-    assert!(!result[0].enabled);
-    assert!(service.save_domains(&saved, empty.clone()).is_err());
-    let mut invalid = update.clone();
-    invalid[2] = "https://bad".into();
-    assert!(service.save_domains(&update, invalid).is_err());
-    assert_eq!(service.domain_lists().unwrap(), update);
-    let left = service.save_domains(&update, empty).unwrap();
-    assert_eq!(left, first);
-    assert!(!path.exists());
+    assert_eq!(
+        source("direct")["rules"],
+        json!([{"domain":["www.example.org"]},{"domain_suffix":["kimi.com","codebuddy.cn"]}])
+    );
+    assert_eq!(
+        source("proxy")["rules"],
+        json!([{"domain_keyword":["abc"]},{"ip_cidr":["10.0.0.0/8"]}])
+    );
+    assert_eq!(
+        source("block")["rules"],
+        json!([{"port":[443]},{"port_range":["100:200"]},{"process_name":["browser.exe"]}])
+    );
+    let saved = service.builtin_lists().unwrap();
+    assert!(service.save_builtins(&empty, empty.clone()).is_err());
+    assert!(service.remove("lanpath-direct").is_err());
+    let mut changed = saved.clone();
+    changed[0].push_str("\nsuffix wot-ui.cn");
+    service.save_builtins(&saved, changed.clone()).unwrap();
+    assert_eq!(service.builtin_lists().unwrap(), changed);
+    assert_eq!(service.save_builtins(&changed, empty).unwrap(), before);
+    assert_eq!(source("direct")["rules"], json!([]));
+    assert_eq!(
+        service
+            .add_lines("ruleset geo -> direct\ndomain custom.example -> corp", true)
+            .unwrap()
+            .len(),
+        5
+    );
 }
 
 #[test]
-fn domain_lists_do_not_overwrite_manual_sets_or_remove_referenced_files() {
-    use lanpath_client::rulesets::{RuleSetEntry, RuleSetSource, RuleSetStore};
-    let dir = tempfile::tempdir().unwrap();
-    let service = Rules::for_root(dir.path()).unwrap();
-    let empty = service.domain_lists().unwrap();
-    let mut draft = empty.clone();
-    draft[0] = "kimi.com".into();
-    let rows = service.save_domains(&empty, draft.clone()).unwrap();
-    service
-        .add_lines("ruleset lanpath-domains-direct -> reject", false)
-        .unwrap();
-    assert!(service.remove(&rows[0].id).is_err());
-    assert_eq!(service.domain_lists().unwrap(), draft);
-    let store = RuleSetStore::new(dir.path().to_owned());
-    let mut manifest = store.load_manifest().unwrap();
-    manifest.items.push(RuleSetEntry {
-        id: "independent".into(),
-        tag: "lanpath-domains-proxy".into(),
-        name: "user".into(),
-        category: "custom".into(),
-        source: RuleSetSource::Manual {
-            content: r#"{"version":2,"rules":[{"domain":["test.example"]}]}"#.into(),
-        },
-        remote_state: Default::default(),
-        created_at: 1,
-    });
-    store.save_manifest(&manifest).unwrap();
-    let mut changed = draft.clone();
-    changed[1] = "proxy.example".into();
-    assert!(service.save_domains(&draft, changed).is_err());
-    assert_eq!(store.load_manifest().unwrap(), manifest);
+fn source_versions_track_sing_box_releases() {
+    for (v, n) in [
+        ("1.8.3", 1),
+        ("1.10.0", 2),
+        ("v1.11.2", 3),
+        ("1.12.8", 3),
+        ("1.13.1", 4),
+        ("1.14.4", 5),
+        ("", 2),
+    ] {
+        assert_eq!(builtins::format_version(v), n);
+    }
 }

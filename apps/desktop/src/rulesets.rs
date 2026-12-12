@@ -63,8 +63,8 @@ impl RuleSetsService {
     }
 
     pub(crate) fn upsert(&self, mut entry: RuleSetEntry) -> LanpathResult<RuleSetsSnapshot> {
-        if crate::rules::domains::index(&entry.id).is_some() {
-            return Err(LanpathError::Validation("请在规则页编辑域名清单".into()));
+        if crate::rules::builtins::index(&entry.id).is_some() {
+            return Err(LanpathError::Validation("请使用内置规则集编辑器".into()));
         }
         let _guard = self.root.business_guard();
         self.root.ensure_writable()?;
@@ -110,8 +110,8 @@ impl RuleSetsService {
     }
 
     pub(crate) fn delete(&self, id: &str) -> LanpathResult<RuleSetsSnapshot> {
-        if crate::rules::domains::index(id).is_some() {
-            return Err(LanpathError::Validation("请在规则页编辑域名清单".into()));
+        if crate::rules::builtins::index(id).is_some() {
+            return Err(LanpathError::Validation("请使用内置规则集编辑器".into()));
         }
         let _guard = self.root.business_guard();
         self.root.ensure_writable()?;

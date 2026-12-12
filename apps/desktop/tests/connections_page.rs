@@ -1,6 +1,6 @@
 //! 「连接」监控页与概览图表端到端集成测试：
 //! 概览实时流量图/代理比例环/7日柱状图渲染、核心启动后拉取活跃连接与命中规则、
-//! 搜索与出站筛选、一键写入直连规则（持久化到 rules.toml + Toast 反馈）、
+//! 搜索与出站筛选、一键写入直连规则（持久化到 直连规则集 + Toast 反馈）、
 //! 跳转自定义规则预填以及单条/全部断开连接。
 
 mod common;
@@ -50,17 +50,17 @@ fn connections_page_tracks_live_traffic_filters_adds_quick_rules_and_closes() {
     app.wait_for("DOMAIN-SUFFIX · github.com").unwrap();
     app.wait_for("id:connection-row-conn-dns-2").unwrap();
 
-    // 4. 一键添加到直连规则：写入 rules.toml 顶部并弹出 Toast 反馈。
+    // 4. 一键添加到直连规则：写入 Direct 文件并弹出 Toast 反馈。
     app.press("id:connections-rule-direct-conn-gh-1").unwrap();
     app.wait_for("已添加规则：suffix github.com -> direct")
         .unwrap();
     let saved_rules = lanpath_client::rules::load_rules(dir.path()).unwrap();
-    assert!(
-        saved_rules
-            .iter()
-            .any(|r| r.target == "github.com"
-                && r.action == lanpath_client::rules::RuleAction::Direct),
-        "rules.toml 应包含一键添加的 github.com 直连规则，实际：{saved_rules:?}"
+    assert_eq!(saved_rules.len(), 3);
+    let file = dir.path().join("rulesets/files/lanpath-direct.json");
+    let json: serde_json::Value = serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+    assert_eq!(
+        json["rules"][0]["domain_suffix"],
+        serde_json::json!(["github.com"])
     );
 
     // 重复点击不产生重复规则并提示已存在。

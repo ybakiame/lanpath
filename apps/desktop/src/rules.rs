@@ -1,6 +1,6 @@
 //! 快速规则业务：将用户规则持久化在 `<data_root>/rules.toml`（与订阅/备份共用业务锁），
 //! 仅保存自定义规则列表，不包含最终覆写切片；合成时注入 sing-box 配置。
-pub(crate) mod domains;
+pub(crate) mod builtins;
 pub(crate) mod syntax;
 mod trace;
 
@@ -74,18 +74,14 @@ impl Rules {
     }
 
     pub(crate) fn add_lines(&self, source: &str, first: bool) -> LanpathResult<Vec<LocalRule>> {
-        let incoming = parse_lines(source)?;
-        self.mutate(move |rules| {
-            if first {
-                rules.splice(0..0, incoming);
-            } else {
-                rules.extend(incoming);
-            }
-            Ok(())
-        })
+        self.insert_rules(parse_lines(source)?, first)
+            .map(|(rows, _)| rows)
     }
 
     pub(crate) fn edit(&self, id: &str, source: &str) -> LanpathResult<Vec<LocalRule>> {
+        if builtins::index(id).is_some() {
+            return Err(LanpathError::Validation("请编辑内置规则集".into()));
+        }
         let mut parsed = parse_lines(source)?;
         if parsed.len() != 1 {
             return Err(LanpathError::Validation("编辑时请输入一条规则".into()));
@@ -115,11 +111,8 @@ impl Rules {
     }
 
     pub(crate) fn remove(&self, id: &str) -> LanpathResult<Vec<LocalRule>> {
-        if let Some(index) = domains::index(id) {
-            let before = self.domain_lists()?;
-            let mut draft = before.clone();
-            draft[index].clear();
-            return self.save_domains(&before, draft);
+        if builtins::index(id).is_some() {
+            return Err(LanpathError::Validation("内置规则可停用，不能删除".into()));
         }
         self.mutate(|rules| {
             rules.retain(|r| r.id != id);

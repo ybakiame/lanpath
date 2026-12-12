@@ -68,7 +68,7 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<(usize, LocalRule)>>) -> imp
                         .child(
                             text(move || {
                                 row.get()
-                                    .map(|r| domains::summary(&r, sets))
+                                    .map(|r| builtins::summary(&r, sets))
                                     .unwrap_or_default()
                             })
                             .text_size(px(13.5))
@@ -149,6 +149,11 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<(usize, LocalRule)>>) -> imp
                             button(ButtonVariant::Ghost)
                                 .size(ButtonSize::Sm)
                                 .test_id("rule-remove")
+                                .disabled(move || {
+                                    row.get().is_some_and(|r| {
+                                        crate::rules::builtins::index(&r.id).is_some()
+                                    })
+                                })
                                 .prefix(|| {
                                     crate::ui::icon::icon_sized(
                                         Icon::Trash,

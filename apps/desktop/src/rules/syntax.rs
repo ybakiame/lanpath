@@ -19,7 +19,7 @@ pub(crate) fn parse_lines(source: &str) -> LanpathResult<Vec<LocalRule>> {
     }
     Ok(rules)
 }
-fn parse_line(line: &str) -> Result<LocalRule, String> {
+pub(super) fn parse_line(line: &str) -> Result<LocalRule, String> {
     let (condition, action) = line
         .split_once("->")
         .ok_or("格式：suffix example.com -> proxy")?;
@@ -66,7 +66,7 @@ fn parse_line(line: &str) -> Result<LocalRule, String> {
         "" => return Err("缺少出口目标（如 proxy / direct / reject 或自定义策略组名）".into()),
         "proxy" => RuleAction::Proxy,
         "direct" => RuleAction::Direct,
-        "reject" => RuleAction::Reject,
+        "reject" | "block" => RuleAction::Reject,
         custom => {
             if custom.contains(char::is_whitespace) || custom.contains("->") {
                 return Err("出口名称不能包含空白或 ->".into());

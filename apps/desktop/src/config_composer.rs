@@ -188,16 +188,18 @@ impl ConfigComposer {
         let profile_config =
             build_core_config_from_overwrite(&nodes, &effective, &overwrite).await?;
         let mut value = compose_singbox_config(&profile_config, mixed_port, None)?;
-        let rules = crate::rules::Rules::for_root(self.root.path())?.load()?;
-        crate::rules::apply_singbox_rules(&mut value, &rules);
-        crate::rules::normalize_singbox_ports(&mut value);
-
         let ruleset_store =
             lanpath_client::rulesets::RuleSetStore::new(self.root.path().to_path_buf());
-        let mut manifest = {
+        let (rules, mut manifest) = {
             let _guard = self.root.business_guard();
-            ruleset_store.load_manifest()?
+            crate::rules::builtins::initialize(self.root.path())?;
+            (
+                lanpath_client::rules::load_rules(self.root.path())?,
+                ruleset_store.load_manifest()?,
+            )
         };
+        crate::rules::apply_singbox_rules(&mut value, &rules);
+        crate::rules::normalize_singbox_ports(&mut value);
         if !manifest.groups.is_empty() || !manifest.items.is_empty() {
             warnings.extend(lanpath_client::rulesets::expand_rule_set_groups(
                 &mut value,
@@ -214,7 +216,21 @@ impl ConfigComposer {
                 warnings.extend(rs_warnings);
                 if changed {
                     let _guard = self.root.business_guard();
-                    let _ = ruleset_store.save_manifest(&manifest);
+                    // 下载期间用户可能已编辑内置文件，只回填同源远程条目的状态。
+                    let mut latest = ruleset_store.load_manifest()?;
+                    for entry in &mut latest.items {
+                        if matches!(
+                            entry.source,
+                            lanpath_client::rulesets::RuleSetSource::Remote { .. }
+                        ) && let Some(updated) = manifest
+                            .items
+                            .iter()
+                            .find(|e| e.id == entry.id && e.source == entry.source)
+                        {
+                            entry.remote_state = updated.remote_state.clone();
+                        }
+                    }
+                    ruleset_store.save_manifest(&latest)?;
                 }
             }
         }

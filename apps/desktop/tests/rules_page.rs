@@ -16,7 +16,15 @@ fn quick_add_batch_failure_disable_and_reopen_use_real_storage() {
     };
     assert!(dir.path().join("rules.toml").is_file());
     assert!(!dir.path().join("rules.json").exists());
-    assert!(read_rules().iter().any(|r| r.target == "example.com"));
+    assert_eq!(read_rules().len(), 3);
+    let source = |action: &str| {
+        std::fs::read_to_string(
+            dir.path()
+                .join(format!("rulesets/files/lanpath-{action}.json")),
+        )
+        .unwrap()
+    };
+    assert!(source("proxy").contains("example.com"));
     assert!(!dir.path().join("local_override.json").exists());
     app.press("批量输入").unwrap();
     app.type_text(
@@ -26,7 +34,7 @@ fn quick_add_batch_failure_disable_and_reopen_use_real_storage() {
     .unwrap();
     app.press("添加规则").unwrap();
     app.wait_for("text:/第 2 行/").unwrap();
-    assert!(!read_rules().iter().any(|r| r.target == "batch.example.com"));
+    assert!(!source("direct").contains("batch.example.com"));
     app.clear("id:rules-batch").unwrap();
     app.type_text("id:rules-batch", "domain batch.example.com -> direct")
         .unwrap();
@@ -51,7 +59,7 @@ fn quick_add_batch_failure_disable_and_reopen_use_real_storage() {
     assert!(
         !read_rules()
             .iter()
-            .find(|r| r.target == "batch.example.com")
+            .find(|r| r.target == "lanpath-direct")
             .unwrap()
             .enabled
     );
@@ -59,7 +67,10 @@ fn quick_add_batch_failure_disable_and_reopen_use_real_storage() {
     let mut reopened = start_app(entries).0;
     common::wait_ready(&mut reopened);
     common::navigate(&mut reopened, "规则");
-    reopened.wait_for("text:/batch.example.com/").unwrap();
+    reopened
+        .type_text("id:rules-search", "batch.example.com")
+        .unwrap();
+    reopened.wait_for("Direct · 1 条条件").unwrap();
 }
 #[test]
 fn diagnostics_domain_prefills_quick_rule_and_checks_saved_order() {
@@ -85,8 +96,7 @@ fn diagnostics_domain_prefills_quick_rule_and_checks_saved_order() {
     app.wait_for("text:/8.8.8.8/").unwrap();
     app.press("id:diagnostics-order").unwrap();
     app.wait_for("id:diagnostics-order-list").unwrap();
-    app.wait_for("text:/domain_suffix.*docs.example.com/")
-        .unwrap();
+    app.wait_for("text:/rule_set.*lanpath-proxy/").unwrap();
     app.clear("id:diagnostics-target").unwrap();
     assert!(!app.screen().matches("text:/首个可判定出口/").unwrap());
     app.type_text("id:diagnostics-target", "https://example.com/path")
@@ -111,23 +121,23 @@ fn override_editor_exposes_only_typescript() {
 }
 
 #[test]
-fn domain_lists_keep_drafts_across_tabs_and_use_one_rule_each() {
+fn builtin_lists_keep_drafts_across_tabs_and_use_one_rule_each() {
     let (dir, entries) = data_root();
     let mut app = start_app(entries).0;
     common::wait_ready(&mut app);
     common::navigate(&mut app, "规则");
-    app.press("id:rules-open-domains").unwrap();
-    app.type_text("id:domains-input", "kimi.com\ncodebuddy.cn")
+    app.press("id:rules-open-builtins").unwrap();
+    app.type_text("id:builtins-input", "kimi.com\ncodebuddy.cn")
         .unwrap();
-    app.press("id:domains-block >> role:tab").unwrap();
-    app.type_text("id:domains-input", "ads.example").unwrap();
-    app.press("id:domains-save").unwrap();
+    app.press("id:builtins-block >> role:tab").unwrap();
+    app.type_text("id:builtins-input", "ads.example").unwrap();
+    app.press("id:builtins-save").unwrap();
     app.wait_for("规则已保存，下次启动或重启核心时应用。")
         .unwrap();
     let rules = lanpath_client::rules::load_rules(dir.path()).unwrap();
-    assert_eq!(rules.len(), 2);
-    assert_eq!(rules[0].target, "lanpath-domains-direct");
-    assert_eq!(rules[1].target, "lanpath-domains-block");
+    assert_eq!(rules.len(), 3);
+    assert_eq!(rules[0].target, "lanpath-direct");
+    assert_eq!(rules[2].target, "lanpath-block");
     app.type_text("id:rules-search", "codebuddy.cn").unwrap();
-    app.wait_for("Direct · 2 个域名").unwrap();
+    app.wait_for("Direct · 2 条条件").unwrap();
 }

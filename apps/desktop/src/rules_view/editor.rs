@@ -15,7 +15,7 @@ use nsh_core::prelude::*;
 
 pub(super) fn editor(state: State) -> impl IntoElement {
     let lists = state.lists;
-    let form = state.clone();
+    let first = state.first;
     let enter = state.clone();
     let batch = state.batch;
     let mode = state.mode;
@@ -49,7 +49,7 @@ pub(super) fn editor(state: State) -> impl IntoElement {
                     ],
                     mode,
                 ))
-                .child(button(ButtonVariant::Outline).size(ButtonSize::Sm).test_id("rules-open-domains").label(||t!("rules.domains.title")).on_press(move||lists.set(Some(0))))
+                .child(button(ButtonVariant::Outline).size(ButtonSize::Sm).test_id("rules-open-builtins").label(||t!("rules.builtins.title")).on_press(move||lists.set(Some(0))))
                 .child(
                     button(ButtonVariant::Outline)
                         .test_id("rules-open-groups")
@@ -194,9 +194,7 @@ pub(super) fn editor(state: State) -> impl IntoElement {
                 .flex_wrap()
                 .items_center()
                 .gap_3()
-                .child(checkbox(form.first, || t!("rules.first"), move |v| {
-                    form.first.set(v)
-                }))
+                .child(when(move||editing_id.get().is_none() && (mode.get()==1||kind.get()=="ruleset"||!matches!(action.get().as_str(),"direct"|"proxy"|"reject")),move||checkbox(first,||t!("rules.first"),move|v|first.set(v))))
                 .child(view().flex_1())
                 .child(
                     button(ButtonVariant::Ghost)

@@ -1,5 +1,5 @@
 //! 快速规则工作台：表单、批量输入、排序与本地匹配预览。
-mod domains;
+pub(crate) mod builtins;
 mod editor;
 mod rows;
 
@@ -89,6 +89,7 @@ impl State {
         match operation(service) {
             Ok(rules) => {
                 self.rules.set(rules);
+                builtins::refresh(self);
                 self.error.set(None);
                 show_toast(t!("rules.saved"));
             }
@@ -124,7 +125,7 @@ impl State {
     }
 
     fn edit(&self, rule: &LocalRule) {
-        if let Some(i) = crate::rules::domains::index(&rule.id) {
+        if let Some(i) = crate::rules::builtins::index(&rule.id) {
             self.lists.set(Some(i));
             return;
         }
@@ -183,7 +184,7 @@ pub(crate) fn rules_page(seed: Signal<String>) -> impl IntoElement {
             .filter(|(_, r)| {
                 query.is_empty()
                     || rule_line(r).to_lowercase().contains(&query)
-                    || domains::matches(r, filtered_state.ruleset_items, &query)
+                    || builtins::matches(r, filtered_state.ruleset_items, &query)
             })
             .collect::<Vec<_>>()
     });
@@ -235,7 +236,7 @@ pub(crate) fn rules_page(seed: Signal<String>) -> impl IntoElement {
                     ),
                 ),
         )
-        .child(domains::editor(state.clone()))
+        .child(builtins::editor(state.clone()))
         .child(rows::rows(state, filtered))
         .child(groups_sheet(sheet_ctrl))
         .child(
@@ -246,13 +247,7 @@ pub(crate) fn rules_page(seed: Signal<String>) -> impl IntoElement {
                 .description(move || {
                     pending
                         .get()
-                        .map(|r| {
-                            if crate::rules::domains::index(&r.id).is_some() {
-                                t!("rules.domains.delete")
-                            } else {
-                                format!("{}\n{}", rule_line(&r), t!("rules.delete_hint"))
-                            }
-                        })
+                        .map(|r| format!("{}\n{}", rule_line(&r), t!("rules.delete_hint")))
                         .unwrap_or_default()
                 })
                 .confirm_label(|| t!("rules.delete_confirm"))
@@ -260,7 +255,6 @@ pub(crate) fn rules_page(seed: Signal<String>) -> impl IntoElement {
                 .on_confirm(move || {
                     if let Some(rule) = pending.get() {
                         remove_state.apply(|s| s.remove(&rule.id));
-                        domains::refresh(&remove_state);
                     }
                     pending.set(None);
                 }),

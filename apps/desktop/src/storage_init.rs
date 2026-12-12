@@ -3,7 +3,7 @@
 //! 新数据根直接初始化 `app.toml`（`[client]` 新装默认：直连
 //! `request_proxy_mode=none`、`mitm_enabled=false`、`data_dir` 本根；
 //! `[core]` 核心选择由共享 `settings`/`core_management` 正常管理）与
-//! `subscriptions.toml`。已有根仅补齐缺失或空白的 Clash API 密钥。
+//! `subscriptions.toml`。同步初始化内置规则集。
 
 use std::path::Path;
 
@@ -58,6 +58,9 @@ pub(crate) fn initialize(root: &Path) -> LanpathResult<()> {
     }
     lanpath_client::singbox_overwrite::SingboxOverwriteStore::new(root.to_path_buf())
         .ensure_initialized()?;
+    if !root.join(lanpath_client::rules::RULES_FILE).exists() {
+        crate::rules::builtins::initialize(root)?;
+    }
     Ok(())
 }
 

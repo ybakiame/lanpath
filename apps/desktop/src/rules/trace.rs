@@ -201,7 +201,31 @@ impl Rules {
             .map(|e| e.tag.clone())
             .collect::<Vec<_>>();
         unused.sort();
-        let hits = probe::lookup(root, &settings, &manifest.items, &referenced, &target).await;
+        let mut hits = HashMap::new();
+        for entry in &manifest.items {
+            if super::builtins::index(&entry.id).is_none() || !referenced.contains(&entry.tag) {
+                continue;
+            }
+            let lanpath_client::rulesets::RuleSetSource::Manual { content } = &entry.source else {
+                continue;
+            };
+            let source: Value = serde_json::from_str(content)?;
+            let conditions = rows(&source);
+            let decisions: Vec<_> = conditions
+                .iter()
+                .map(|r| matches_target(r, &target, "rule", &hits))
+                .collect();
+            let matched = decisions.iter().flatten().any(|(yes, _)| *yes);
+            if matched || decisions.iter().all(Option::is_some) {
+                hits.insert(entry.tag.clone(), matched);
+            }
+        }
+        let remaining = referenced
+            .iter()
+            .filter(|t| !hits.contains_key(*t))
+            .cloned()
+            .collect();
+        hits.extend(probe::lookup(root, &settings, &manifest.items, &remaining, &target).await);
         let mut unavailable = referenced
             .iter()
             .filter(|tag| !hits.contains_key(*tag))

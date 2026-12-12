@@ -13,7 +13,7 @@ use lanpath_client::{
 use lanpath_common::{LanpathError, LanpathResult};
 
 use crate::core_runtime::CoreRuntime;
-use crate::rules::{Rules, rule_line};
+use crate::rules::{Rules, parse_lines};
 
 /// 连接页一次拉取的快照。
 #[derive(Debug, Clone, Default)]
@@ -104,17 +104,10 @@ impl ConnectionsService {
         action: &str,
     ) -> LanpathResult<QuickRuleOutcome> {
         let line = build_rule_line(conn, action)?;
-        let existing = self.rules.load()?;
-        if existing.iter().any(|r| rule_line(r) == line) {
-            return Ok(QuickRuleOutcome {
-                line,
-                already_exists: true,
-            });
-        }
-        self.rules.add_lines(&line, true)?;
+        let (_, changed) = self.rules.insert_rules(parse_lines(&line)?, true)?;
         Ok(QuickRuleOutcome {
             line,
-            already_exists: false,
+            already_exists: !changed,
         })
     }
 }

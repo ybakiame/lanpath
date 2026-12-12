@@ -291,10 +291,37 @@ async fn compose_uses_cache_without_any_network() {
     assert!(tags.contains(&"节点乙"), "{tags:?}");
     // 入站端口取已保存配置的 mixed_port 快照。
     assert_eq!(value["inbounds"][0]["listen_port"], 17891);
-    // 不再内置任何规则集，纯离线缓存合成不会产生规则集缺失告警。
+    // 纯离线缓存合成不会产生规则集缺失告警。
     assert!(preview.missing_tags().is_empty(), "{preview:?}");
     assert!(preview.warnings().is_empty(), "{:?}", preview.warnings());
-    assert_eq!(value["route"]["rule_set"], serde_json::json!([]));
+    assert_eq!(value["route"]["rule_set"].as_array().unwrap().len(), 3);
+    let bindings: Vec<_> = value["route"]["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| r.get("rule_set").is_some())
+        .collect();
+    for (i, (tag, _, action)) in crate::rules::builtins::LISTS.into_iter().enumerate() {
+        let r = bindings[i];
+        assert_eq!(r["rule_set"], tag);
+        assert_eq!(
+            r[if action == "reject" {
+                "action"
+            } else {
+                "outbound"
+            }],
+            action
+        );
+        assert!(
+            value["route"]["rule_set"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|s| s["tag"] == tag
+                    && s["format"] == "source"
+                    && s["path"] == format!("rulesets/files/{tag}.json"))
+        );
+    }
 }
 
 #[tokio::test]
@@ -550,7 +577,7 @@ async fn compose_applies_singbox_overwrite_slices_and_expands_nodes() {
         .cloned()
         .unwrap_or_default();
     assert!(
-        route_sets.is_empty(),
+        route_sets.len() == 3,
         "unexpected builtin rule sets: {route_sets:?}"
     );
 }
@@ -639,7 +666,7 @@ async fn compose_expands_ruleset_groups_across_rules_and_dns_and_injects_local_s
             && r.get("outbound") == Some(&serde_json::json!("direct"))
     }));
     let sets = value["route"]["rule_set"].as_array().unwrap();
-    assert_eq!(sets.len(), 2);
+    assert_eq!(sets.len(), 5);
     assert!(
         sets.iter()
             .any(|s| s["tag"] == "corp-a" && s["path"] == "rulesets/files/rs-a.json")

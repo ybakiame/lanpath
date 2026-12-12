@@ -64,6 +64,13 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
         .find(|node| node.test_id.as_deref() == Some("rulesets-tabs"))
         .unwrap();
     assert_eq!(tabs.bounds.size.height.0, 32.);
+    app.press("id:ruleset-edit-lanpath-direct").unwrap();
+    app.type_text("id:builtins-input", "suffix example.com")
+        .unwrap();
+    app.press("id:builtins-save").unwrap();
+    let body =
+        std::fs::read_to_string(dir.path().join("rulesets/files/lanpath-direct.json")).unwrap();
+    assert!(body.contains("example.com"));
     // 1. 新增手动 JSON 规则集
     app.press("id:rulesets-add").unwrap();
     let panel = app
@@ -90,8 +97,8 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
     assert!(dir.path().join("rulesets/manifest.json").is_file());
     let store = lanpath_client::rulesets::RuleSetStore::new(dir.path().to_path_buf());
     let loaded = store.load().unwrap();
-    assert_eq!(loaded.len(), 1);
-    assert!(store.has_backing_file(&loaded[0]));
+    assert_eq!(loaded.len(), 4);
+    assert!(loaded.iter().all(|e| store.has_backing_file(e)));
 
     // 2. 新增远程规则集并通过真实 HTTP mock 下载 + 304 跳过
     app.press("id:rulesets-add").unwrap();
@@ -172,6 +179,6 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
     app.press("确认删除").unwrap();
     app.wait_for("规则集与本地缓存已删除。").unwrap();
     let after = store.load_manifest().unwrap();
-    assert_eq!(after.items.len(), 1);
+    assert_eq!(after.items.len(), 4);
     assert_eq!(after.groups[0].member_tags, vec!["corp-remote"]);
 }

@@ -9,18 +9,29 @@ pub(super) fn refresh(state: &State) {
 }
 
 pub(super) fn editor(state: State) -> impl IntoElement {
-    let open = state.lists;
+    dialog(state.lists, state.error, move |rows| {
+        state.rules.set(rows);
+        state.search.set(String::new());
+        refresh(&state);
+    })
+}
+pub(crate) fn dialog(
+    open: Signal<Option<usize>>,
+    page_error: Signal<Option<String>>,
+    on_save: impl Fn(Vec<LocalRule>) + Clone + 'static,
+) -> impl IntoElement {
     when(
         move || open.get().is_some(),
         move || {
-            let Some(service) = state.service.clone() else {
+            let Ok(service) = Rules::open() else {
+                page_error.set(Some(t!("subscription.root_unavailable")));
                 open.set(None);
                 return view().into_element();
             };
-            let original = match service.domain_lists() {
+            let original = match service.builtin_lists() {
                 Ok(text) => text,
                 Err(e) => {
-                    state.error.set(Some(e.to_string()));
+                    page_error.set(Some(e.to_string()));
                     open.set(None);
                     return view().into_element();
                 }
@@ -38,13 +49,11 @@ pub(super) fn editor(state: State) -> impl IntoElement {
                     confirm.set(true)
                 }
             };
-            let page = state.clone();
-            let save = move || match service.save_domains(&original, drafts.map(|d| d.get())) {
+            let saved = on_save.clone();
+            let save = move || match service.save_builtins(&original, drafts.map(|d| d.get())) {
                 Ok(rows) => {
-                    page.rules.set(rows);
-                    page.search.set(String::new());
-                    page.error.set(None);
-                    refresh(&page);
+                    page_error.set(None);
+                    saved(rows);
                     close();
                     show_toast(t!("rules.saved"));
                 }
@@ -56,14 +65,14 @@ pub(super) fn editor(state: State) -> impl IntoElement {
                     .gap_3()
                     .child(tab_bar(
                         vec![
-                            ("domains-direct", "rules.domains.direct"),
-                            ("domains-proxy", "rules.domains.proxy"),
-                            ("domains-block", "rules.domains.block"),
+                            ("builtins-direct", "rules.builtins.direct"),
+                            ("builtins-proxy", "rules.builtins.proxy"),
+                            ("builtins-block", "rules.builtins.block"),
                         ],
                         active,
                     ))
                     .child(
-                        text(|| t!("rules.domains.hint"))
+                        text(|| t!("rules.builtins.hint"))
                             .text_color(move || theme().muted_foreground),
                     )
                     .children(drafts.into_iter().enumerate().map(move |(i, draft)| {
@@ -71,8 +80,8 @@ pub(super) fn editor(state: State) -> impl IntoElement {
                             move || active.get() == i,
                             move || {
                                 textarea(draft)
-                                    .test_id("domains-input")
-                                    .accessible_name(|| t!("rules.domains.title"))
+                                    .test_id("builtins-input")
+                                    .accessible_name(|| t!("rules.builtins.title"))
                                     .on_change(move |v| draft.set(v))
                             },
                         )
@@ -91,19 +100,19 @@ pub(super) fn editor(state: State) -> impl IntoElement {
                 .gap_2()
                 .child(
                     button(ButtonVariant::Outline)
-                        .test_id("domains-cancel")
+                        .test_id("builtins-cancel")
                         .label(|| t!("common.cancel"))
                         .on_press(cancel.clone()),
                 )
                 .child(
                     button(ButtonVariant::Primary)
-                        .test_id("domains-save")
+                        .test_id("builtins-save")
                         .label(|| t!("common.save"))
                         .on_press(save),
                 );
             view()
                 .child(sized_form(
-                    || t!("rules.domains.title"),
+                    || t!("rules.builtins.title"),
                     (530., 450.),
                     element_ref(),
                     cancel,
@@ -126,23 +135,31 @@ pub(super) fn editor(state: State) -> impl IntoElement {
 }
 
 pub(super) fn summary(rule: &LocalRule, items: Signal<Vec<RuleSetRow>>) -> String {
-    let Some(i) = crate::rules::domains::index(&rule.id) else {
+    let Some(i) = crate::rules::builtins::index(&rule.id) else {
         return rule_line(rule);
     };
-    let name = crate::rules::domains::LISTS[i].1;
+    let name = crate::rules::builtins::LISTS[i].1;
     let count = items.with(|rows| {
         let entry = &rows.iter().find(|r| r.entry.id == rule.id)?.entry;
-        let lanpath_client::rulesets::RuleSetSource::Manual { content } = &entry.source else {
-            return None;
-        };
-        let json: serde_json::Value = serde_json::from_str(content).ok()?;
-        Some(json["rules"][0]["domain_suffix"].as_array()?.len())
+        Some(
+            crate::rules::builtins::describe(entry)
+                .ok()?
+                .lines()
+                .count(),
+        )
     });
     match count {
-        Some(count) => t!("rules.domains.count", name = name, count = count),
+        Some(count) => t!("rules.builtins.count", name = name, count = count),
         None => rule_line(rule),
     }
 }
 pub(super) fn matches(rule: &LocalRule, items: Signal<Vec<RuleSetRow>>, query: &str) -> bool {
-    crate::rules::domains::index(&rule.id).is_some() && items.with(|rows|rows.iter().any(|r|r.entry.id==rule.id && matches!(&r.entry.source,lanpath_client::rulesets::RuleSetSource::Manual{content} if content.contains(query))))
+    crate::rules::builtins::index(&rule.id).is_some()
+        && items.with(|rows| {
+            rows.iter().any(|r| {
+                r.entry.id == rule.id
+                    && crate::rules::builtins::describe(&r.entry)
+                        .is_ok_and(|text| text.to_lowercase().contains(query))
+            })
+        })
 }
