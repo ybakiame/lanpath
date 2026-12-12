@@ -299,7 +299,16 @@ pub fn section_title(title: impl Fn() -> String + 'static) -> AnyElement {
         .into_element()
 }
 
-/// 页面标题（24pt，600 字重）+ 副标题槽。
+/// 页面标题（24pt，600 字重）。
+pub(crate) fn page_title(title: impl Fn() -> String + 'static) -> AnyElement {
+    text(title)
+        .role(AccessibilityRole::Header)
+        .text_size(px(24.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(move || theme().foreground)
+        .into_element()
+}
+
 pub fn page_header(
     title: impl Fn() -> String + 'static,
     subtitle: impl Fn() -> String + 'static,
@@ -307,13 +316,7 @@ pub fn page_header(
     view()
         .flex_col()
         .gap_1()
-        .child(
-            text(title)
-                .role(AccessibilityRole::Header)
-                .text_size(px(24.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(move || theme().foreground),
-        )
+        .child(page_title(title))
         .child(
             text(subtitle)
                 .text_size(px(14.0))

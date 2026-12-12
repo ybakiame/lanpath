@@ -56,9 +56,6 @@ pub(crate) fn global_status_bar() -> impl IntoElement {
                     } else {
                         app_state::runtime_status_line(&status)
                     };
-                    if app_state::proxy_recovery_visible(&status) {
-                        line.push_str(&t!("status.proxy_recovery_short"));
-                    }
                     if subscription_error.get().is_some() || core_error.get().is_some() {
                         line.push_str(&app_state::summary_error_short_line());
                     }

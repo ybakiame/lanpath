@@ -28,19 +28,11 @@ pub(super) fn setup_steps(state: AppState, page: Signal<Page>) -> impl IntoEleme
                         .child(icon(Icon::Rules, Tone::Primary)),
                 )
                 .child(
-                    view()
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            text(|| t!("overview.welcome"))
-                                .text_size(px(20.0))
-                                .font_weight(FontWeight::SEMIBOLD),
-                        )
-                        .child(
-                            text(|| t!("overview.welcome_hint"))
-                                .text_size(px(13.0))
-                                .text_color(move || theme().muted_foreground),
-                        ),
+                    view().flex_col().gap_1().child(
+                        text(|| t!("overview.welcome"))
+                            .text_size(px(20.0))
+                            .font_weight(FontWeight::SEMIBOLD),
+                    ),
                 ),
         )
         .child(ui::separator())

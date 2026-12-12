@@ -167,11 +167,8 @@ fn overview_updates_after_an_offpage_subscription_refresh_completes() {
 
     server.pause_requests(false);
     // 旧 worker 完成后 App 级轮询读到版本变化，概览自动出现真实节点。
-    app.wait_for_within(
-        "text:/离页生效 · 2 个节点 · 格式 ClashYaml/",
-        Duration::from_secs(10),
-    )
-    .unwrap();
+    app.wait_for_within("text:/离页生效 · 2 个节点/", Duration::from_secs(10))
+        .unwrap();
 }
 
 /// 已配置概览显示真实当前生效订阅、实际选中核心与真实运行状态；全局
@@ -186,20 +183,24 @@ fn configured_overview_shows_real_subscription_core_summary_and_status_bar() {
     app.wait_for("当前订阅").unwrap();
     let seen = texts(&app);
     for expected in [
-        "运行订阅 · 2 个节点 · 格式 ClashYaml",
+        "运行订阅 · 2 个节点",
         "sing-box v1.2.3",
         "未运行",
         "订阅：运行订阅 · 核心：sing-box v1.2.3",
     ] {
         assert!(seen.contains(&expected), "missing {expected}: {seen:?}");
     }
-    // 管理操作导航到现有真实页面。
-    app.press("id:overview-manage-subscriptions").unwrap();
-    app.wait_for("id:subscription-name").unwrap();
-    common::navigate(&mut app, "概览");
-    app.wait_for("当前订阅").unwrap();
-    app.press("id:overview-choose-core").unwrap();
-    app.wait_for("id:core-check-remote").unwrap();
+    for id in [
+        "overview-manage-subscriptions",
+        "overview-choose-core",
+        "overview-runtime-status",
+    ] {
+        assert!(!app.screen().matches(&format!("id:{id}")).unwrap());
+    }
+    for label in ["运行会话", "控制接口", "配置依赖关系，不代表网络实测路径"]
+    {
+        assert!(!seen.contains(&label));
+    }
     let _ = dir;
 }
 
@@ -216,11 +217,8 @@ fn starting_from_overview_shares_real_state_across_pages() {
     app.wait_for("id:overview-rate-down").unwrap();
     app.wait_for("id:overview-rate-up").unwrap();
     app.press("id:overview-start").unwrap();
-    app.wait_for_within(
-        "text:/已完成二进制校验并启动：sing-box v1.2.3 · mixed 18371/",
-        Duration::from_secs(45),
-    )
-    .unwrap();
+    app.wait_for_within("text:/核心已启动 · 2 个节点/", Duration::from_secs(45))
+        .unwrap();
     app.wait_for_within(
         "text:/运行中：sing-box v1.2.3 · mixed 18371/",
         Duration::from_secs(30),
@@ -248,11 +246,8 @@ fn starting_from_overview_shares_real_state_across_pages() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within(
-        "已停止核心（强制终止并回收本次进程）",
-        Duration::from_secs(30),
-    )
-    .unwrap();
+    app.wait_for_within("已停止核心", Duration::from_secs(30))
+        .unwrap();
     app.wait_for_within("未运行", Duration::from_secs(30))
         .unwrap();
     let seen = texts(&app);
@@ -277,11 +272,8 @@ fn start_task_survives_leaving_the_overview_page() {
     // 启动在途时立即离页：核心页必须看到同一命令的完成结果。
     common::navigate(&mut app, "核心");
     app.wait_for("id:core-check-remote").unwrap();
-    app.wait_for_within(
-        "text:/已完成二进制校验并启动：sing-box v1.2.3 · mixed 18381/",
-        Duration::from_secs(45),
-    )
-    .unwrap();
+    app.wait_for_within("text:/核心已启动 · 2 个节点/", Duration::from_secs(45))
+        .unwrap();
     app.wait_for_within(
         "text:/运行中：sing-box v1.2.3 · mixed 18381/",
         Duration::from_secs(30),
@@ -291,11 +283,8 @@ fn start_task_survives_leaving_the_overview_page() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within(
-        "已停止核心（强制终止并回收本次进程）",
-        Duration::from_secs(30),
-    )
-    .unwrap();
+    app.wait_for_within("已停止核心", Duration::from_secs(30))
+        .unwrap();
     app.wait_for_within("未运行", Duration::from_secs(30))
         .unwrap();
 }
@@ -321,7 +310,7 @@ fn selecting_a_core_updates_the_shared_summary() {
     app.wait_for("当前订阅").unwrap();
     let seen = texts(&app);
     for expected in [
-        "概览订阅 · 2 个节点 · 格式 ClashYaml",
+        "概览订阅 · 2 个节点",
         "sing-box v1.2.3",
         "订阅：概览订阅 · 核心：sing-box v1.2.3",
     ] {
@@ -343,10 +332,7 @@ fn configured_overview_and_status_bar_follow_english() {
     let seen = texts(&app);
     for expected in [
         "Current Subscription",
-        "Manage subscriptions…",
         "Core",
-        "Choose core…",
-        "Runtime Status",
         "Validate & Start",
         "Not running",
         "Subscription: 运行订阅 · Core: sing-box v1.2.3",
@@ -467,11 +453,8 @@ fn runtime_result_and_status_follow_language_changes() {
     let mut app = start_app(entries).0;
     app.wait_for("当前订阅").unwrap();
     app.press("id:overview-start").unwrap();
-    app.wait_for_within(
-        "text:/已完成二进制校验并启动：sing-box v1.2.3/",
-        Duration::from_secs(45),
-    )
-    .unwrap();
+    app.wait_for_within("text:/核心已启动 · 2 个节点/", Duration::from_secs(45))
+        .unwrap();
     app.wait_for_within("text:/运行中：sing-box v1.2.3/", Duration::from_secs(30))
         .unwrap();
 
@@ -507,11 +490,8 @@ fn rapid_repeated_start_is_single_flight_and_keeps_the_success_result() {
     // 第二个 press 在 busy 预约后应被禁用/拒绝；某些 headless 驱动会返回
     // disabled 错误，因此不把这次 press 的 Result 当作产品结果。
     let _ = app.press("id:overview-start");
-    app.wait_for_within(
-        "text:/已完成二进制校验并启动：sing-box v1.2.3/",
-        Duration::from_secs(45),
-    )
-    .unwrap();
+    app.wait_for_within("text:/核心已启动 · 2 个节点/", Duration::from_secs(45))
+        .unwrap();
     app.wait_for_within("text:/运行中：sing-box v1.2.3/", Duration::from_secs(30))
         .unwrap();
     let seen = texts(&app);

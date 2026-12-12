@@ -8,7 +8,7 @@ use crate::{
         empty_with_icon,
         icon::{Icon, Tone, icon_sized},
         input::{field, input},
-        layout::{AlertTone, SurfaceLevel, alert_banner, page_header, section_title, surface},
+        layout::{AlertTone, SurfaceLevel, alert_banner, section_title, surface},
         spinner,
     },
 };
@@ -54,10 +54,7 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
         .min_h(px(0.0))
         .flex_col()
         .gap_4()
-        .child(page_header(
-            || t!("diagnostics.title"),
-            || t!("diagnostics.subtitle"),
-        ))
+        .child(crate::ui::layout::page_title(|| t!("diagnostics.title")))
         .child(
             surface(SurfaceLevel::Card)
                 .p_4()

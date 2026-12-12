@@ -53,9 +53,8 @@ fn navigating_to_the_backup_page_shows_export_and_import_scope() {
     for expected in [
         "导出加密备份",
         "从备份恢复",
-        "密码只保存在内存",
-        "恢复需重启应用完成",
-        "密码只用于加密，丢失无法找回",
+        "恢复后需重启应用",
+        "丢失无法找回",
     ] {
         assert!(
             seen.iter().any(|text| text.contains(expected)),

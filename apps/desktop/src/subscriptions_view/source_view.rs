@@ -44,7 +44,7 @@ pub(super) fn source_dialog(state: SubscriptionPageState) -> AnyElement {
     };
     let close_state = state.clone();
     let content = open.source.content.clone();
-    let format = format!("{:?}", open.source.format);
+    let format = super::format_label(open.source.format);
     crate::ui::dialog::form_dialog(
         move || t!("subscription.source_title", name = open.name.clone()),
         crate::ui::dialog::DialogSize::Form,

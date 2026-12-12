@@ -19,53 +19,50 @@ pub(super) fn export_card(state: BackupPageState) -> impl IntoElement {
     let copy_state = state.clone();
     let copy_password = state.export_password;
     let export_status = state.export_status;
-    section(
-        "导出加密备份",
-        "把当前订阅、覆写与请求设置打包为 age 加密备份（.zip.age）。密码只用于加密，丢失无法找回；请使用密码管理器保存。",
-    )
-    .child(password_input(password_state))
-    .child(
-        view()
-            .flex_row()
-            .flex_wrap()
-            .items_center()
-            .gap_2()
-            .child(export_button(button_state))
-            .child(generate_button(generate_state))
-            .child(
-                crate::ui::button(crate::ui::ButtonVariant::Outline)
-                    .size(crate::ui::ButtonSize::Sm)
-                    .prefix(|| icon_sized(Icon::Copy, Tone::Muted, 13.0))
-                    .label(|| t!("backup.copy_password"))
-                    .test_id("backup-copy-password")
-                    .disabled(move || copy_password.get().is_empty())
-                    .on_press(move || {
-                        drop(set_clipboard(copy_state.export_password.get()));
-                        copy_state.export_status.set(None);
-                        crate::ui::feedback::show_toast(t!("backup.password_copied"));
-                    }),
-            )
-            .child(when(
-                move || status_state.exporting.get(),
-                || {
-                    text(|| "导出中…".to_owned())
+    section("导出加密备份", "备份包含订阅、覆写和请求设置。")
+        .child(password_input(password_state))
+        .child(
+            view()
+                .flex_row()
+                .flex_wrap()
+                .items_center()
+                .gap_2()
+                .child(export_button(button_state))
+                .child(generate_button(generate_state))
+                .child(
+                    crate::ui::button(crate::ui::ButtonVariant::Outline)
+                        .size(crate::ui::ButtonSize::Sm)
+                        .prefix(|| icon_sized(Icon::Copy, Tone::Muted, 13.0))
+                        .label(|| t!("backup.copy_password"))
+                        .test_id("backup-copy-password")
+                        .disabled(move || copy_password.get().is_empty())
+                        .on_press(move || {
+                            drop(set_clipboard(copy_state.export_password.get()));
+                            copy_state.export_status.set(None);
+                            crate::ui::feedback::show_toast(t!("backup.password_copied"));
+                        }),
+                )
+                .child(when(
+                    move || status_state.exporting.get(),
+                    || {
+                        text(|| "导出中…".to_owned())
+                            .text_size(px(12.5))
+                            .text_color(move || theme().muted_foreground)
+                    },
+                )),
+        )
+        .child(when(
+            move || export_status.get().is_some(),
+            move || {
+                alert_banner(
+                    AlertTone::Danger,
+                    text(move || export_status.get().unwrap_or_default())
+                        .test_id("backup-export-status")
                         .text_size(px(12.5))
-                        .text_color(move || theme().muted_foreground)
-                },
-            )),
-    )
-    .child(when(
-        move || export_status.get().is_some(),
-        move || {
-            alert_banner(
-                AlertTone::Danger,
-                text(move || export_status.get().unwrap_or_default())
-                    .test_id("backup-export-status")
-                    .text_size(px(12.5))
-                    .text_color(move || theme().destructive),
-            )
-        },
-    ))
+                        .text_color(move || theme().destructive),
+                )
+            },
+        ))
 }
 
 fn password_input(state: BackupPageState) -> impl IntoElement {

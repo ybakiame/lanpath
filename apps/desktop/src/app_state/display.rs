@@ -78,7 +78,7 @@ fn session_summary(session: &SessionSummary) -> String {
     )
 }
 
-/// 运行状态一行文案（概览、核心页与全局状态栏共用）。
+/// 运行状态一行文案（核心页与全局状态栏共用）。
 pub(crate) fn runtime_status_line(view: &RuntimeView) -> String {
     if let Some(operation) = view.operation {
         let operation = match operation {
@@ -131,19 +131,13 @@ pub(crate) fn command_result_line(result: &Option<CommandResult>) -> String {
     match result {
         None => String::new(),
         Some(CommandResult::Started(outcome)) => {
-            let api = outcome
-                .clash_api_port
-                .map(|port| t!("runtime.api_port", port = port))
-                .unwrap_or_else(|| t!("runtime.api_off"));
-            let mut line = t!(
-                "runtime.start_result",
-                core_type = outcome.core_type.to_string(),
-                version = core_tag(&outcome.version),
-                mixed = outcome.mixed_port,
-                api = api,
-                nodes = outcome.node_count,
-                warnings = outcome.warnings.len()
-            );
+            let mut line = t!("runtime.start_result", nodes = outcome.node_count);
+            if !outcome.warnings.is_empty() {
+                line.push_str(&t!(
+                    "runtime.start_warnings",
+                    count = outcome.warnings.len()
+                ));
+            }
             if !outcome.missing_tags.is_empty() {
                 line.push_str(&t!(
                     "runtime.start_result_missing",
@@ -182,25 +176,16 @@ pub(crate) fn command_error_line(error: &Option<CommandError>) -> String {
     }
 }
 
-/// 系统代理 ownership 文案；错误是原始查询错误，不伪装成“未接管”。
-pub(crate) fn proxy_ownership_line(
-    ownership: &Option<Result<SystemProxyOwnership, String>>,
-) -> String {
-    match ownership {
-        None => t!("runtime.proxy.unsupported"),
+/// 仅在平台明确返回接管状态时显示已接管或未接管。
+pub(crate) fn proxy_ownership_line(status: &RuntimeView) -> String {
+    if !status.proxy_supported {
+        return t!("status.proxy.local_only");
+    }
+    match &status.proxy_ownership {
         Some(Ok(SystemProxyOwnership::Unowned)) => t!("runtime.proxy.unowned"),
         Some(Ok(SystemProxyOwnership::Owned)) => t!("runtime.proxy.owned"),
         Some(Ok(SystemProxyOwnership::RecoveryRequired)) => t!("runtime.proxy.recovery_required"),
-        Some(Err(error)) => t!("runtime.proxy.unknown", error = error.clone()),
-    }
-}
-
-/// 系统代理偏好文案（偏好与真实接管是两根轴）。
-pub(crate) fn proxy_preference_line(preference: Option<bool>) -> String {
-    match preference {
-        Some(true) => t!("runtime.proxy.preference_on"),
-        Some(false) => t!("runtime.proxy.preference_off"),
-        None => t!("runtime.proxy.preference_unknown"),
+        None | Some(Err(_)) => t!("status.proxy.unknown"),
     }
 }
 
@@ -219,8 +204,7 @@ pub(crate) fn summary_error_short_line() -> String {
     t!("status.summary_error_short")
 }
 
-/// 只有真实 `RecoveryRequired` 才提供恢复入口；未知查询错误先请用户检查
-/// 核心页，不把查询失败说成已确认需要恢复。
+/// 只有明确需要恢复时才用恢复按钮替代开关。
 pub(crate) fn proxy_recovery_visible(status: &RuntimeView) -> bool {
     status.proxy_supported
         && matches!(
@@ -236,17 +220,7 @@ pub(crate) fn subscription_summary_line(summary: &SubscriptionSummary) -> String
     } else {
         t!("overview.subscription.nodes_unknown")
     };
-    match summary.format {
-        Some(format) => format!(
-            "{} · {nodes} · {}",
-            summary.name,
-            t!(
-                "overview.subscription.format",
-                format = format!("{format:?}")
-            )
-        ),
-        None => format!("{} · {nodes}", summary.name),
-    }
+    format!("{} · {nodes}", summary.name)
 }
 
 /// 实际选中核心摘要的展示文案。

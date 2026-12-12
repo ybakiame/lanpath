@@ -14,7 +14,7 @@ use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use crate::ui::feedback::empty_with_icon;
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::input::input;
-use crate::ui::layout::{AlertTone, SurfaceLevel, alert_banner, page_header, surface};
+use crate::ui::layout::{AlertTone, SurfaceLevel, alert_banner, surface};
 use crate::ui::select::{segmented_group, segmented_radio};
 use state::{ConnSort, ConnTab, ConnectionsState};
 
@@ -52,10 +52,7 @@ pub(crate) fn connections_page(page: Signal<Page>, rule_seed: Signal<String>) ->
                     .items_end()
                     .justify_between()
                     .gap_4()
-                    .child(page_header(
-                        || t!("connections.title"),
-                        || t!("connections.subtitle"),
-                    ))
+                    .child(crate::ui::layout::page_title(|| t!("connections.title")))
                     .child(
                         view()
                             .flex_row()

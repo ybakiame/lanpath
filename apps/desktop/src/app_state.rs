@@ -12,9 +12,8 @@ mod model;
 
 pub(crate) use display::{
     command_error_line, command_pending_line, core_error_line, core_selection_line, core_tag,
-    exit_error_line, proxy_ownership_line, proxy_preference_line, proxy_recovery_visible,
-    runtime_status_line, subscription_error_line, subscription_summary_line,
-    summary_error_short_line,
+    exit_error_line, proxy_ownership_line, proxy_recovery_visible, runtime_status_line,
+    subscription_error_line, subscription_summary_line, summary_error_short_line,
 };
 pub(crate) use model::*;
 
@@ -112,7 +111,6 @@ fn load_active_subscription(state: &AppState) -> LanpathResult<Option<Subscripti
         name: subscription.name,
         enabled: subscription.enabled,
         node_count: subscription.node_count,
-        format: subscription.format,
     }))
 }
 

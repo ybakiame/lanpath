@@ -22,8 +22,7 @@ const API_BASE_KEY: &str = "lanpath.core_api_base";
 
 fn open_core_page(app: &mut nsh_testing::Headless) {
     common::navigate(app, "核心");
-    app.wait_for("准备核心版本，校验后启动本地代理。运行会话与系统代理分别确认。")
-        .unwrap();
+    app.wait_for("id:core-check-remote").unwrap();
 }
 
 /// 检查更新（channels 列表）fixture 服务器：只含 release 列表路由。
@@ -86,7 +85,7 @@ fn release_server(version: &str, delay: Duration) -> TestServer {
 /// 侧栏导航到核心页：作用域说明、空态与通道/类型控件真实展示；
 /// 无核心不是崩溃——显示“尚未选择核心”。
 #[test]
-fn navigating_to_the_core_page_shows_scope_notes_and_empty_states() {
+fn core_page_shows_empty_state_and_keeps_proxy_controls_in_footer() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries).0;
     common::wait_ready(&mut app);
@@ -94,8 +93,6 @@ fn navigating_to_the_core_page_shows_scope_notes_and_empty_states() {
     app.wait_for("尚未选择核心").unwrap();
     let seen = texts(&app);
     for expected in [
-        "准备核心版本，校验后启动本地代理。运行会话与系统代理分别确认。",
-        "运行状态与概览及状态栏同步；启停核心请前往概览页操作。核心仅监听本地地址，系统代理由独立守护接管和恢复。",
         "未运行",
         "此通道尚无本地版本，可切换通道或检查更新后下载。",
         "本地：未安装",
@@ -117,51 +114,12 @@ fn navigating_to_the_core_page_shows_scope_notes_and_empty_states() {
     app.wait_for("id:app-status-panel >> id:proxy-toggle")
         .unwrap();
     assert!(!app.screen().matches("id:status-proxy-panel").unwrap());
-    app.press("id:status-proxy-details").unwrap();
-    app.wait_for("id:status-proxy-panel").unwrap();
     common::navigate(&mut app, "概览");
-    app.wait_for("id:status-proxy-panel").unwrap();
+    app.wait_for("id:app-status-panel >> id:status-proxy-label")
+        .unwrap();
+    assert!(!app.screen().matches("id:status-proxy-recover").unwrap());
     #[cfg(not(windows))]
-    {
-        // 非 Windows：底栏详情如实显示不支持；恢复操作隐藏，但开关可见
-        // （只保存偏好，本机不接管），确认框流程可交互。
-        let overview_seen = texts(&app);
-        assert!(
-            overview_seen
-                .iter()
-                .any(|text| text.contains("系统代理接管仅支持 Windows")),
-            "missing unsupported note: {overview_seen:?}"
-        );
-        assert!(
-            !overview_seen
-                .iter()
-                .any(|text| text.contains("恢复系统代理")),
-            "接管操作必须隐藏: {overview_seen:?}"
-        );
-        assert!(
-            overview_seen
-                .iter()
-                .any(|text| text.contains("随核心启停设置系统代理")),
-            "偏好开关仍应可见: {overview_seen:?}"
-        );
-    }
-    #[cfg(windows)]
-    {
-        // Windows：底栏提供接管开关与显式恢复（真实 WinINet 验收由主代理）。
-        let overview_seen = texts(&app);
-        assert!(
-            overview_seen
-                .iter()
-                .any(|text| text.contains("随核心启停设置系统代理")),
-            "missing takeover switch: {overview_seen:?}"
-        );
-        assert!(
-            overview_seen
-                .iter()
-                .any(|text| text.contains("恢复系统代理")),
-            "missing restore action: {overview_seen:?}"
-        );
-    }
+    assert!(app.screen().shows("系统代理 · 仅偏好"));
 }
 
 /// 已选中的核心在摘要和本地库存中显示。
@@ -436,11 +394,8 @@ fn start_button_validates_launches_and_stops_core() {
     let mut app = start_app(entries).0;
     app.wait_for("id:overview-start").unwrap();
     app.press("id:overview-start").unwrap();
-    app.wait_for_within(
-        "text:/已完成二进制校验并启动：sing-box v1.2.3 · mixed 18301 · API 18302/",
-        Duration::from_secs(45),
-    )
-    .unwrap();
+    app.wait_for_within("text:/核心已启动 · 2 个节点/", Duration::from_secs(45))
+        .unwrap();
     app.wait_for_within(
         "text:/运行中：sing-box v1.2.3 · mixed 18301 · API 18302/",
         Duration::from_secs(30),
@@ -459,11 +414,8 @@ fn start_button_validates_launches_and_stops_core() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within(
-        "已停止核心（强制终止并回收本次进程）",
-        Duration::from_secs(30),
-    )
-    .unwrap();
+    app.wait_for_within("已停止核心", Duration::from_secs(30))
+        .unwrap();
     app.wait_for_within("未运行", Duration::from_secs(30))
         .unwrap();
     std::net::TcpListener::bind(("127.0.0.1", 18301)).expect("停止后端口可重新绑定");
@@ -520,11 +472,8 @@ fn running_state_is_shared_across_page_switches() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within(
-        "已停止核心（强制终止并回收本次进程）",
-        Duration::from_secs(30),
-    )
-    .unwrap();
+    app.wait_for_within("已停止核心", Duration::from_secs(30))
+        .unwrap();
 }
 
 /// 运行中库存选择被业务层真实拒绝（不是按钮置灰）；停止后恢复可操作。
@@ -553,11 +502,8 @@ fn inventory_select_is_rejected_while_core_is_running() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within(
-        "已停止核心（强制终止并回收本次进程）",
-        Duration::from_secs(30),
-    )
-    .unwrap();
+    app.wait_for_within("已停止核心", Duration::from_secs(30))
+        .unwrap();
     open_core_page(&mut app);
     app.wait_for("id:core-use-sing-box-1.2.2").unwrap();
     app.press("id:core-use-sing-box-1.2.2").unwrap();
@@ -608,7 +554,12 @@ fn cancelling_proxy_enable_confirmation_writes_nothing() {
     app.press("id:proxy-toggle >> role:switch").unwrap();
     app.wait_for("启用系统代理接管？").unwrap();
     let seen = texts(&app);
-    for expected in ["仅本次接管", "精确归还", "不保存", "重新确认"] {
+    for expected in [
+        "授权仅本次有效",
+        "恢复原设置",
+        "保留其他应用的更改",
+        "重新确认",
+    ] {
         assert!(
             seen.iter().any(|text| text.contains(expected)),
             "missing {expected}: {seen:?}"
@@ -636,7 +587,7 @@ fn confirming_proxy_enable_saves_preference_only() {
     app.press("id:proxy-toggle >> role:switch").unwrap();
     app.wait_for("启用系统代理接管？").unwrap();
     app.press("id:proxy-confirm-accept").unwrap();
-    app.wait_for_within("text:/系统代理偏好已保存/", Duration::from_secs(10))
+    app.wait_for_within("text:/系统代理已开启/", Duration::from_secs(10))
         .unwrap();
 
     let saved = String::from_utf8(std::fs::read(&config).expect("read app.toml")).unwrap();
@@ -667,7 +618,7 @@ fn proxy_preference_change_is_rejected_while_a_core_command_is_busy() {
             .any(|text| text.contains("启用系统代理接管？")),
         "命令在途时不得先弹确认/写偏好"
     );
-    app.wait_for_within("text:/核心启动或停止进行中/", Duration::from_secs(10))
+    app.wait_for_within("text:/核心正在启停/", Duration::from_secs(10))
         .unwrap();
     assert_eq!(
         std::fs::read(&config).expect("read app.toml during start"),

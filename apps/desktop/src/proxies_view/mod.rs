@@ -11,7 +11,7 @@ use crate::Page;
 use crate::app_state;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use crate::ui::icon::{Icon, Tone, icon_sized};
-use crate::ui::layout::{AlertTone, SurfaceLevel, alert_banner, page_header, surface};
+use crate::ui::layout::{AlertTone, SurfaceLevel, alert_banner, surface};
 use crate::ui::select::{segmented_group, segmented_radio};
 use state::ProxiesState;
 
@@ -49,10 +49,7 @@ pub(crate) fn proxies_page(page: Signal<Page>) -> impl IntoElement {
         view()
             .flex_col()
             .gap_5()
-            .child(page_header(
-                || t!("proxies.title"),
-                || t!("proxies.subtitle"),
-            ))
+            .child(crate::ui::layout::page_title(|| t!("proxies.title")))
             .child(
                 view()
                     .flex_row()

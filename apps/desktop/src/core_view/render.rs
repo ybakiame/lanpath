@@ -31,10 +31,7 @@ pub(crate) fn core_page() -> impl IntoElement {
                     .flex_col()
                     .gap_5()
                     .w_full()
-                    .child(crate::ui::page_header(
-                        || t!("nav.core"),
-                        || t!("core.subtitle"),
-                    ))
+                    .child(crate::ui::layout::page_title(|| t!("nav.core")))
                     .child(when(
                         move || error_state.error.get().is_some(),
                         move || {

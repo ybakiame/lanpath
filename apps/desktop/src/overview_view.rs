@@ -1,4 +1,4 @@
-//! 循径概览：展示配置依赖与运行会话，共用唯一 AppState。
+//! 循径概览：展示当前配置与启停操作，共用唯一 AppState。
 mod alerts;
 mod analytics;
 mod runtime;
@@ -14,7 +14,7 @@ use crate::{
 use nsh_base::theme;
 use nsh_core::prelude::*;
 use ui::icon::{Icon, Tone, icon, icon_sized};
-use ui::{ButtonSize, ButtonVariant, SurfaceLevel, button, page_header, section_title, surface};
+use ui::{ButtonSize, ButtonVariant, SurfaceLevel, button, section_title, surface};
 
 pub(crate) fn overview_page(page: Signal<Page>) -> AnyElement {
     let state = app_state::current();
@@ -37,10 +37,7 @@ pub(crate) fn overview_page(page: Signal<Page>) -> AnyElement {
                             .items_end()
                             .justify_between()
                             .gap_4()
-                            .child(page_header(
-                                || t!("overview.title"),
-                                || t!("overview.subtitle"),
-                            ))
+                            .child(crate::ui::layout::page_title(|| t!("overview.title")))
                             .child(quick_actions(page)),
                     )
                     .child(alerts::summary_problems(state.clone(), page))
@@ -129,15 +126,14 @@ fn workspace(state: AppState, page: Signal<Page>) -> AnyElement {
                         .flex_col()
                         .gap_5()
                         .child(runtime::header(runtime))
-                        .child(configuration_path(state.clone(), page)),
-                )
-                .child(session_facts(state.clone())),
+                        .child(configuration_path(state.clone())),
+                ),
         )
         .child(analytics::dashboard(state, page))
         .into_element()
 }
 
-fn configuration_path(state: AppState, page: Signal<Page>) -> AnyElement {
+fn configuration_path(state: AppState) -> AnyElement {
     let subscription = state.active_subscription;
     let core = state.active_core;
     let status = state.status;
@@ -161,60 +157,29 @@ fn configuration_path(state: AppState, page: Signal<Page>) -> AnyElement {
                     .map(|s| app_state::subscription_summary_line(&s))
                     .unwrap_or_else(|| t!("overview.subscription.none"))
             },
-            button(ButtonVariant::Ghost)
-                .size(ButtonSize::Sm)
-                .test_id("overview-manage-subscriptions")
-                .label(|| t!("overview.subscription.manage"))
-                .on_press(move || page.set(Page::Subscription))
-                .into_element(),
         ))
         .child(connector())
-        .child(path_node(
-            Icon::Core,
-            "overview.core.title",
-            move || {
-                core.get()
-                    .map(|c| format!("{} {}", c.core_type, app_state::core_tag(&c.version)))
-                    .unwrap_or_else(|| t!("overview.core.none"))
-            },
-            button(ButtonVariant::Ghost)
-                .size(ButtonSize::Sm)
-                .test_id("overview-choose-core")
-                .label(|| t!("overview.core.choose"))
-                .on_press(move || page.set(Page::Core))
-                .into_element(),
-        ))
+        .child(path_node(Icon::Core, "overview.core.title", move || {
+            core.get()
+                .map(|c| format!("{} {}", c.core_type, app_state::core_tag(&c.version)))
+                .unwrap_or_else(|| t!("overview.core.none"))
+        }))
         .child(connector())
-        .child(path_node(
-            Icon::Port,
-            "overview.local_proxy",
-            move || {
-                status
-                    .get()
-                    .session
-                    .map(|s| format!("127.0.0.1:{}", s.mixed_port))
-                    .unwrap_or_else(|| t!("overview.await_start"))
-            },
-            text(|| t!("overview.path_hint"))
-                .text_size(px(12.0))
-                .text_color(move || theme().muted_foreground)
-                .into_element(),
-        ))
+        .child(path_node(Icon::Port, "overview.local_proxy", move || {
+            status
+                .get()
+                .session
+                .map(|s| format!("127.0.0.1:{}", s.mixed_port))
+                .unwrap_or_else(|| t!("overview.await_start"))
+        }))
         .into_element()
 }
 
-fn path_node(
-    kind: Icon,
-    key: &'static str,
-    value: impl Fn() -> String + 'static,
-    action: AnyElement,
-) -> AnyElement {
+fn path_node(kind: Icon, key: &'static str, value: impl Fn() -> String + 'static) -> AnyElement {
     view()
         .flex_1()
         .min_w(px(0.0))
         .flex_col()
-        .justify_between()
-        .gap_2()
         .p_3()
         .rounded(move || theme().radius)
         .bg(move || theme().muted.opacity(0.45))
@@ -252,7 +217,6 @@ fn path_node(
                         .selectable(true),
                 ),
         )
-        .child(view().flex_row().items_center().child(action))
         .into_element()
 }
 
@@ -262,69 +226,5 @@ fn connector() -> AnyElement {
         .justify_center()
         .flex_none()
         .child(icon_sized(Icon::Arrow, Tone::Muted, 14.0))
-        .into_element()
-}
-
-fn session_facts(state: AppState) -> AnyElement {
-    let status = state.status;
-    view()
-        .px_5()
-        .py_3()
-        .bg(ui::prefs::chrome_bg)
-        .border_t(px(1.0))
-        .border_color(move || theme().border)
-        .flex_row()
-        .flex_wrap()
-        .items_center()
-        .gap_6()
-        .child(
-            text(|| t!("overview.session"))
-                .text_size(px(12.0))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(move || theme().muted_foreground),
-        )
-        .child(fact_pair(
-            || t!("overview.core.title"),
-            move || {
-                status
-                    .get()
-                    .session
-                    .map(|s| format!("{} {}", s.core_type, app_state::core_tag(&s.version)))
-                    .unwrap_or_else(|| t!("runtime.status.stopped"))
-            },
-        ))
-        .child(fact_pair(
-            || t!("overview.control_api"),
-            move || {
-                status
-                    .get()
-                    .session
-                    .and_then(|s| s.clash_api_port)
-                    .map(|p| format!("127.0.0.1:{p}"))
-                    .unwrap_or_else(|| t!("runtime.api_off"))
-            },
-        ))
-        .into_element()
-}
-
-fn fact_pair(
-    label: impl Fn() -> String + 'static,
-    value: impl Fn() -> String + 'static,
-) -> AnyElement {
-    view()
-        .flex_row()
-        .items_center()
-        .gap_2()
-        .child(
-            text(label)
-                .text_size(px(12.5))
-                .text_color(move || theme().muted_foreground),
-        )
-        .child(
-            text(value)
-                .text_size(px(12.5))
-                .font_weight(FontWeight::MEDIUM)
-                .selectable(true),
-        )
         .into_element()
 }

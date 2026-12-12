@@ -128,7 +128,7 @@ fn bound_script_generates_final_json_and_labels_its_scope() {
     assert!(content(&app).contains("listen_port"));
     assert!(
         app.screen()
-            .shows("按当前订阅与已保存设置合成预览。预览不代表正在运行的配置，也不替代核心校验。")
+            .shows("预览基于已保存的设置，可能与运行中的配置不同。")
     );
 }
 #[test]

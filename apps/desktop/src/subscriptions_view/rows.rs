@@ -215,18 +215,11 @@ fn subscription_row(
             .child(
                 text(move || {
                     let subscription = item.get();
-                    let mut summary = if subscription.node_count > 0 {
+                    if subscription.node_count > 0 {
                         t!("subscription.nodes", count = subscription.node_count)
                     } else {
                         t!("subscription.nodes_unknown")
-                    };
-                    if let Some(format) = subscription.format {
-                        summary.push_str(&format!(
-                            " · {}",
-                            t!("subscription.format", format = format!("{format:?}"))
-                        ));
                     }
-                    summary
                 })
                 .text_size(px(11.5))
                 .text_color(move || theme().muted_foreground)

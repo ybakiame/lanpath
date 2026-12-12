@@ -33,10 +33,7 @@ pub fn appearance_page() -> impl IntoElement {
             .flex_col()
             .gap_4()
             .max_w(px(960.0))
-            .child(layout::page_header(
-                || t!("appearance.title"),
-                || t!("appearance.subtitle"),
-            ))
+            .child(crate::ui::layout::page_title(|| t!("appearance.title")))
             .child(
                 layout::surface(layout::SurfaceLevel::Card)
                     .p_4()

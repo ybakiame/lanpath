@@ -23,12 +23,10 @@ status.summary: 订阅：%{subscription} · 核心：%{core}
 status.none: 无
 
 overview.title: 概览
-overview.subtitle: 看清当前配置与运行状态，继续下一步。
 overview.subscription.title: 当前订阅
 overview.subscription.none: 尚未设置生效订阅
 overview.subscription.nodes: "%{count} 个节点"
 overview.subscription.nodes_unknown: 未获取节点
-overview.subscription.format: 格式 %{format}
 overview.subscription.manage: 管理订阅…
 overview.core.title: 核心
 overview.core.none: 尚未选择核心
@@ -50,27 +48,26 @@ subscription.refreshing: 正在刷新…
 subscription.delete_confirm: 确认删除
 
 subscription.title: 订阅
-subscription.subtitle: 整理可信订阅，刷新后选择当前配置来源。更改配置后，重启核心生效。
+subscription.subtitle: "更改订阅后，重启核心生效。"
 subscription.count: 共 %{count} 个订阅
 subscription.empty: 尚无订阅。
 subscription.load_failed: 加载订阅失败:%{error}
 subscription.profiles_load_failed: 加载覆写模板失败:%{error}
 subscription.adding_refreshing: 已新增订阅，正在刷新…
-subscription.added_refresh_busy: 已新增订阅；有刷新在途，请稍后手动刷新
+subscription.added_refresh_busy: "订阅已添加，当前刷新结束后请手动刷新。"
 subscription.add_failed: 新增订阅失败:%{error}
 subscription.refreshing_busy: 正在刷新订阅…
 subscription.refresh_done: 刷新完成：%{count} 个节点（%{format}）
 subscription.refresh_failed: 刷新订阅失败:%{error}
 subscription.refresh_stale: 刷新期间订阅已被修改或删除，结果未写入
 subscription.refresh_other_in_progress: 另一个订阅刷新正在进行，请完成后再试
-subscription.root_unavailable: 打开数据根失败
+subscription.root_unavailable: "无法打开数据目录"
 subscription.unknown: 未知订阅
 subscription.active_mark: 当前订阅
 subscription.enabled_on: 已启用
 subscription.enabled_off: 已停用
 subscription.nodes: "%{count} 个节点"
 subscription.nodes_unknown: 未获取节点
-subscription.format: 格式 %{format}
 subscription.error_prefix: 错误：%{error}
 subscription.binding: 覆写：%{name}
 subscription.binding_invalid: 覆写模板引用失效，请重新绑定
@@ -106,6 +103,7 @@ subscription.save_failed: 保存修改失败:%{error}
 subscription.url_changed_notice: 已保存修改；URL 已变更，请重新刷新获取新内容
 subscription.saved_notice: 已保存修改
 subscription.source_title: 订阅原文（只读）：%{name}
+subscription.share_links: 分享链接
 subscription.source_format: 格式：%{format}
 subscription.source_missing: “%{name}”还没有已保存原文，请先刷新
 subscription.source_load_failed: 读取订阅原文失败:%{error}
@@ -133,10 +131,11 @@ runtime.error.stop_failed: 停止核心失败:%{error}
 runtime.error.restart_start_failed: 已停止核心，但按新偏好重新启动失败:%{error}
 runtime.error.poisoned: 任务状态锁中毒
 runtime.error.incomplete: 任务未完成
-runtime.start_result: 已完成二进制校验并启动：%{core_type} %{version} · mixed %{mixed} · %{api} · %{nodes} 个节点 · %{warnings} 条警告
+runtime.start_result: "核心已启动 · %{nodes} 个节点"
+runtime.start_warnings: " · %{count} 条警告"
 runtime.start_result_missing: · 缺失规则集 %{count} 个
-runtime.stop.forced: 已停止核心（强制终止并回收本次进程）
-runtime.stop.already: 核心进程早已退出，无需强制（已清理状态）
+runtime.stop.forced: "已停止核心"
+runtime.stop.already: "核心已停止"
 
 core.proxy.toggle_a11y: 接管系统代理
 common.switch: 开关
@@ -150,13 +149,10 @@ common.current: 当前生效：%{name}
 status.subscription_read_failed: 当前订阅读取失败：%{error}；保留上次有效值
 status.core_read_failed: 核心选择读取失败：%{error}；保留上次有效值
 status.summary_error_short: " · 摘要读取失败"
-status.proxy_recovery_short: " · 系统代理需要恢复"
 
 overview.summary.problem_title: 读取当前状态时遇到问题
 status.proxy.local_only: "仅偏好"
 status.proxy.unknown: "状态未知"
-status.proxy.state: 系统代理偏好：%{preference} · 实际接管：%{ownership}
-status.proxy.recovery_warning: 系统代理需要恢复；恢复只处理本应用持有的记录，不会覆盖未知外来代理。
 
 runtime.stage.read_settings: 读取已保存设置
 runtime.stage.validate_binary: 校验核心二进制
@@ -170,25 +166,19 @@ runtime.exit.exited: 核心进程已退出
 runtime.exit.failed: 核心进程异常退出：%{error}
 runtime.command.restore_proxy: 正在恢复系统代理…
 runtime.error.restore_proxy_failed: 恢复系统代理失败：%{error}
-runtime.error.proxy_unsupported: 系统代理守护仅支持 Windows
+runtime.error.proxy_unsupported: "仅 Windows 支持系统代理"
 runtime.proxy.unowned: 未接管
-runtime.proxy.owned: 本应用持有
+runtime.proxy.owned: 已接管
 runtime.proxy.recovery_required: 需要恢复
-runtime.proxy.unsupported: 系统代理守护不可用
-runtime.proxy.unknown: 状态未知：%{error}
-runtime.proxy.preference_on: 已开启
-runtime.proxy.preference_off: 已关闭
-runtime.proxy.preference_unknown: 未知
-runtime.proxy.restored: 已按本应用记录恢复系统代理（无遗留记录时无动作）
+runtime.proxy.restored: "系统代理已恢复"
 
-core.proxy.change_busy: 核心启动或停止进行中；完成后再修改系统代理偏好。
+core.proxy.change_busy: "核心正在启停，请稍后再试"
 core.proxy.save_failed: 保存系统代理偏好失败：%{error}
-core.proxy.saved_next_start: 系统代理偏好已保存；下次启动核心时经独立守护接管/恢复
-core.proxy.saved_off: 系统代理偏好已关闭
-core.proxy.restart_unavailable: 当前有核心命令在途；系统代理偏好未更改，请稍后重试。
+core.proxy.saved_next_start: "系统代理已开启，下次启动核心时生效"
+core.proxy.saved_off: "系统代理已关闭"
+core.proxy.restart_unavailable: "核心正忙，未更改系统代理。请稍后再试。"
 
 appearance.title: 外观
-appearance.subtitle: 主题、外观模式、界面语言与动效 · 选择立即生效并保存
 appearance.section.style: 视觉风格
 appearance.follow_style: 随风格
 appearance.custom_short: 自定义
@@ -296,7 +286,7 @@ gallery.theme.pick: 点击应用主题，指向预览
 nav.rules: "规则"
 nav.diagnostics: "诊断"
 rules.title: "规则"
-rules.subtitle: "为域名、应用和网段选择出口。规则按顺序匹配，保存后重启核心应用。"
+rules.subtitle: "按顺序匹配，重启核心后生效。"
 rules.saved: "规则已保存，下次启动或重启核心时应用。"
 rules.list: "规则顺序"
 rules.search: "筛选规则"
@@ -335,7 +325,6 @@ profile.discard_question: "有未保存修改，要丢弃吗？"
 profile.keep: "继续编辑"
 profile.discard: "丢弃修改"
 diagnostics.title: "诊断"
-diagnostics.subtitle: "分别检查系统解析、直连、已保存的 DNS 上游和核心代理链路。各步骤独立判断。"
 diagnostics.target: "目标域名"
 diagnostics.run: "开始诊断"
 diagnostics.trace: "检查本地规则"
@@ -346,7 +335,7 @@ diagnostics.empty: "尚未运行诊断。"
 diagnostics.local_title: "本地规则预估"
 diagnostics.local_result: "首个可判定出口：%{outbound}；之前有 %{uncertain} 条规则缺少上下文。"
 diagnostics.no_match: "未匹配"
-diagnostics.local_hint: "仅检查已保存的本地规则；不含默认规则、远程规则集、进程与端口上下文，不代表运行核心的实际路径。"
+diagnostics.local_hint: "仅匹配已保存的本地规则，实际连接可能使用其他规则。"
 diagnostics.ok: "通过"
 diagnostics.fail: "失败"
 diagnostics.skip: "跳过"
@@ -359,27 +348,18 @@ navigation.keep: 继续编辑
 navigation.busy_title: 请等待当前操作完成
 navigation.busy_description: 核心、备份或恢复操作正在进行。完成后再离开或退出，避免中断操作。
 
-profiles.subtitle: 以 TypeScript 调整配置；保存后在下次启动或重启核心时应用。
+profiles.subtitle: "脚本在下次启动核心时生效。"
 profiles.create: "新建脚本…"
-request.subtitle: 设置订阅与远程资源的请求路径。更改策略后保存，下一次请求使用新设置。
 overview.configuration: 当前配置
-overview.configuration_hint: 更改订阅、规则或覆写后，重启核心生效。
 overview.next: 继续处理
 overview.headline.running: 核心正在运行
 overview.headline.ready: 准备好启动核心
 overview.headline.failed: 核心未能启动
-overview.runtime_hint: 核心运行与系统代理归属分别确认；网络可达性可通过诊断检查。
 overview.local_proxy: 本地代理
 overview.await_start: 待启动
-overview.path_hint: 配置依赖关系，不代表网络实测路径
-overview.session: 运行会话
-overview.control_api: 控制接口
 overview.task.diagnose: 运行诊断…
-overview.task.diagnose_hint: 分别检查解析、直连和代理。
 overview.task.rules: 调整分流
-overview.task.rules_hint: 为域名、应用或网段选择出口。
 overview.task.logs: 查看日志
-overview.task.logs_hint: 保留运行输出，沿证据排查。
 request.mode: 请求代理模式
 request.core_hint: 核心代理使用已保存的本地端口。核心未运行时，请求会失败。
 request.url: 自定义代理 URL
@@ -392,19 +372,15 @@ request.clean: 设置与已保存的请求策略一致
 request.discard_title: 放弃未保存的请求设置修改？
 request.direct: 直连（不使用代理）
 request.system: 跟随系统代理
-request.core: 核心代理（指向已保存的 mixed_port）
+request.core: 核心代理
 request.custom: 自定义 HTTP(S) / SOCKS5 代理
-config.subtitle: 按当前订阅与已保存设置合成预览。预览不代表正在运行的配置，也不替代核心校验。
-core.subtitle: 准备核心版本，校验后启动本地代理。运行会话与系统代理分别确认。
-core.runtime_hint: 运行状态与概览及状态栏同步；启停核心请前往概览页操作。核心仅监听本地地址，系统代理由独立守护接管和恢复。
-logs.subtitle: 查看内存事件与磁盘原文，保留现场并沿输出排查。
+config.subtitle: "预览基于已保存的设置，可能与运行中的配置不同。"
 subscription.search: 筛选订阅名称
 subscription.no_match: 没有匹配的订阅，试试其他名称或清空筛选。
 overview.welcome: 从一个订阅开始
-overview.welcome_hint: 添加订阅、准备核心，再启动本地代理。每一步都可以查看状态并继续处理。
 backup.password: 备份密码
 backup.import_password: 解密密码
-backup.password_hint: 至少 12 个字符。导出后请单独保存密码，丢失无法找回。
+backup.password_hint: 至少 12 个字符，丢失无法找回。
 backup.copy_password: 复制密码
 backup.password_copied: 密码已复制，请保存到密码管理器。
 rules.delete_title: 删除这条规则？
@@ -424,12 +400,8 @@ product.logs.clear_title: "清空内存日志？"
 product.logs.clear_hint: "仅清空本次进程的日志缓冲，不删除磁盘文件，不停止后续采集。"
 product.core.empty: "此通道尚无本地版本，可切换通道或检查更新后下载。"
 product.core.delete_hint: "将删除该版本目录及其中的核心文件，无法撤销。"
-product.proxy.restore_hint: "只恢复本应用持有的记录；外来或未知变化的代理不会被覆盖。"
 product.proxy.consent_title: "启用系统代理接管？"
-product.proxy.preference: "随核心启停设置系统代理"
-product.proxy.preference_hint: "启用前需确认一次性授权。运行中切换会先停止核心、恢复代理，再按新偏好启动。"
-product.proxy.consent_hint: "核心启动后，系统代理将指向本地代理端口。仅本次接管；停止核心或退出时按原值精确归还。若其他程序修改了代理，将保留其更改并提示处理。授权不保存，重启应用后需重新确认。"
-product.proxy.unsupported: "系统代理接管仅支持 Windows；底栏开关只保存偏好（本机不接管），恢复操作不可用"
+product.proxy.consent_hint: "系统代理将指向本地端口，运行中的核心会重启。停止核心或退出时恢复原设置，保留其他应用的更改。授权仅本次有效，重开应用需重新确认。"
 product.backup.confirm_title: "恢复此备份？"
 product.backup.confirm_hint: "将停止核心（系统代理按原值精确恢复），把当前配置加密保存为回滚备份，然后准备恢复所选备份。准备完成后需重启应用；重启前订阅、覆写、请求设置与核心库存的修改均被拒绝。"
 product.backup.preview_hint: "预览绑定一次性授权，300 秒后过期；改密码或换文件需重新解密。确认后不可撤销，准备完成需重启应用。"
@@ -439,9 +411,9 @@ product.backup.rollback_hint: "回滚备份已加密保存在本数据根 backup
 product.backup.ack_hint: "确认后才清除恢复标记；恢复后的配置已在正常使用。"
 product.backup.failed_hint: "原配置未被修改；处理后可重新导入备份，或联系支持。"
 product.startup.hint: "原配置未被修改。请关闭其他实例或按错误提示处理，然后重新启动应用。"
-product.startup.title: "启动失败：数据根无法打开（可能被其他实例占用、准入拒绝，或恢复事务存在冲突）"
+product.startup.title: "无法打开数据目录"
 product.profiles.delete_hint: "只删除本地覆写模板。仍有关联订阅时，请先解除关联再删除。"
-product.backup.subtitle: "导出 age 加密备份（.zip.age），或从备份恢复 · 密码只保存在内存，丢失无法找回 · 恢复需重启应用完成"
+product.backup.subtitle: 密码仅保存在内存中。恢复后需重启应用。
 product.backup.password_short: "备份密码"
 product.action.refresh: "刷新"
 product.action.edit: "编辑"
@@ -469,7 +441,7 @@ gallery.nav.group.display: 展示与浮层
 gallery.controls.theme_lanpath: 切换默认 Lanpath
 gallery.controls.theme_teal: 体验青绿 Teal
 appearance.custom.title: 自定义配色（OKLCH）
-appearance.custom.subtitle: 调节 4 个核心种子色，系统在 OKLCH 空间自动派生全套浅/深色语义 token 并保障对比度
+appearance.custom.subtitle: "调整颜色后点击「应用自定义配色」保存。"
 appearance.custom.slot.primary: 主色
 appearance.custom.slot.accent: 强调色
 appearance.custom.slot.background: 背景色
@@ -513,10 +485,10 @@ config.loading: "正在读取当前订阅…"
 # sing-box overwrite slices & managed bindings
 nav.overwrite: "配置切片"
 overwrite.title: "sing-box 配置切片"
-overwrite.subtitle: "按模块维护 overwrite/sing-box/*.json，支持可视化表单与 JSON 源码编辑；运行时与订阅节点及规则确定性组合。"
+overwrite.subtitle: "更改将在下次启动核心时生效。"
 overwrite.bindings.title: "本地入口与控制 API"
 overwrite.bindings.scope_badge: "仅限 127.0.0.1 · 跨核心生效"
-overwrite.bindings.hint: "端口与控制 API 密钥保存在 app.toml，由 sing-box、系统代理守护与诊断共用，并在合成最终配置时受管注入。"
+overwrite.bindings.hint: "端口和密钥更改后需重启核心。"
 overwrite.bindings.mixed_port: "Mixed 代理端口"
 overwrite.bindings.clash_api_enabled: "启用 Clash API"
 overwrite.bindings.clash_api_port: "Clash API 端口"
@@ -650,7 +622,6 @@ overwrite.outbounds.error_empty_members: "请至少勾选一个成员出站，�
 overwrite.outbounds.error_dup_tag: "已存在同名出站：%{tag}"
 nav.proxies: "策略与节点"
 proxies.title: "策略与节点"
-proxies.subtitle: "查看运行中核心的策略组与代理节点，支持实时切换、延迟测速与运行模式切换。"
 proxies.mode.rule: "规则模式"
 proxies.mode.global: "全局模式"
 proxies.mode.direct: "直连模式"
@@ -685,7 +656,7 @@ overwrite.experimental.store_rdrc: "持久化拒绝解析缓存 (RDRC)"
 
 nav.rulesets: "规则集"
 rulesets.title: "规则集"
-rulesets.subtitle: "管理社区与自定义 sing-box 规则集（rulesets/）；仅被路由或 DNS 规则引用的条目会在合成时注入为本地规则集。"
+rulesets.subtitle: "仅启用路由或 DNS 规则引用的规则集。"
 rulesets.tab.managed: "已管理 (%{count})"
 rulesets.tab.market: "规则集市场"
 rulesets.group.manage_btn: "分组 (%{count})"
@@ -762,8 +733,6 @@ rulesets.field.manual_hint: "输入合法的 sing-box 规则集源 JSON 对象�
 common.open: 打开
 nav.connections: 连接
 
-overview.task.proxies_hint: 实时切换策略组节点、测速与运行模式。
-overview.task.connections_hint: 查看实时连接、命中规则与一键分流。
 overview.analytics.traffic_title: 实时流量速率
 overview.analytics.view_connections: 查看连接
 overview.analytics.download: 下载
@@ -780,7 +749,6 @@ overview.analytics.daily_title: 近 7 日流量统计
 overview.analytics.daily_total: "累计 %{size}"
 
 connections.title: 连接
-connections.subtitle: 监控实时与历史连接流量、排查命中规则并一键写入分流规则。
 connections.pause: 暂停刷新
 connections.resume: 恢复刷新
 connections.close_all: 全部断开
@@ -830,7 +798,6 @@ rulesets.picker.no_match: 没有匹配当前搜索词的规则集或分组。
 rulesets.picker.already_configured: "已配置过 %{target}，无需重复添加。"
 
 about.title: 关于
-about.subtitle: 应用版本、更新检查、项目仓库与使用免责声明。
 about.version_label: 应用版本
 about.license_label: 开源协议
 about.repo_label: 项目地址

@@ -202,7 +202,7 @@ fn adding_auto_refreshes_in_the_background_against_the_saved_url() {
     app.wait_for_within("text:/刷新完成：2 个节点/", Duration::from_secs(10))
         .unwrap();
     let seen = texts(&app);
-    assert!(seen.contains(&"2 个节点 · 格式 ClashYaml"), "{seen:?}");
+    assert!(seen.contains(&"2 个节点"), "{seen:?}");
     let recorded = server.recorded();
     assert_eq!(recorded.len(), 1);
     assert_eq!(recorded[0].path, "/sub.yaml");
@@ -263,7 +263,7 @@ fn refresh_survives_leaving_the_page_and_is_seen_by_the_next_page() {
     assert_eq!(server.count_path("/left.yaml"), 1);
 
     // 旧 worker 完成：版本变化让新页面自动重读真实节点并清除 busy。
-    app.wait_for_within("2 个节点 · 格式 ClashYaml", Duration::from_secs(10))
+    app.wait_for_within("2 个节点", Duration::from_secs(10))
         .unwrap();
     let seen = texts(&app);
     assert!(!seen.contains(&"正在刷新订阅…"), "{seen:?}");
@@ -301,7 +301,7 @@ fn refresh_completed_before_returning_does_not_leave_the_page_busy() {
     }
 
     common::open_subscriptions(&mut app);
-    app.wait_for("2 个节点 · 格式 ClashYaml").unwrap();
+    app.wait_for("2 个节点").unwrap();
     let seen = texts(&app);
     assert!(!seen.contains(&"正在刷新订阅…"), "{seen:?}");
     assert_eq!(server.count_path("/before-return.yaml"), 1);
@@ -364,14 +364,14 @@ fn editing_a_subscription_saves_and_persists_without_refetching() {
     let seen = texts(&app);
     assert!(seen.contains(&"改名后"), "{seen:?}");
     assert!(!seen.contains(&"改名前"), "{seen:?}");
-    assert!(seen.contains(&"2 个节点 · 格式 ClashYaml"), "{seen:?}");
+    assert!(seen.contains(&"2 个节点"), "{seen:?}");
     drop(app);
 
     let mut reopened = start_app(entries).0;
     open_subscriptions(&mut reopened);
     reopened.wait_for("改名后").unwrap();
     let seen = texts(&reopened);
-    assert!(seen.contains(&"2 个节点 · 格式 ClashYaml"), "{seen:?}");
+    assert!(seen.contains(&"2 个节点"), "{seen:?}");
     // 编辑未触发联网。
     assert_eq!(server.recorded().len(), 1);
 }
@@ -478,7 +478,7 @@ fn source_dialog_shows_the_last_successful_content_read_only() {
         .unwrap();
     app.wait_for("订阅原文（只读）：原文订阅").unwrap();
     let seen = texts(&app);
-    assert!(seen.contains(&"格式：ClashYaml"), "{seen:?}");
+    assert!(seen.contains(&"格式：Clash YAML"), "{seen:?}");
     assert!(seen.iter().any(|text| text.contains("节点甲")), "{seen:?}");
     app.press("id:source-dialog-close").unwrap();
     app.wait_for("共 1 个订阅").unwrap();

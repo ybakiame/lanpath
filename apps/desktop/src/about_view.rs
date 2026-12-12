@@ -12,9 +12,7 @@ use crate::data_root::{open_root, resolve_data_location};
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use crate::ui::feedback::show_toast;
 use crate::ui::icon::{Icon, Tone, icon_sized};
-use crate::ui::layout::{
-    AlertTone, SurfaceLevel, alert_banner, page_header, section_title, surface,
-};
+use crate::ui::layout::{AlertTone, SurfaceLevel, alert_banner, section_title, surface};
 use crate::ui::{BadgeVariant, badge};
 
 #[derive(Clone, PartialEq, Eq)]
@@ -43,7 +41,7 @@ pub(crate) fn about_page() -> impl IntoElement {
             .flex_col()
             .gap_5()
             .max_w(px(960.0))
-            .child(page_header(|| t!("about.title"), || t!("about.subtitle")))
+            .child(crate::ui::layout::page_title(|| t!("about.title")))
             .child(brand_and_update_card(state.clone()))
             .child(info_card())
             .child(disclaimer_card()),

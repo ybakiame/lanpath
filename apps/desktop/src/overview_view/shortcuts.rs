@@ -20,28 +20,24 @@ pub(super) fn quick_shortcuts_card(page: Signal<Page>) -> AnyElement {
         .child(shortcut_item(
             Icon::Proxies,
             "nav.proxies",
-            "overview.task.proxies_hint",
             Page::Proxies,
             page,
         ))
         .child(shortcut_item(
             Icon::Connections,
             "nav.connections",
-            "overview.task.connections_hint",
             Page::Connections,
             page,
         ))
         .child(shortcut_item(
             Icon::Rules,
             "overview.task.rules",
-            "overview.task.rules_hint",
             Page::Rules,
             page,
         ))
         .child(shortcut_item(
             Icon::Activity,
             "overview.task.diagnose",
-            "overview.task.diagnose_hint",
             Page::Diagnostics,
             page,
         ))
@@ -51,7 +47,6 @@ pub(super) fn quick_shortcuts_card(page: Signal<Page>) -> AnyElement {
 fn shortcut_item(
     kind: Icon,
     title_key: &'static str,
-    hint_key: &'static str,
     target: Page,
     page: Signal<Page>,
 ) -> AnyElement {
@@ -74,21 +69,12 @@ fn shortcut_item(
                 .gap_3()
                 .child(icon_sized(kind, Tone::Primary, 16.0))
                 .child(
-                    view()
+                    text(move || t!(title_key))
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::MEDIUM)
                         .flex_1()
-                        .min_w(px(0.0))
-                        .flex_col()
-                        .child(
-                            text(move || t!(title_key))
-                                .text_size(px(13.0))
-                                .font_weight(FontWeight::MEDIUM),
-                        )
-                        .child(
-                            text(move || t!(hint_key))
-                                .text_size(px(11.5))
-                                .text_color(move || theme().muted_foreground)
-                                .truncate(),
-                        ),
+                        .min_w(px(0.))
+                        .truncate(),
                 ),
         )
         .child(

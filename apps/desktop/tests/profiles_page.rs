@@ -49,7 +49,7 @@ fn navigating_to_the_profiles_page_shows_an_empty_list() {
     assert!(seen.contains(&"新建脚本…"), "{seen:?}");
     assert!(
         seen.iter()
-            .any(|text| text.contains("保存后在下次启动或重启核心时应用")),
+            .any(|text| text.contains("脚本在下次启动核心时生效")),
         "{seen:?}"
     );
 }

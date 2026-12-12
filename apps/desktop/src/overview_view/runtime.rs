@@ -37,34 +37,24 @@ pub(super) fn header(state: AppState) -> AnyElement {
                         .child(indicator(status, command)),
                 )
                 .child(
-                    view()
-                        .flex_1()
-                        .min_w(px(200.0))
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            text(move || {
-                                if command.get().busy {
-                                    app_state::command_pending_line(&command.get(), &status.get())
-                                } else if status.get().running {
-                                    t!("overview.headline.running")
-                                } else if command.get().error.is_some()
-                                    || status.get().exit_error.is_some()
-                                {
-                                    t!("overview.headline.failed")
-                                } else {
-                                    t!("overview.headline.ready")
-                                }
-                            })
-                            .test_id("overview-headline")
-                            .text_size(px(26.0))
-                            .font_weight(FontWeight::SEMIBOLD),
-                        )
-                        .child(
-                            text(|| t!("overview.runtime_hint"))
-                                .text_size(px(12.5))
-                                .text_color(move || theme().muted_foreground),
-                        ),
+                    view().flex_1().min_w(px(200.0)).flex_col().gap_1().child(
+                        text(move || {
+                            if command.get().busy {
+                                app_state::command_pending_line(&command.get(), &status.get())
+                            } else if status.get().running {
+                                t!("overview.headline.running")
+                            } else if command.get().error.is_some()
+                                || status.get().exit_error.is_some()
+                            {
+                                t!("overview.headline.failed")
+                            } else {
+                                t!("overview.headline.ready")
+                            }
+                        })
+                        .test_id("overview-headline")
+                        .text_size(px(26.0))
+                        .font_weight(FontWeight::SEMIBOLD),
+                    ),
                 )
                 .child(analytics::live_rates(state.traffic))
                 .child(
@@ -73,25 +63,6 @@ pub(super) fn header(state: AppState) -> AnyElement {
                         move || start_button(start.clone()),
                     )
                     .otherwise(move || stop_button(stop.clone())),
-                ),
-        )
-        .child(
-            view()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .gap_2()
-                .child(
-                    text(|| t!("overview.runtime.title"))
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(move || theme().muted_foreground),
-                )
-                .child(
-                    text(move || app_state::runtime_status_line(&status.get()))
-                        .test_id("overview-runtime-status")
-                        .text_size(px(12.5))
-                        .selectable(true),
                 ),
         )
         .child(when(

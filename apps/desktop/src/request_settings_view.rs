@@ -175,10 +175,7 @@ pub(crate) fn request_settings_page() -> impl IntoElement {
             .flex_col()
             .gap_5()
             .max_w(px(760.0))
-            .child(crate::ui::page_header(
-                || t!("nav.request_settings"),
-                || t!("request.subtitle"),
-            ))
+            .child(crate::ui::layout::page_title(|| t!("nav.request_settings")))
             .child(
                 surface(SurfaceLevel::Card)
                     .p_5()

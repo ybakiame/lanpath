@@ -143,9 +143,8 @@ fn proxy_controls_stay_in_the_footer_at_minimum_size() {
                 && switch.origin.x.0 + switch.size.width.0 <= 960.0,
             "{switch:?}"
         );
-        app.press("id:status-proxy-details").unwrap();
-        app.wait_for("id:status-proxy-panel").unwrap();
-        app.press("id:status-proxy-details").unwrap();
+        let label = by_id(&nodes, "status-proxy-label").bounds;
+        assert!(label.origin.x.0 + label.size.width.0 <= switch.origin.x.0);
         assert!(!app.screen().matches("id:status-proxy-panel").unwrap());
     }
 }

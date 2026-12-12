@@ -23,12 +23,10 @@ status.summary: "Subscription: %{subscription} · Core: %{core}"
 status.none: None
 
 overview.title: Overview
-overview.subtitle: Check your current configuration and runtime, then take the next step.
 overview.subscription.title: Current Subscription
 overview.subscription.none: No effective subscription yet
 overview.subscription.nodes: "%{count} nodes"
 overview.subscription.nodes_unknown: No nodes fetched
-overview.subscription.format: "Format: %{format}"
 overview.subscription.manage: Manage subscriptions…
 overview.core.title: Core
 overview.core.none: No core selected yet
@@ -50,27 +48,26 @@ subscription.refreshing: Refreshing…
 subscription.delete_confirm: Delete
 
 subscription.title: Subscriptions
-subscription.subtitle: Organize trusted subscriptions and choose the current configuration source. Restart the core to apply changes.
+subscription.subtitle: "Restart the core to apply subscription changes."
 subscription.count: "%{count} subscriptions"
 subscription.empty: No subscriptions yet.
 subscription.load_failed: "Failed to load subscriptions: %{error}"
 subscription.profiles_load_failed: "Failed to load override templates: %{error}"
 subscription.adding_refreshing: Subscription added, refreshing…
-subscription.added_refresh_busy: Subscription added; a refresh is in flight, please refresh manually in a moment
+subscription.added_refresh_busy: "Subscription added. Refresh it after the current update finishes."
 subscription.add_failed: "Failed to add subscription: %{error}"
 subscription.refreshing_busy: Refreshing subscription…
 subscription.refresh_done: "Refresh complete: %{count} nodes (%{format})"
 subscription.refresh_failed: "Failed to refresh subscription: %{error}"
 subscription.refresh_stale: The subscription changed during refresh; the result was discarded
 subscription.refresh_other_in_progress: Another refresh is already running; try again when it finishes
-subscription.root_unavailable: Failed to open the data root
+subscription.root_unavailable: "Cannot open the data folder"
 subscription.unknown: Unknown subscription
 subscription.active_mark: Current subscription
 subscription.enabled_on: Enabled
 subscription.enabled_off: Disabled
 subscription.nodes: "%{count} nodes"
 subscription.nodes_unknown: No nodes fetched
-subscription.format: Format %{format}
 subscription.error_prefix: "Error: %{error}"
 subscription.binding: "Override: %{name}"
 subscription.binding_invalid: Override template reference is invalid; rebind it
@@ -106,6 +103,7 @@ subscription.save_failed: "Failed to save changes: %{error}"
 subscription.url_changed_notice: Saved; the URL changed, refresh to fetch new content
 subscription.saved_notice: Changes saved
 subscription.source_title: "Subscription source (read-only): %{name}"
+subscription.share_links: Share links
 subscription.source_format: "Format: %{format}"
 subscription.source_missing: "%{name} has no saved source yet; refresh first"
 subscription.source_load_failed: "Failed to read subscription source: %{error}"
@@ -133,10 +131,11 @@ runtime.error.stop_failed: "Failed to stop the core: %{error}"
 runtime.error.restart_start_failed: "Core stopped, but restarting with the new preference failed: %{error}"
 runtime.error.poisoned: Task state lock poisoned
 runtime.error.incomplete: Task did not complete
-runtime.start_result: "Validated (binary check passed) and started: %{core_type} %{version} · mixed %{mixed} · %{api} · %{nodes} nodes · %{warnings} warnings"
+runtime.start_result: "Core started · %{nodes} nodes"
+runtime.start_warnings: " · %{count} warnings"
 runtime.start_result_missing: · %{count} missing rule sets
-runtime.stop.forced: Core stopped (terminated and reaped)
-runtime.stop.already: Core process had already exited; state cleaned up
+runtime.stop.forced: "Core stopped"
+runtime.stop.already: "Core already stopped"
 
 core.proxy.toggle_a11y: Take over system proxy
 common.switch: Switch
@@ -150,13 +149,10 @@ common.current: "Effective now: %{name}"
 status.subscription_read_failed: "Couldn't read the current subscription: %{error}. The last valid value is kept."
 status.core_read_failed: "Couldn't read the selected core: %{error}. The last valid value is kept."
 status.summary_error_short: " · summary unavailable"
-status.proxy_recovery_short: " · system proxy recovery required"
 
 overview.summary.problem_title: Problem reading current state
 status.proxy.local_only: "Preference only"
 status.proxy.unknown: "Unknown"
-status.proxy.state: "System proxy preference: %{preference} · actual takeover: %{ownership}"
-status.proxy.recovery_warning: The system proxy needs recovery. Only records owned by this app are restored; unknown external proxies are left untouched.
 
 runtime.stage.read_settings: reading saved settings
 runtime.stage.validate_binary: validating the core binary
@@ -170,25 +166,19 @@ runtime.exit.exited: The core process exited.
 runtime.exit.failed: "The core exited unexpectedly: %{error}"
 runtime.command.restore_proxy: Restoring the system proxy…
 runtime.error.restore_proxy_failed: "Failed to restore the system proxy: %{error}"
-runtime.error.proxy_unsupported: System proxy takeover is supported on Windows only.
+runtime.error.proxy_unsupported: "System proxy is available only on Windows"
 runtime.proxy.unowned: not taken over
-runtime.proxy.owned: held by this app
+runtime.proxy.owned: Active
 runtime.proxy.recovery_required: recovery required
-runtime.proxy.unsupported: system proxy guardian unavailable
-runtime.proxy.unknown: "Unknown state: %{error}"
-runtime.proxy.preference_on: on
-runtime.proxy.preference_off: off
-runtime.proxy.preference_unknown: unknown
-runtime.proxy.restored: The system proxy was restored from this app's records (no leftover records meant no action).
+runtime.proxy.restored: "System proxy restored"
 
-core.proxy.change_busy: A core start or stop is in progress. Change the system proxy preference after it finishes.
+core.proxy.change_busy: "Wait for the core to finish starting or stopping."
 core.proxy.save_failed: "Failed to save the system proxy preference: %{error}"
-core.proxy.saved_next_start: System proxy preference saved; the independent guardian will take over or restore it on the next core start
-core.proxy.saved_off: System proxy preference turned off
-core.proxy.restart_unavailable: A core command is in progress; the system proxy preference was not changed. Try again shortly.
+core.proxy.saved_next_start: "System proxy enabled for the next core start"
+core.proxy.saved_off: "System proxy disabled"
+core.proxy.restart_unavailable: "Core busy. System proxy unchanged. Try again shortly."
 
 appearance.title: Appearance
-appearance.subtitle: Theme, appearance mode, language and motion · changes apply immediately and are saved
 appearance.section.style: Visual style
 appearance.follow_style: Follow style
 appearance.custom_short: Custom
@@ -296,7 +286,7 @@ gallery.theme.pick: Click to apply a theme; point to preview
 nav.rules: "Rules"
 nav.diagnostics: "Diagnostics"
 rules.title: "Rules"
-rules.subtitle: "Choose routes for domains, apps and networks. Rules run in order; restart the core to apply changes."
+rules.subtitle: "Rules match in order. Restart the core to apply changes."
 rules.saved: "Rules saved. Start or restart the core to apply them."
 rules.list: "Rule order"
 rules.search: "Filter rules"
@@ -335,7 +325,6 @@ profile.discard_question: "Discard unsaved changes?"
 profile.keep: "Keep editing"
 profile.discard: "Discard changes"
 diagnostics.title: "Diagnostics"
-diagnostics.subtitle: "Check system DNS, direct TCP, saved DNS upstreams and the core proxy path independently."
 diagnostics.target: "Target domain"
 diagnostics.run: "Run diagnostics"
 diagnostics.trace: "Check local rules"
@@ -346,7 +335,7 @@ diagnostics.empty: "No diagnostics run yet."
 diagnostics.local_title: "Local rule estimate"
 diagnostics.local_result: "First determinable route: %{outbound}; %{uncertain} earlier rules lack context."
 diagnostics.no_match: "No match"
-diagnostics.local_hint: "Saved local rules only. Default rules, remote rule sets, process and port context are excluded. This is not a trace from the running core."
+diagnostics.local_hint: "Only saved local rules are checked. Live connections may match other rules."
 diagnostics.ok: "Passed"
 diagnostics.fail: "Failed"
 diagnostics.skip: "Skipped"
@@ -359,27 +348,18 @@ navigation.keep: Keep editing
 navigation.busy_title: Wait for the current operation
 navigation.busy_description: A core, backup, or restore operation is in progress. Wait for it to finish before leaving or quitting.
 
-profiles.subtitle: Adjust configuration with TypeScript. Saved changes apply when the core next starts or restarts.
+profiles.subtitle: "Scripts apply the next time the core starts."
 profiles.create: "New script…"
-request.subtitle: Choose how subscriptions and remote resources are fetched. Save changes to use them for the next request.
 overview.configuration: Current configuration
-overview.configuration_hint: Restart the core to apply subscription, rule, or override changes.
 overview.next: Next steps
 overview.headline.running: Core is running
 overview.headline.ready: Ready to start the core
 overview.headline.failed: The core could not start
-overview.runtime_hint: Core runtime and system proxy ownership are separate. Use diagnostics to check reachability.
 overview.local_proxy: Local proxy
 overview.await_start: Awaiting start
-overview.path_hint: Configuration dependencies, not a measured network path
-overview.session: Running session
-overview.control_api: Control API
 overview.task.diagnose: Run diagnostics…
-overview.task.diagnose_hint: Check resolution, direct access, and the proxy separately.
 overview.task.rules: Adjust routing
-overview.task.rules_hint: Choose an outbound for domains, apps, or networks.
 overview.task.logs: View logs
-overview.task.logs_hint: Follow runtime output to investigate problems.
 request.mode: Request proxy mode
 request.core_hint: The core proxy uses the saved local port. Requests fail while the core is stopped.
 request.url: Custom proxy URL
@@ -392,19 +372,15 @@ request.clean: Settings match the saved request policy
 request.discard_title: Discard unsaved request settings?
 request.direct: Direct (no proxy)
 request.system: System proxy
-request.core: Core proxy (saved mixed port)
+request.core: Core proxy
 request.custom: Custom HTTP(S) / SOCKS5 proxy
-config.subtitle: Preview the current subscription and saved settings. This is not the running configuration or a core validation result.
-core.subtitle: Prepare a core version, validate it, and start a local proxy. Check runtime and proxy ownership separately.
-core.runtime_hint: Runtime status stays synced with Overview and the status bar; start or stop the core from Overview. The core listens locally; a separate guardian manages the system proxy.
-logs.subtitle: Inspect memory events and disk output to investigate problems.
+config.subtitle: "This preview uses saved settings and may differ from the running configuration."
 subscription.search: Filter subscriptions by name
 subscription.no_match: No matching subscriptions. Try another name or clear the filter.
 overview.welcome: Start with a subscription
-overview.welcome_hint: Add a subscription, prepare a core, then start your local proxy. Each step shows its status and what to do next.
 backup.password: Backup password
 backup.import_password: Decryption password
-backup.password_hint: Use at least 12 characters. Save the password separately; it cannot be recovered.
+backup.password_hint: Use at least 12 characters. Lost passwords cannot be recovered.
 backup.copy_password: Copy password
 backup.password_copied: Password copied. Save it in your password manager.
 rules.delete_title: Delete this rule?
@@ -424,12 +400,8 @@ product.logs.clear_title: "Clear memory logs?"
 product.logs.clear_hint: "Only this process’s memory buffer is cleared. Disk files and future log capture are preserved."
 product.core.empty: "No local versions in this channel. Choose another channel or check for updates to download one."
 product.core.delete_hint: "This version and its core files will be permanently removed."
-product.proxy.restore_hint: "Restore only this app’s owned records. External or unknown proxy changes are preserved."
 product.proxy.consent_title: "Allow system proxy takeover?"
-product.proxy.preference: "Manage the system proxy with the core"
-product.proxy.preference_hint: "Enabling requires one-time consent. Changing this while running stops the core and restores the proxy before restarting with the new preference."
-product.proxy.consent_hint: "Once the core starts, the system proxy will use its local port. Consent applies once. Stopping or quitting restores the previous values. Changes made by another app are preserved and reported. Consent is not saved; confirm again after reopening."
-product.proxy.unsupported: "System proxy takeover is available only on Windows. This device can save the preference but cannot take over or restore the proxy."
+product.proxy.consent_hint: "The system proxy will use the local port. A running core will restart. Stopping or quitting restores prior settings and preserves changes by other apps. Confirm again after reopening."
 product.backup.confirm_title: "Restore this backup?"
 product.backup.confirm_hint: "The core will stop after restoring the system proxy. Current data is saved as an encrypted rollback backup before preparing the restore. Restart to complete it. Configuration changes remain blocked until then."
 product.backup.preview_hint: "This preview expires after five minutes. Changing the file or password requires a new preview. Confirmation prepares replacement; restart to complete the restore."
@@ -439,9 +411,9 @@ product.backup.rollback_hint: "An encrypted rollback copy is saved in backup-his
 product.backup.ack_hint: "Acknowledging dismisses this restore notice. The restored configuration is already in use."
 product.backup.failed_hint: "The original configuration is unchanged. Resolve the issue and import again, or contact support."
 product.startup.hint: "The original configuration is unchanged. Close other instances or resolve the reported problem, then restart."
-product.startup.title: "The application data directory could not be opened. Another instance, access restrictions, or a restore conflict may be responsible."
+product.startup.title: "Cannot open the data folder"
 product.profiles.delete_hint: "Delete this local override template. Unlink any subscriptions that still use it before deleting."
-product.backup.subtitle: "Export an encrypted backup or preview a restore. Keep your password separately. A restore completes after restart."
+product.backup.subtitle: Passwords stay in memory only. Restart the app to finish restoring.
 product.backup.password_short: "Backup password"
 product.action.refresh: "Refresh"
 product.action.edit: "Edit"
@@ -469,7 +441,7 @@ gallery.nav.group.display: Display & Overlays
 gallery.controls.theme_lanpath: Reset to Lanpath
 gallery.controls.theme_teal: Try fresh Teal
 appearance.custom.title: Custom Palette (OKLCH)
-appearance.custom.subtitle: Tune 4 seed colors; all light & dark semantic tokens are derived in OKLCH with WCAG contrast protection
+appearance.custom.subtitle: "Select Apply Custom Palette to save your colors."
 appearance.custom.slot.primary: Primary
 appearance.custom.slot.accent: Accent
 appearance.custom.slot.background: Background
@@ -513,10 +485,10 @@ config.loading: "Reading the selected subscription…"
 # sing-box overwrite slices & managed bindings
 nav.overwrite: "Config Slices"
 overwrite.title: "sing-box Config Slices"
-overwrite.subtitle: "Edit modular overwrite/sing-box/*.json slices via visual forms or raw JSON; deterministically composed with subscription nodes and rules at runtime."
+overwrite.subtitle: "Changes apply the next time the core starts."
 overwrite.bindings.title: "Local Inbound & Control API"
 overwrite.bindings.scope_badge: "127.0.0.1 only · All cores"
-overwrite.bindings.hint: "Ports and API secret live in app.toml, shared across sing-box, system proxy guardian and diagnostics, and injected as managed sections."
+overwrite.bindings.hint: "Restart the core to apply port or secret changes."
 overwrite.bindings.mixed_port: "Mixed proxy port"
 overwrite.bindings.clash_api_enabled: "Enable Clash API"
 overwrite.bindings.clash_api_port: "Clash API port"
@@ -650,7 +622,6 @@ overwrite.outbounds.error_empty_members: "Select at least one member outbound or
 overwrite.outbounds.error_dup_tag: "Duplicate outbound tag: %{tag}"
 nav.proxies: "Proxies"
 proxies.title: "Proxies & Nodes"
-proxies.subtitle: "Inspect running strategy groups and nodes with live switching, latency tests, and mode control."
 proxies.mode.rule: "Rule"
 proxies.mode.global: "Global"
 proxies.mode.direct: "Direct"
@@ -685,7 +656,7 @@ overwrite.experimental.store_rdrc: "Store RDRC cache"
 
 nav.rulesets: "Rule Sets"
 rulesets.title: "Rule Sets"
-rulesets.subtitle: "Manage community and custom sing-box rule sets under rulesets/. Only tags referenced by route or DNS rules are injected locally."
+rulesets.subtitle: "Only rule sets referenced by routing or DNS rules are used."
 rulesets.tab.managed: "Managed (%{count})"
 rulesets.tab.market: "Market"
 rulesets.group.manage_btn: "Groups (%{count})"
@@ -762,8 +733,6 @@ rulesets.field.manual_hint: "Provide a valid sing-box rule-set source JSON objec
 common.open: Open
 nav.connections: Connections
 
-overview.task.proxies_hint: Switch outbound groups, test node latency, and change mode.
-overview.task.connections_hint: Inspect live connections, matched rules, and add quick rules.
 overview.analytics.traffic_title: Live Traffic Speed
 overview.analytics.view_connections: Connections
 overview.analytics.download: Download
@@ -780,7 +749,6 @@ overview.analytics.daily_title: 7-Day Traffic Usage
 overview.analytics.daily_total: "Total %{size}"
 
 connections.title: Connections
-connections.subtitle: Monitor active and closed connections, inspect matched rules, and add routing rules in one click.
 connections.pause: Pause
 connections.resume: Resume
 connections.close_all: Close All
@@ -830,7 +798,6 @@ rulesets.picker.no_match: No rule sets or groups match your search.
 rulesets.picker.already_configured: "%{target} is already configured."
 
 about.title: About
-about.subtitle: Application version, update check, repository links, and legal disclaimer.
 about.version_label: App Version
 about.license_label: License
 about.repo_label: Project Repository

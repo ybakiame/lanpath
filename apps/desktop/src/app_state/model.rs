@@ -7,7 +7,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use lanpath_client::SubFormat;
 use lanpath_common::{CoreType, ProcessStopKind};
 use nsh_core::prelude::*;
 use uuid::Uuid;
@@ -91,7 +90,6 @@ pub(crate) struct SubscriptionSummary {
     pub(crate) name: String,
     pub(crate) enabled: bool,
     pub(crate) node_count: u64,
-    pub(crate) format: Option<SubFormat>,
 }
 
 /// 来自共享库存的实际核心选择。

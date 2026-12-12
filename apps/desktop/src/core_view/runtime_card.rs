@@ -45,11 +45,6 @@ pub(super) fn runtime_card() -> impl IntoElement {
                 ),
         )
         .child(
-            text(|| t!("core.runtime_hint"))
-                .text_size(px(12.5))
-                .text_color(move || theme().muted_foreground),
-        )
-        .child(
             text(move || {
                 let status = status.get();
                 let command = command.get();

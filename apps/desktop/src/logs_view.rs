@@ -67,10 +67,7 @@ pub(super) fn logs_page() -> impl IntoElement {
                 .items_end()
                 .justify_between()
                 .gap_3()
-                .child(crate::ui::page_header(
-                    || t!("nav.logs"),
-                    || t!("logs.subtitle"),
-                ))
+                .child(crate::ui::layout::page_title(|| t!("nav.logs")))
                 .child(segmented_group(
                     "logs-section-group",
                     vec![

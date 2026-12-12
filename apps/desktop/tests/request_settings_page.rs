@@ -30,9 +30,8 @@ fn navigating_to_the_request_settings_page_shows_modes_and_scope_notes() {
     for expected in [
         "直连（不使用代理）",
         "跟随系统代理",
-        "核心代理（指向已保存的 mixed_port）",
+        "核心代理",
         "自定义 HTTP(S) / SOCKS5 代理",
-        "下一次请求使用新设置",
         "核心未运行时，请求会失败",
     ] {
         assert!(
@@ -248,7 +247,7 @@ fn subscription_refresh_goes_through_the_ui_saved_custom_proxy() {
     app.wait_for_within("text:/刷新完成：2 个节点/", Duration::from_secs(10))
         .unwrap();
     let seen = texts(&app);
-    assert!(seen.contains(&"2 个节点 · 格式 ClashYaml"), "{seen:?}");
+    assert!(seen.contains(&"2 个节点"), "{seen:?}");
     // 代理服务器必须收到绝对形式的完整目标 URL，且只请求一次。
     let recorded = proxy.recorded();
     assert_eq!(recorded.len(), 1, "{recorded:?}");
