@@ -87,24 +87,26 @@ pub fn badge_with_icon(
 
 /// 开口圆环绘制（spinner 的静态形态）。
 fn spinner_ring(variant: Option<super::ButtonVariant>) -> AnyElement {
-    view()
-        .size(px(16.0))
-        .child(canvas(move || {
-            Painter::new()
-                .begin_path()
-                .arc(px(8.0), px(8.0), px(6.0), radians(-120.0), radians(180.0))
-                .line_width(px(2.0))
-                .line_cap(nsh_core::canvas::LineCap::Round)
-                .stroke_color(color(match variant {
-                    Some(super::ButtonVariant::Primary) => theme().primary_foreground,
-                    Some(super::ButtonVariant::Destructive) => theme()
-                        .color("destructive-foreground")
-                        .unwrap_or(theme().foreground),
-                    _ => theme().primary,
-                }))
-                .stroke()
-        }))
-        .into_element()
+    canvas(move || {
+        Painter::new()
+            .begin_path()
+            .arc(px(8.0), px(8.0), px(6.0), deg(-120.0), deg(180.0))
+            .line_width(px(2.0))
+            .line_cap(nsh_core::canvas::LineCap::Round)
+            .stroke_color(color(match variant {
+                Some(super::ButtonVariant::Primary) => theme().primary_foreground,
+                Some(super::ButtonVariant::Destructive) => theme()
+                    .color("destructive-foreground")
+                    .unwrap_or(theme().foreground),
+                _ => theme().primary,
+            }))
+            .stroke()
+    })
+    .test_id("spinner-ring")
+    .size(px(16.0))
+    .flex_none()
+    .accessibility_elements_hidden(true)
+    .into_element()
 }
 
 /// 加载 spinner：主题主色的开口圆环，循环旋转；减少动效（系统或本应用
@@ -119,29 +121,29 @@ pub(super) fn button_spinner(variant: super::ButtonVariant) -> AnyElement {
 
 fn spinner_variant(variant: Option<super::ButtonVariant>) -> AnyElement {
     let reduced = super::prefs::prefs().reduced;
-    view()
-        .child(when(
-            move || !reduced.get() && super::motion::window_active(),
-            move || {
-                let spin = motion();
-                let spec = MotionSpec::new(
-                    KeyframeTiming::new(900.0)
-                        .easing(Easing::Linear)
-                        .iterations(None),
-                )
-                .track(
-                    MotionChannel::Rotate,
-                    [Keyframe::new(0.0), Keyframe::new(360.0)],
-                );
-                let spin = spin.entering(spec);
-                view().child(view().bind_motion(&spin).child(spinner_ring(variant)))
-            },
-        ))
-        .child(when(
-            move || reduced.get() || !super::motion::window_active(),
-            move || spinner_ring(variant),
-        ))
-        .into_element()
+    when(
+        move || !reduced.get() && super::motion::window_active(),
+        move || {
+            let spin = motion();
+            let spec = MotionSpec::new(
+                KeyframeTiming::new(900.0)
+                    .easing(Easing::Linear)
+                    .iterations(None),
+            )
+            .track(
+                MotionChannel::Rotate,
+                [Keyframe::new(0.0), Keyframe::new(360.0)],
+            );
+            let spin = spin.entering(spec);
+            view()
+                .test_id("spinner-rotation")
+                .size(px(16.))
+                .bind_motion(&spin)
+                .child(spinner_ring(variant))
+        },
+    )
+    .otherwise(move || spinner_ring(variant))
+    .into_element()
 }
 
 /// 骨架屏占位：静态 `muted` 表面，加载完成后由真实内容替换。

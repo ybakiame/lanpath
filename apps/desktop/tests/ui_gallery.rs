@@ -65,6 +65,22 @@ fn gallery_button_loading_state_reacts() {
     let (_dir, entries) = common::data_root();
     let mut app = start_gallery(entries).0;
     app.wait_for("组件画廊").unwrap();
+    let rings: Vec<_> = app
+        .screen()
+        .layout_nodes()
+        .into_iter()
+        .filter(|node| node.test_id.as_deref() == Some("spinner-ring"))
+        .collect();
+    assert!(rings.len() >= 2);
+    for ring in rings {
+        assert_eq!(ring.bounds.size.width.0, 16.);
+        assert_eq!(ring.bounds.size.height.0, 16.);
+    }
+    assert!(
+        app.screen()
+            .matches("id:prefix-loading-button >> id:spinner-rotation")
+            .unwrap()
+    );
     // 初始：加载中开关开启（信号默认 true）——加载按钮禁用且显示指示器。
     assert!(!app.screen().enabled("role:button[加载中]").unwrap());
     assert!(
@@ -268,6 +284,16 @@ fn gallery_app_reduced_motion_preference_skips_looping_demo() {
     entries.insert("reduce_motion".to_owned(), "reduce".to_owned());
     let mut app = start_gallery(entries).0;
     app.wait_for("已按减少动效渲染（立即可读）").unwrap();
+    assert!(
+        app.screen()
+            .matches("id:prefix-loading-button >> id:spinner-ring")
+            .unwrap()
+    );
+    assert!(
+        !app.screen()
+            .matches("id:prefix-loading-button >> id:spinner-rotation")
+            .unwrap()
+    );
     app.press("role:button[动效演示（进入 / 按下 / 循环）]")
         .unwrap();
     assert!(!app.screen().shows("旋转中（循环播放）"));

@@ -120,7 +120,7 @@ fn brand_and_update_card(state: AboutState) -> AnyElement {
                 .child(
                     button(ButtonVariant::Primary)
                         .size(ButtonSize::Md)
-                        .prefix(|| icon_sized(Icon::Refresh, Tone::OnPrimary, 14.0))
+                        .prefix(|| icon_sized(Icon::Refresh, Tone::OnPrimary, 16.0))
                         .label(move || {
                             if checking.get() {
                                 t!("about.checking")
@@ -452,10 +452,11 @@ fn run_update_check(state: AboutState) {
     state.checking.set(true);
     state.update.set(UpdateState::Idle);
     let done = state.clone();
+    let location = resolve_data_location();
     state.task.with(|slot| {
         slot.replace(spawn(async move {
             let result = background(async move {
-                let root = open_root(&resolve_data_location()?.path)?;
+                let root = open_root(&location?.path)?;
                 let _activity = root.activity().read().await;
                 let data_dir = root.path().to_path_buf();
                 check_latest_release(&data_dir, env!("CARGO_PKG_VERSION")).await
