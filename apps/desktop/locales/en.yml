@@ -191,6 +191,7 @@ appearance.title: Appearance
 appearance.subtitle: Theme, appearance mode, language and motion · changes apply immediately and are saved
 appearance.section.style: Visual style
 appearance.follow_style: Follow style
+appearance.custom_short: Custom
 appearance.section.theme: Color palette
 appearance.section.mode: Appearance Mode
 appearance.section.language: Language

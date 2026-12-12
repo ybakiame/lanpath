@@ -42,29 +42,37 @@ pub fn appearance_page() -> impl IntoElement {
                     .flex_col()
                     .gap_3()
                     .child(style_selector(theme_error))
+                    .child(layout::separator())
                     .child(layout::section_title(|| t!("appearance.section.theme")))
-                    .child(
-                        button::button(button::ButtonVariant::Outline)
-                            .test_id("theme-auto")
-                            .accessible_name(|| SharedString::from(t!("appearance.follow_style")))
-                            .label(|| t!("appearance.follow_style"))
-                            .selected(move || prefs.theme.get().is_none())
-                            .on_press(move || finish_apply(prefs.apply_choice(None), theme_error)),
-                    )
                     .child(
                         view()
                             .grid()
                             .w_full()
                             .app_class("justify-items-stretch")
                             .grid_cols(move || {
-                                let width =
-                                    (window().width.0 - crate::shell::sidebar_width() - 88.0)
-                                        .min(920.0);
-                                (width / (if font_scale() > 1.3 { 200.0 } else { 152.0 }))
-                                    .floor()
-                                    .clamp(2.0, 4.0) as u16
+                                if font_scale() > 1.3
+                                    || window().width.0 - crate::shell::sidebar_width() < 510.
+                                {
+                                    3u16
+                                } else {
+                                    5
+                                }
                             })
-                            .gap_3()
+                            .gap_2()
+                            .child(
+                                button::button(button::ButtonVariant::Preview)
+                                    .size(button::ButtonSize::Content)
+                                    .full_width()
+                                    .test_id("theme-auto")
+                                    .accessible_name(|| {
+                                        SharedString::from(t!("appearance.follow_style"))
+                                    })
+                                    .selected(move || prefs.theme.get().is_none())
+                                    .prefix(|| theme_preview::swatch(None))
+                                    .on_press(move || {
+                                        finish_apply(prefs.apply_choice(None), theme_error)
+                                    }),
+                            )
                             .children(ThemeId::ALL.iter().map(|id| {
                                 let theme_id = *id;
                                 let preview_enter = preview;
@@ -90,11 +98,7 @@ pub fn appearance_page() -> impl IntoElement {
                                         }
                                         finish_apply(result, error);
                                     })
-                                    .prefix(move || {
-                                        theme_preview::theme_preview(theme_id, move || {
-                                            prefs.theme.get() == Some(theme_id)
-                                        })
-                                    });
+                                    .prefix(move || theme_preview::swatch(Some(theme_id)));
                                 view()
                                     .w_full()
                                     .on_mouse_enter(move |_: &MouseEvent| {
@@ -127,7 +131,11 @@ pub fn appearance_page() -> impl IntoElement {
                                 .text_size(px(12.0))
                                 .text_color(move || theme().destructive)
                         },
-                    )),
+                    ))
+                    .child(layout::separator())
+                    .child(mode_section())
+                    .child(layout::separator())
+                    .child(motion_section()),
             )
             .child(super::custom_theme_card::custom_theme_card())
             .child(backdrop_card())
@@ -135,12 +143,7 @@ pub fn appearance_page() -> impl IntoElement {
                 layout::surface(layout::SurfaceLevel::Card)
                     .p_5()
                     .flex_col()
-                    .gap_5()
-                    .child(mode_section())
-                    .child(layout::separator())
-                    .child(language_section())
-                    .child(layout::separator())
-                    .child(motion_section()),
+                    .child(language_section()),
             ),
     )
 }
@@ -404,22 +407,24 @@ fn style_selector(error: Signal<Option<String>>) -> AnyElement {
         .flex_col()
         .gap_2()
         .child(layout::section_title(|| t!("appearance.section.style")))
-        .child(select::radio_group(
-            || t!("appearance.section.style"),
-            select::segmented_group(
-                "style-group",
-                styles
-                    .into_iter()
-                    .map(|(style, id, name)| {
-                        select::segmented_radio(
-                            move || prefs.style.get() == style,
-                            move || name.to_owned(),
-                            id,
-                            move || finish_apply(prefs.apply_style(style), error),
-                        )
-                    })
-                    .collect(),
-            ),
-        ))
+        .child(
+            view()
+                .test_id("style-group")
+                .grid()
+                .grid_cols(3)
+                .w_full()
+                .gap_2()
+                .app_class("justify-items-stretch")
+                .children(styles.into_iter().map(move |(style, id, name)| {
+                    button::button(button::ButtonVariant::Preview)
+                        .size(button::ButtonSize::Content)
+                        .full_width()
+                        .test_id(id)
+                        .accessible_name(move || SharedString::from(name))
+                        .selected(move || prefs.style.get() == style)
+                        .prefix(move || theme_preview::style_sample(style, name))
+                        .on_press(move || finish_apply(prefs.apply_style(style), error))
+                })),
+        )
         .into_element()
 }

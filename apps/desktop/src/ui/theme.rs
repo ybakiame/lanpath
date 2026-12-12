@@ -28,7 +28,7 @@ pub fn set_custom_palette(seed: CustomPalette) {
     }
 }
 
-fn build_tokens_from(style: Style, id: Option<ThemeId>, seed: CustomPalette) -> Tokens {
+pub(super) fn build_tokens_from(style: Style, id: Option<ThemeId>, seed: CustomPalette) -> Tokens {
     let mut tokens = nsh_base::Theme::default().into_tokens();
     for (name, light, dark) in lanpath_theme::resolve(style, id, seed) {
         tokens.set_color(

@@ -202,3 +202,159 @@ pub fn theme_preview(id: ThemeId, applied: impl Fn() -> bool + 'static) -> AnyEl
         )
         .into_element()
 }
+
+use lanpath_theme::Style as Look;
+fn miniature(style: Look) -> AnyElement {
+    let tokens = super::theme::build_tokens_from(style, None, Default::default());
+    let ink = |key| {
+        let pair = tokens.color(key).unwrap_or(AdaptiveColor::TRANSPARENT);
+        if style == Look::Midnight {
+            pair.dark
+        } else {
+            pair.light
+        }
+    };
+    let primary = ink("primary");
+    let muted = ink("muted-foreground");
+    view()
+        .w_full()
+        .h(px(86.))
+        .rounded(px(style.radii()[1]))
+        .overflow_hidden()
+        .flex_row()
+        .bg(ink("background"))
+        .child(
+            view()
+                .w(px(38.))
+                .h_full()
+                .p(px(7.))
+                .flex_col()
+                .gap(px(5.))
+                .bg(ink("sidebar"))
+                .child(view().size(px(7.)).rounded(px(2.)).bg(primary))
+                .children((0..4).map(move |n| {
+                    view().h(px(3.)).rounded_full().bg(if n == 0 {
+                        primary
+                    } else {
+                        muted.opacity(0.3)
+                    })
+                })),
+        )
+        .child(
+            view()
+                .flex_1()
+                .p(px(6.))
+                .flex_col()
+                .gap(px(7.))
+                .justify_center()
+                .child(view().h(px(5.)).rounded_full().bg(primary.opacity(0.65)))
+                .child(
+                    view()
+                        .w(px(46.))
+                        .h(px(3.))
+                        .rounded_full()
+                        .bg(muted.opacity(0.4)),
+                )
+                .child(
+                    view()
+                        .h(px(22.))
+                        .rounded(px(style.radii()[1]))
+                        .bg(primary.opacity(0.16)),
+                ),
+        )
+        .into_element()
+}
+
+pub(super) fn style_sample(style: Look, name: &'static str) -> AnyElement {
+    let prefs = super::prefs::prefs();
+    view()
+        .w_full()
+        .flex_col()
+        .items_center()
+        .gap_1()
+        .child(
+            view()
+                .w_full()
+                .p(px(4.))
+                .border(px(2.))
+                .rounded(px(style.radii()[0]))
+                .border_color(move || {
+                    if prefs.style.get() == style {
+                        theme().primary
+                    } else {
+                        theme().border
+                    }
+                })
+                .child(miniature(style)),
+        )
+        .child(
+            text(move || {
+                if prefs.style.get() == style {
+                    format!("✓ {name}")
+                } else {
+                    name.into()
+                }
+            })
+            .text_size(px(13.))
+            .text_color(move || theme().foreground),
+        )
+        .into_element()
+}
+
+pub(super) fn swatch(choice: Option<ThemeId>) -> AnyElement {
+    let prefs = super::prefs::prefs();
+    let selected = move || prefs.theme.get() == choice;
+    let colors = computed(move || {
+        let tok =
+            super::theme::build_tokens_from(prefs.style.get(), choice, prefs.custom_palette.get());
+        ["primary", "primary-foreground"]
+            .map(|key| tok.color(key).unwrap_or(AdaptiveColor::TRANSPARENT))
+    });
+    view()
+        .w_full()
+        .flex_col()
+        .items_center()
+        .gap_1()
+        .child(
+            view()
+                .size(px(42.))
+                .p(px(3.))
+                .rounded_full()
+                .border(px(2.))
+                .border_color(move || {
+                    if selected() {
+                        theme().primary
+                    } else {
+                        theme().card
+                    }
+                })
+                .child(
+                    view()
+                        .w_full()
+                        .flex_1()
+                        .rounded_full()
+                        .items_center()
+                        .justify_center()
+                        .bg(move || colors.get()[0])
+                        .child(when(selected, move || {
+                            view()
+                                .test_id("theme-checkmark")
+                                .child(text("✓").text_color(move || colors.get()[1]))
+                        }))
+                        .child(when(
+                            move || !selected() && choice == Some(ThemeId::Custom),
+                            move || text("+").text_color(move || colors.get()[1]),
+                        )),
+                ),
+        )
+        .child(
+            text(move || match choice {
+                None => t!("appearance.follow_style"),
+                Some(ThemeId::Custom) => t!("appearance.custom_short"),
+                Some(id) => id.id_name().to_owned(),
+            })
+            .text_size(px(13.))
+            .text_color(move || theme().foreground),
+        )
+        .into_element()
+}
