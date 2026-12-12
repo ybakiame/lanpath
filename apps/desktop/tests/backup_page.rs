@@ -49,6 +49,17 @@ fn navigating_to_the_backup_page_shows_export_and_import_scope() {
     let mut app = start_app(entries).0;
     common::wait_ready(&mut app);
     open_backup(&mut app);
+    common::assert_action_height(
+        &app,
+        &[
+            "backup-export",
+            "backup-generate-password",
+            "backup-copy-password",
+            "backup-pick",
+            "backup-inspect",
+        ],
+        32.,
+    );
     let seen = texts(&app);
     for expected in [
         "导出加密备份",

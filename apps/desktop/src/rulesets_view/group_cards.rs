@@ -130,15 +130,15 @@ pub(super) fn group_editor_card(ctrl: GroupSheetController) -> AnyElement {
                 .child(
                     button(ButtonVariant::Ghost)
                         .test_id("ruleset-group-editor-cancel")
-                        .size(ButtonSize::Sm)
+                        .size(ButtonSize::Md)
                         .label(|| t!("common.cancel"))
                         .on_press(move || cancel_ctrl.close_editor()),
                 )
                 .child(
                     button(ButtonVariant::Primary)
                         .test_id("ruleset-group-editor-save")
-                        .size(ButtonSize::Sm)
-                        .prefix(|| icon_sized(Icon::Check, Tone::OnPrimary, 13.0).into_element())
+                        .size(ButtonSize::Md)
+                        .prefix(|| icon_sized(Icon::Check, Tone::OnPrimary, 16.0).into_element())
                         .label(|| t!("rulesets.group.save"))
                         .on_press(move || save_ctrl.save_editor()),
                 ),
@@ -249,7 +249,7 @@ pub(super) fn group_card(ctrl: GroupSheetController, group: RuleSetGroup) -> Any
                                             .test_id(format!("ruleset-group-delete-{del_tag_id}"))
                                             .size(ButtonSize::Sm)
                                             .prefix(|| {
-                                                icon_sized(Icon::Trash, Tone::Danger, 13.0)
+                                                icon_sized(Icon::Trash, Tone::Danger, 14.0)
                                                     .into_element()
                                             })
                                             .accessibility_label(format!("Delete group {del_tag}"))

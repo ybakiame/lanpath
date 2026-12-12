@@ -272,7 +272,7 @@ fn restored_notice(state: BackupPageState) -> impl IntoElement {
                     .gap_3()
                     .child(
                         crate::ui::button(crate::ui::ButtonVariant::Primary)
-                            .size(crate::ui::ButtonSize::Sm)
+                            .size(crate::ui::ButtonSize::Md)
                             .on_press(move || ack.acknowledge())
                             .test_id("backup-acknowledge")
                             .label(|| t!("product.action.acknowledge")),

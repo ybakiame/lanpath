@@ -225,18 +225,21 @@ fn ruleset_card(state: RulesetsState, row: RuleSetRow) -> AnyElement {
                         let utag = update_tag.clone();
                         let utag_id = update_tag.clone();
                         let b_check = busy_check.clone();
-                        let b_label = busy_check.clone();
+                        let busy_id = busy_check.busy_id;
                         let b_id_label = busy_id_check.clone();
+                        let updating =
+                            move || busy_id.with(|id| id.as_deref() == Some(b_id_label.as_str()));
                         button(ButtonVariant::Secondary)
                             .test_id(format!("ruleset-update-{utag_id}"))
+                            .loading(updating.clone())
                             .size(ButtonSize::Sm)
                             .disabled(move || b_check.is_busy())
                             .on_press(move || st.update_one(uid.clone(), utag.clone()))
                             .prefix(|| {
-                                icon_sized(Icon::Refresh, Tone::Foreground, 13.0).into_element()
+                                icon_sized(Icon::Refresh, Tone::Foreground, 14.0).into_element()
                             })
                             .label(move || {
-                                if b_label.busy_id.get().as_deref() == Some(b_id_label.as_str()) {
+                                if updating() {
                                     t!("rulesets.updating")
                                 } else {
                                     t!("rulesets.update")
@@ -255,7 +258,7 @@ fn ruleset_card(state: RulesetsState, row: RuleSetRow) -> AnyElement {
                     button(ButtonVariant::Ghost)
                         .test_id(format!("ruleset-delete-{del_tag}"))
                         .size(ButtonSize::Sm)
-                        .prefix(|| icon_sized(Icon::Trash, Tone::Danger, 13.0).into_element())
+                        .prefix(|| icon_sized(Icon::Trash, Tone::Danger, 14.0).into_element())
                         .accessibility_label(format!("Delete {del_tag}"))
                         .on_press(move || {
                             del_state

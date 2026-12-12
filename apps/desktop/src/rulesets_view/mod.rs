@@ -109,7 +109,7 @@ pub(crate) fn rulesets_page() -> impl IntoElement {
                                             .size(ButtonSize::Md)
                                             .on_press(move || open_groups_sheet.open_panel())
                                             .prefix(|| {
-                                                icon_sized(Icon::Layers, Tone::Foreground, 14.0)
+                                                icon_sized(Icon::Layers, Tone::Foreground, 16.0)
                                                     .into_element()
                                             })
                                             .label(move || {
@@ -122,6 +122,7 @@ pub(crate) fn rulesets_page() -> impl IntoElement {
                                     .child(
                                         button(ButtonVariant::Secondary)
                                             .test_id("rulesets-update-all")
+                                            .loading(move || busy_all_label.get())
                                             .size(ButtonSize::Md)
                                             .disabled(move || {
                                                 busy_all_state.is_busy()
@@ -129,7 +130,7 @@ pub(crate) fn rulesets_page() -> impl IntoElement {
                                             })
                                             .on_press(move || update_all_state.update_all())
                                             .prefix(|| {
-                                                icon_sized(Icon::Refresh, Tone::Foreground, 14.0)
+                                                icon_sized(Icon::Refresh, Tone::Foreground, 16.0)
                                                     .into_element()
                                             })
                                             .label(move || {
@@ -149,7 +150,7 @@ pub(crate) fn rulesets_page() -> impl IntoElement {
                                                 add_state.open_add();
                                             })
                                             .prefix(|| {
-                                                icon_sized(Icon::Plus, Tone::OnPrimary, 14.0)
+                                                icon_sized(Icon::Plus, Tone::OnPrimary, 16.0)
                                                     .into_element()
                                             })
                                             .label(|| t!("rulesets.add")),

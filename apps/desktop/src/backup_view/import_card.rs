@@ -97,8 +97,8 @@ pub(super) fn import_card(state: BackupPageState) -> impl IntoElement {
 fn pick_button(state: BackupPageState) -> impl IntoElement {
     let label = state.clone();
     crate::ui::button(crate::ui::ButtonVariant::Outline)
-        .size(crate::ui::ButtonSize::Sm)
-        .prefix(|| icon_sized(Icon::File, Tone::Muted, 13.0))
+        .size(crate::ui::ButtonSize::Md)
+        .prefix(|| icon_sized(Icon::File, Tone::Muted, 16.0))
         .on_press(move || request_pick(state.clone()))
         .test_id("backup-pick")
         .label(move || {
@@ -138,7 +138,7 @@ fn inspect_button(state: BackupPageState) -> impl IntoElement {
     let loading = state.clone();
     crate::ui::button(crate::ui::ButtonVariant::Primary)
         .size(crate::ui::ButtonSize::Md)
-        .prefix(|| icon_sized(Icon::Shield, Tone::OnPrimary, 14.0))
+        .prefix(|| icon_sized(Icon::Shield, Tone::OnPrimary, 16.0))
         .loading(move || loading.importing.get())
         .on_press(move || request_inspect(state.clone()))
         .test_id("backup-inspect")
@@ -203,7 +203,7 @@ fn preview_summary(state: BackupPageState) -> impl IntoElement {
                 )
                 .child(
                     crate::ui::button(crate::ui::ButtonVariant::Outline)
-                        .size(crate::ui::ButtonSize::Sm)
+                        .size(crate::ui::ButtonSize::Md)
                         .on_press(move || {
                             reselect.drop_preview();
                             reselect.import_status.set(None);

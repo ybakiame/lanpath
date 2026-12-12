@@ -48,6 +48,22 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
     common::navigate(&mut app, "规则集");
     app.wait_for("id:rulesets-add").unwrap();
 
+    common::assert_action_height(
+        &app,
+        &[
+            "rulesets-open-groups",
+            "rulesets-update-all",
+            "rulesets-add",
+        ],
+        32.,
+    );
+    let tabs = app
+        .screen()
+        .layout_nodes()
+        .into_iter()
+        .find(|node| node.test_id.as_deref() == Some("rulesets-tabs"))
+        .unwrap();
+    assert_eq!(tabs.bounds.size.height.0, 32.);
     // 1. 新增手动 JSON 规则集
     app.press("id:rulesets-add").unwrap();
     app.wait_for("id:ruleset-source-manual").unwrap();

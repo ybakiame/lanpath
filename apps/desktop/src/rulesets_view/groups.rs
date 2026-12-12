@@ -217,8 +217,8 @@ fn sheet_body(ctrl: GroupSheetController) -> AnyElement {
                 .child(
                     button(ButtonVariant::Primary)
                         .test_id("ruleset-group-add")
-                        .size(ButtonSize::Sm)
-                        .prefix(|| icon_sized(Icon::Plus, Tone::OnPrimary, 13.0).into_element())
+                        .size(ButtonSize::Md)
+                        .prefix(|| icon_sized(Icon::Plus, Tone::OnPrimary, 16.0).into_element())
                         .label(|| t!("rulesets.group.add"))
                         .on_press(move || add_ctrl.open_add()),
                 ),
@@ -263,7 +263,7 @@ fn sheet_body(ctrl: GroupSheetController) -> AnyElement {
                                         .test_id("ruleset-group-empty-add")
                                         .size(ButtonSize::Md)
                                         .prefix(|| {
-                                            icon_sized(Icon::Plus, Tone::OnPrimary, 14.0)
+                                            icon_sized(Icon::Plus, Tone::OnPrimary, 16.0)
                                                 .into_element()
                                         })
                                         .label(|| t!("rulesets.group.add"))

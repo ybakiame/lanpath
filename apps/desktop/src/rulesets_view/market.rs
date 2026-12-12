@@ -166,7 +166,7 @@ fn market_card(state: RulesetsState, spec: MarketRuleSetSpec) -> AnyElement {
                         .size(ButtonSize::Sm)
                         .disabled(move || b.is_busy())
                         .on_press(move || st.add_from_market(spec))
-                        .prefix(|| icon_sized(Icon::Download, Tone::OnPrimary, 13.0).into_element())
+                        .prefix(|| icon_sized(Icon::Download, Tone::OnPrimary, 14.0).into_element())
                         .label(|| t!("rulesets.market.add_download"))
                 }),
             ),

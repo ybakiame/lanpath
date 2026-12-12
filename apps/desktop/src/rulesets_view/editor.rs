@@ -210,7 +210,7 @@ pub(super) fn editor_card(state: RulesetsState) -> AnyElement {
                     button(ButtonVariant::Primary)
                         .test_id("ruleset-editor-save")
                         .size(ButtonSize::Md)
-                        .prefix(|| icon_sized(Icon::Check, Tone::OnPrimary, 14.0).into_element())
+                        .prefix(|| icon_sized(Icon::Check, Tone::OnPrimary, 16.0).into_element())
                         .label(|| t!("rulesets.editor.save"))
                         .on_press(move || save_state.save_editor()),
                 ),

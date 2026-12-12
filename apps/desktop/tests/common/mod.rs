@@ -580,3 +580,16 @@ pub fn subscription_checked(app: &Headless, name: &str) -> bool {
         .checked
         == Some(nsh_core::Checked::True)
 }
+
+/// Button IDs mark their content anchor. Measure the native button around it.
+pub fn assert_action_height(app: &Headless, ids: &[&str], expected: f32) {
+    let nodes = app.screen().layout_nodes();
+    for id in ids {
+        let anchor = nodes
+            .iter()
+            .find(|n| n.test_id.as_deref() == Some(*id))
+            .unwrap_or_else(|| panic!("missing {id}"));
+        let button = nodes.iter().find(|n| n.id == anchor.parent).unwrap();
+        assert_eq!(button.bounds.size.height.0, expected, "{id}");
+    }
+}

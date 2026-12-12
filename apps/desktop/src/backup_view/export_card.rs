@@ -31,8 +31,8 @@ pub(super) fn export_card(state: BackupPageState) -> impl IntoElement {
                 .child(generate_button(generate_state))
                 .child(
                     crate::ui::button(crate::ui::ButtonVariant::Outline)
-                        .size(crate::ui::ButtonSize::Sm)
-                        .prefix(|| icon_sized(Icon::Copy, Tone::Muted, 13.0))
+                        .size(crate::ui::ButtonSize::Md)
+                        .prefix(|| icon_sized(Icon::Copy, Tone::Muted, 16.0))
                         .label(|| t!("backup.copy_password"))
                         .test_id("backup-copy-password")
                         .disabled(move || copy_password.get().is_empty())
@@ -97,7 +97,7 @@ fn generate_button(state: BackupPageState) -> impl IntoElement {
                 || blocked.preparing.get()
                 || blocked.pending.get()
         })
-        .size(crate::ui::ButtonSize::Sm)
+        .size(crate::ui::ButtonSize::Md)
         .on_press(move || {
             state
                 .export_password
@@ -115,7 +115,7 @@ fn export_button(state: BackupPageState) -> impl IntoElement {
     let label = state.clone();
     crate::ui::button(crate::ui::ButtonVariant::Primary)
         .size(crate::ui::ButtonSize::Md)
-        .prefix(|| icon_sized(Icon::Download, Tone::OnPrimary, 14.0))
+        .prefix(|| icon_sized(Icon::Download, Tone::OnPrimary, 16.0))
         .loading(move || label.exporting.get())
         .on_press(move || request_export(state.clone()))
         .test_id("backup-export")
