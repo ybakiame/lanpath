@@ -33,6 +33,17 @@ fn navigating_to_the_profiles_page_shows_an_empty_list() {
     common::wait_ready(&mut app);
     common::open_profiles(&mut app);
     app.wait_for("尚无覆写脚本。").unwrap();
+    let width = app
+        .screen()
+        .layout_nodes()
+        .iter()
+        .find(|n| n.test_id.as_deref() == Some("workspace-sheet-header"))
+        .unwrap()
+        .bounds
+        .size
+        .width
+        .0;
+    assert!((width - 440.0).abs() < 2.0, "sheet width {width}");
     let seen = texts(&app);
     assert!(seen.contains(&"共 0 个覆写脚本"), "{seen:?}");
     assert!(seen.contains(&"新建脚本…"), "{seen:?}");

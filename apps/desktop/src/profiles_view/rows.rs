@@ -85,15 +85,22 @@ fn profile_row(state: ProfilesPageState, item: ReadSignal<Profile>) -> impl Into
             view()
                 .flex_row()
                 .items_center()
-                .gap_3()
+                .gap_2()
+                .style_with(|s| {
+                    if font_scale() > 1.3 {
+                        s.flex_col().items_stretch()
+                    } else {
+                        s.flex_row()
+                    }
+                })
                 .child(
                     text(move || item.get().name.clone())
+                        .flex_1()
                         .text_size(px(14.5))
                         .font_weight(FontWeight::SEMIBOLD)
                         .truncate()
                         .min_w(px(0.0)),
                 )
-                .child(view().flex_1())
                 .child(
                     crate::ui::button(crate::ui::ButtonVariant::Outline)
                         .size(crate::ui::ButtonSize::Sm)

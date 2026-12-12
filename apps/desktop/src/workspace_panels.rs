@@ -2,6 +2,8 @@
 use crate::{Page, navigation, ui};
 use nsh_core::prelude::*;
 
+const PANEL_WIDTH: f32 = 440.0;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Panel {
     Subscriptions,
@@ -48,7 +50,7 @@ pub(crate) fn host() -> impl IntoElement {
             move || state.retained.get() == Some(Panel::Subscriptions),
             move || {
                 ui::sheet::sheet(
-                    440.0,
+                    PANEL_WIDTH,
                     || t!("nav.subscriptions"),
                     move || state.open.get() == Some(Panel::Subscriptions),
                     navigation::request_panel_close,
@@ -65,7 +67,7 @@ pub(crate) fn host() -> impl IntoElement {
             move || state.retained.get() == Some(Panel::Scripts),
             move || {
                 ui::sheet::sheet(
-                    880.0,
+                    PANEL_WIDTH,
                     || t!("profile.editor"),
                     move || state.open.get() == Some(Panel::Scripts),
                     navigation::request_panel_close,
@@ -82,7 +84,7 @@ pub(crate) fn host() -> impl IntoElement {
             move || state.retained.get() == Some(Panel::Preview),
             move || {
                 ui::sheet::sheet(
-                    880.0,
+                    PANEL_WIDTH,
                     || t!("nav.config"),
                     move || state.open.get() == Some(Panel::Preview),
                     navigation::request_panel_close,

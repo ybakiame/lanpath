@@ -46,7 +46,8 @@ pub(crate) fn config_page() -> AnyElement {
         .gap_3()
         .child(
             view()
-                .flex_row()
+                .flex_col()
+                .gap_2()
                 .p_3()
                 .rounded(move || {
                     theme()
@@ -55,63 +56,74 @@ pub(crate) fn config_page() -> AnyElement {
                         .unwrap_or(theme().radius)
                 })
                 .bg(move || theme().card)
-                .flex_wrap()
-                .items_center()
-                .gap_3()
                 .child(
-                    text(move || {
-                        document
-                            .with(|doc| doc.as_ref().map(|p| p.name.clone()).unwrap_or_default())
-                    })
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .truncate()
-                    .text_size(px(17.0))
-                    .font_weight(FontWeight::SEMIBOLD),
-                )
-                .child(when(has_document, move || {
-                    text(move || {
-                        let lines = text_value.with(|body| body.lines().count());
-                        t!(
-                            "config.metadata",
-                            format = language.get().to_ascii_uppercase(),
-                            count = lines
-                        )
-                    })
-                    .test_id("config-metadata")
-                    .text_size(px(12.5))
-                    .text_color(move || theme().muted_foreground)
-                }))
-                .child(when(
-                    move || busy.get() || has_document(),
-                    move || {
-                        crate::ui::badge(crate::ui::BadgeVariant::Outline, move || {
-                            if busy.get() {
-                                t!("config.loading")
-                            } else {
+                    view()
+                        .flex_row()
+                        .items_center()
+                        .gap_3()
+                        .child(
+                            text(move || {
                                 document.with(|doc| {
-                                    doc.as_ref()
-                                        .map(|p| {
-                                            if p.generated {
-                                                t!("config.final")
-                                            } else {
-                                                t!("config.raw")
-                                            }
-                                        })
-                                        .unwrap_or_default()
+                                    doc.as_ref().map(|p| p.name.clone()).unwrap_or_default()
                                 })
-                            }
-                        })
-                    },
-                ))
+                            })
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .truncate()
+                            .text_size(px(17.0))
+                            .font_weight(FontWeight::SEMIBOLD),
+                        )
+                        .child(
+                            crate::ui::button(crate::ui::ButtonVariant::Outline)
+                                .size(crate::ui::ButtonSize::Sm)
+                                .prefix(|| icon_sized(Icon::Refresh, Tone::Muted, 13.0))
+                                .test_id("config-compose")
+                                .label(|| t!("config.refresh"))
+                                .loading(move || busy.get())
+                                .on_press(move || refresh_preview(refresh.clone())),
+                        ),
+                )
                 .child(
-                    crate::ui::button(crate::ui::ButtonVariant::Outline)
-                        .size(crate::ui::ButtonSize::Sm)
-                        .prefix(|| icon_sized(Icon::Refresh, Tone::Muted, 13.0))
-                        .test_id("config-compose")
-                        .label(|| t!("config.refresh"))
-                        .loading(move || busy.get())
-                        .on_press(move || refresh_preview(refresh.clone())),
+                    view()
+                        .flex_row()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .child(when(has_document, move || {
+                            text(move || {
+                                let lines = text_value.with(|body| body.lines().count());
+                                t!(
+                                    "config.metadata",
+                                    format = language.get().to_ascii_uppercase(),
+                                    count = lines
+                                )
+                            })
+                            .test_id("config-metadata")
+                            .text_size(px(12.5))
+                            .text_color(move || theme().muted_foreground)
+                        }))
+                        .child(when(
+                            move || busy.get() || has_document(),
+                            move || {
+                                crate::ui::badge(crate::ui::BadgeVariant::Outline, move || {
+                                    if busy.get() {
+                                        t!("config.loading")
+                                    } else {
+                                        document.with(|doc| {
+                                            doc.as_ref()
+                                                .map(|p| {
+                                                    if p.generated {
+                                                        t!("config.final")
+                                                    } else {
+                                                        t!("config.raw")
+                                                    }
+                                                })
+                                                .unwrap_or_default()
+                                        })
+                                    }
+                                })
+                            },
+                        )),
                 ),
         )
         .child(when(

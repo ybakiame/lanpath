@@ -67,6 +67,17 @@ fn preview(app: &mut nsh_testing::Headless) {
     common::wait_ready(app);
     app.press("id:nav-config").unwrap();
     app.wait_for("id:config-preview").unwrap();
+    let width = app
+        .screen()
+        .layout_nodes()
+        .iter()
+        .find(|n| n.test_id.as_deref() == Some("workspace-sheet-header"))
+        .unwrap()
+        .bounds
+        .size
+        .width
+        .0;
+    assert!((width - 440.0).abs() < 2.0, "sheet width {width}");
 }
 fn content(app: &nsh_testing::Headless) -> String {
     app.screen()
