@@ -194,6 +194,7 @@ appearance.follow_style: Follow style
 appearance.custom_short: Custom
 appearance.section.theme: Color palette
 appearance.section.mode: Appearance Mode
+appearance.section.settings: Appearance settings
 appearance.section.language: Language
 appearance.section.motion: Motion
 appearance.mode.system: System
@@ -215,7 +216,6 @@ appearance.section.opacity: Surface opacity
 appearance.backdrop.solid: Solid opaque
 appearance.backdrop.mica: Mica
 appearance.backdrop.acrylic: Acrylic frost
-appearance.backdrop.hint: Windows 11 Mica and Acrylic blur are composited natively by DWM; Solid keeps every surface opaque.
 appearance.opacity.value: "%{percent}%"
 gallery.controls.backdrop: Backdrop
 gallery.slider.label: Slider (opacity %{percent}%)

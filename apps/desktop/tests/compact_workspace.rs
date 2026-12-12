@@ -104,7 +104,7 @@ fn sidebar_hides_and_returns_without_losing_the_current_draft() {
     );
 }
 #[test]
-fn appearance_options_stack_vertically_without_explanatory_footer() {
+fn appearance_settings_align_controls_on_the_right() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries).0;
     common::wait_ready(&mut app);
@@ -124,22 +124,25 @@ fn appearance_options_stack_vertically_without_explanatory_footer() {
             .unwrap_or_else(|| panic!("missing {id}"))
             .bounds
     };
-    for group in [
-        &["appearance-system", "appearance-light", "appearance-dark"][..],
-        &["motion-system", "motion-reduce"],
-        &["language-system", "language-zh-cn", "language-en"],
-        &["backdrop-opacity-value", "backdrop-opacity-slider"],
-    ] {
-        for pair in group.windows(2) {
-            let first = bounds(pair[0]);
-            let next = bounds(pair[1]);
-            assert!(
-                next.origin.y.0 >= first.origin.y.0 + first.size.height.0,
-                "{pair:?}"
-            );
-            assert!((next.origin.x.0 - first.origin.x.0).abs() < 1.0, "{pair:?}");
-        }
+    let controls = [
+        "mode-group",
+        "motion-group",
+        "language-group",
+        "backdrop-group",
+        "opacity-controls",
+    ]
+    .map(bounds);
+    for pair in controls.windows(2) {
+        let [a, b] = [pair[0], pair[1]];
+        assert!(b.origin.y.0 >= a.origin.y.0 + a.size.height.0);
+        assert!(
+            (a.origin.x.0 + a.size.width.0 - b.origin.x.0 - b.size.width.0).abs() < 2.0,
+            "{a:?} {b:?}"
+        );
     }
+    let slider = bounds("backdrop-opacity-slider");
+    let value = bounds("backdrop-opacity-value");
+    assert!(value.origin.x.0 >= slider.origin.x.0 + slider.size.width.0);
     let parent = "role:button[主题：lanpath]";
     assert_eq!(
         app.screen()

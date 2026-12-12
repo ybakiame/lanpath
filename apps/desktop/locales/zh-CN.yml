@@ -194,6 +194,7 @@ appearance.follow_style: 随风格
 appearance.custom_short: 自定义
 appearance.section.theme: 配色方案
 appearance.section.mode: 外观模式
+appearance.section.settings: 外观配置
 appearance.section.language: 界面语言
 appearance.section.motion: 动效
 appearance.mode.system: 跟随系统
@@ -215,7 +216,6 @@ appearance.section.opacity: 背景不透明度
 appearance.backdrop.solid: 纯色不透明
 appearance.backdrop.mica: 云母 Mica
 appearance.backdrop.acrylic: 亚克力磨砂
-appearance.backdrop.hint: Windows 11 原生磨砂/云母由系统 DWM 合成；纯色模式保持完全不透明。
 appearance.opacity.value: "%{percent}%"
 gallery.controls.backdrop: 窗口材质
 gallery.slider.label: 滑块 Slider（透明度 %{percent}%）

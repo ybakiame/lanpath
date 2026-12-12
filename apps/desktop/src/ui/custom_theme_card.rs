@@ -15,7 +15,7 @@ use nsh_core::prelude::*;
 use super::button::{ButtonSize, ButtonVariant, button};
 use super::feedback::show_toast;
 use super::icon::{Icon, Tone, icon_sized};
-use super::layout::{SurfaceLevel, section_title, surface};
+
 use super::prefs::{self, UiPrefs};
 use super::select::{popup_ending, popup_starting, popup_surface};
 use super::theme::{
@@ -102,7 +102,32 @@ fn format_oklch_short(color: Hsla) -> String {
 }
 
 /// 外观页自定义配色卡片：4 个核心色槽（Popover 原生 OKLCH ColorPicker）+ 预设导入 + 应用/重置。
-pub fn custom_theme_card() -> AnyElement {
+pub fn custom_theme_card(expanded: Signal<bool>) -> AnyElement {
+    view()
+        .test_id("custom-theme-card")
+        .flex_col()
+        .gap_2()
+        .child(
+            view().self_start().child(
+                button(ButtonVariant::Ghost)
+                    .size(ButtonSize::Sm)
+                    .test_id("custom-theme-toggle")
+                    .selected(move || expanded.get())
+                    .label(move || {
+                        format!(
+                            "{} {}",
+                            if expanded.get() { "⌄" } else { "›" },
+                            t!("appearance.custom.title")
+                        )
+                    })
+                    .on_press(move || expanded.set(!expanded.get_untracked())),
+            ),
+        )
+        .child(when(move || expanded.get(), custom_editor))
+        .into_element()
+}
+
+fn custom_editor() -> AnyElement {
     let ui_prefs = prefs::prefs();
     let draft = signal(ui_prefs.custom_palette.get_untracked());
     let active_error = signal(None::<String>);
@@ -118,9 +143,7 @@ pub fn custom_theme_card() -> AnyElement {
         })
         .collect();
 
-    surface(SurfaceLevel::Card)
-        .test_id("custom-theme-card")
-        .p_5()
+    view()
         .flex_col()
         .gap_4()
         .child(
@@ -131,15 +154,11 @@ pub fn custom_theme_card() -> AnyElement {
                 .justify_between()
                 .gap_3()
                 .child(
-                    view()
-                        .flex_col()
-                        .gap_1()
-                        .child(section_title(|| t!("appearance.custom.title")))
-                        .child(
-                            text(|| t!("appearance.custom.subtitle"))
-                                .text_size(px(12.0))
-                                .text_color(move || theme().muted_foreground),
-                        ),
+                    view().flex_col().gap_1().child(
+                        text(|| t!("appearance.custom.subtitle"))
+                            .text_size(px(12.0))
+                            .text_color(move || theme().muted_foreground),
+                    ),
                 )
                 .child(
                     view()

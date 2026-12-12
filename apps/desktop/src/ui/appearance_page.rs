@@ -17,6 +17,7 @@ use super::{
 /// 外观页。
 pub fn appearance_page() -> impl IntoElement {
     let prefs = prefs::prefs();
+    let expanded = signal(false);
     let preview = signal(None::<ThemeId>);
     let theme_error = signal(None::<String>);
     cleanup(move || prefs.restore_applied_theme());
@@ -30,7 +31,7 @@ pub fn appearance_page() -> impl IntoElement {
     scroll().flex_1().child(
         view()
             .flex_col()
-            .gap_5()
+            .gap_4()
             .max_w(px(960.0))
             .child(layout::page_header(
                 || t!("appearance.title"),
@@ -38,11 +39,16 @@ pub fn appearance_page() -> impl IntoElement {
             ))
             .child(
                 layout::surface(layout::SurfaceLevel::Card)
-                    .p_5()
+                    .p_4()
                     .flex_col()
                     .gap_3()
-                    .child(style_selector(theme_error))
-                    .child(layout::separator())
+                    .child(style_selector(theme_error)),
+            )
+            .child(
+                layout::surface(layout::SurfaceLevel::Card)
+                    .p_4()
+                    .flex_col()
+                    .gap_2()
                     .child(layout::section_title(|| t!("appearance.section.theme")))
                     .child(
                         view()
@@ -96,6 +102,9 @@ pub fn appearance_page() -> impl IntoElement {
                                         if result.is_err() {
                                             prefs.restore_applied_theme();
                                         }
+                                        if result.is_ok() && theme_id == ThemeId::Custom {
+                                            expanded.set(true);
+                                        }
                                         finish_apply(result, error);
                                     })
                                     .prefix(move || theme_preview::swatch(Some(theme_id)));
@@ -133,84 +142,88 @@ pub fn appearance_page() -> impl IntoElement {
                         },
                     ))
                     .child(layout::separator())
-                    .child(mode_section())
-                    .child(layout::separator())
-                    .child(motion_section()),
+                    .child(super::custom_theme_card::custom_theme_card(expanded)),
             )
-            .child(super::custom_theme_card::custom_theme_card())
-            .child(backdrop_card())
             .child(
                 layout::surface(layout::SurfaceLevel::Card)
-                    .p_5()
+                    .p_4()
                     .flex_col()
-                    .child(language_section()),
+                    .gap_2()
+                    .child(layout::section_title(|| t!("appearance.section.settings")))
+                    .child(mode_section())
+                    .child(layout::separator())
+                    .child(motion_section())
+                    .child(layout::separator())
+                    .child(language_section())
+                    .child(layout::separator())
+                    .child(backdrop_rows()),
             ),
     )
 }
 
-fn backdrop_card() -> AnyElement {
+fn setting_row(key: &'static str, control: impl IntoElement) -> AnyElement {
+    view()
+        .w_full()
+        .min_h(px(40.))
+        .flex_row()
+        .flex_wrap()
+        .gap_2()
+        .items_center()
+        .justify_between()
+        .child(
+            text(move || t!(key))
+                .text_size(px(14.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(move || theme().foreground),
+        )
+        .child(control)
+        .into_element()
+}
+
+fn backdrop_rows() -> AnyElement {
     let prefs = prefs::prefs();
     let material = prefs.material;
     let opacity = prefs.opacity;
     let error = signal(None::<String>);
-    layout::surface(layout::SurfaceLevel::Card)
-        .p_5()
+    view()
         .flex_col()
-        .gap_4()
-        .child(
-            view()
-                .flex_col()
-                .gap_1()
-                .child(layout::section_title(|| t!("appearance.section.backdrop")))
-                .child(
-                    text(|| t!("appearance.backdrop.hint"))
-                        .text_size(px(12.0))
-                        .text_color(move || theme().muted_foreground),
+        .gap_2()
+        .child(setting_row(
+            "appearance.section.backdrop",
+            select::radio_group(
+                || t!("appearance.section.backdrop"),
+                select::segmented_group(
+                    "backdrop-group",
+                    WindowMaterial::ALL
+                        .iter()
+                        .map(|target| {
+                            let target = *target;
+                            let test_id = match target {
+                                WindowMaterial::Acrylic => "backdrop-acrylic",
+                                WindowMaterial::Mica => "backdrop-mica",
+                                WindowMaterial::Solid => "backdrop-solid",
+                            };
+                            select::segmented_radio(
+                                move || material.get() == target,
+                                move || t!(target.label_key()),
+                                test_id,
+                                move || finish_apply(prefs.apply_material(target), error),
+                            )
+                        })
+                        .collect(),
                 ),
-        )
-        .child(select::radio_group(
-            || t!("appearance.section.backdrop"),
-            select::segmented_group(
-                "backdrop-group",
-                WindowMaterial::ALL
-                    .iter()
-                    .map(|target| {
-                        let target = *target;
-                        let test_id = match target {
-                            WindowMaterial::Acrylic => "backdrop-acrylic",
-                            WindowMaterial::Mica => "backdrop-mica",
-                            WindowMaterial::Solid => "backdrop-solid",
-                        };
-                        select::segmented_radio(
-                            move || material.get() == target,
-                            move || t!(target.label_key()),
-                            test_id,
-                            move || finish_apply(prefs.apply_material(target), error),
-                        )
-                    })
-                    .collect(),
             ),
         ))
-        .child(
+        .child(layout::separator())
+        .child(setting_row(
+            "appearance.section.opacity",
             view()
-                .flex_col()
+                .test_id("opacity-controls")
+                .flex_row()
+                .items_center()
                 .gap_2()
-                .child(layout::section_title(|| t!("appearance.section.opacity")))
-                .child(
-                    text(move || {
-                        let percent = if material.get() == WindowMaterial::Solid {
-                            100
-                        } else {
-                            opacity.get()
-                        };
-                        t!("appearance.opacity.value", percent = percent)
-                    })
-                    .test_id("backdrop-opacity-value")
-                    .text_size(px(13.0))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(move || theme().primary),
-                )
-                .child(view().w_full().max_w(px(420.0)).child(slider::slider(
+                .w(px(280.))
+                .child(slider::slider(
                     move || {
                         if material.get() == WindowMaterial::Solid {
                             MAX_OPACITY as f64
@@ -226,8 +239,22 @@ fn backdrop_card() -> AnyElement {
                     "backdrop-opacity-slider",
                     move |v| prefs.preview_opacity(v.round() as u8),
                     move |v| finish_apply(prefs.apply_opacity(v.round() as u8), error),
-                ))),
-        )
+                ))
+                .child(
+                    text(move || {
+                        let percent = if material.get() == WindowMaterial::Solid {
+                            100
+                        } else {
+                            opacity.get()
+                        };
+                        t!("appearance.opacity.value", percent = percent)
+                    })
+                    .test_id("backdrop-opacity-value")
+                    .text_size(px(13.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(move || theme().primary),
+                ),
+        ))
         .child(when(
             move || error.get().is_some(),
             move || {
@@ -259,17 +286,6 @@ fn finish_apply(result: Result<(), StorageFull>, error: Signal<Option<String>>) 
     }
 }
 
-fn option_column(id: &'static str, options: Vec<AnyElement>) -> AnyElement {
-    view()
-        .test_id(id)
-        .flex_col()
-        .w_full()
-        .max_w(px(420.0))
-        .gap_1()
-        .children(options)
-        .into_element()
-}
-
 fn mode_section() -> AnyElement {
     let prefs = prefs::prefs();
     let mode = prefs.mode;
@@ -277,28 +293,30 @@ fn mode_section() -> AnyElement {
     view()
         .flex_col()
         .gap_2()
-        .child(layout::section_title(|| t!("appearance.section.mode")))
-        .child(select::radio_group(
-            || t!("appearance.section.mode"),
-            option_column(
-                "mode-group",
-                prefs::Mode::ALL
-                    .iter()
-                    .map(|target| {
-                        let target = *target;
-                        let test_id = match target {
-                            prefs::Mode::Light => "appearance-light",
-                            prefs::Mode::Dark => "appearance-dark",
-                            prefs::Mode::System => "appearance-system",
-                        };
-                        select::radio_row(
-                            move || mode.get() == target,
-                            move || t!(target.label_key()),
-                            test_id,
-                            move || finish_apply(prefs.apply_mode(target), error),
-                        )
-                    })
-                    .collect(),
+        .child(setting_row(
+            "appearance.section.mode",
+            select::radio_group(
+                || t!("appearance.section.mode"),
+                select::segmented_group(
+                    "mode-group",
+                    prefs::Mode::ALL
+                        .iter()
+                        .map(|target| {
+                            let target = *target;
+                            let test_id = match target {
+                                prefs::Mode::Light => "appearance-light",
+                                prefs::Mode::Dark => "appearance-dark",
+                                prefs::Mode::System => "appearance-system",
+                            };
+                            select::segmented_radio(
+                                move || mode.get() == target,
+                                move || t!(target.label_key()),
+                                test_id,
+                                move || finish_apply(prefs.apply_mode(target), error),
+                            )
+                        })
+                        .collect(),
+                ),
             ),
         ))
         .child(when(
@@ -319,28 +337,30 @@ fn language_section() -> AnyElement {
     view()
         .flex_col()
         .gap_2()
-        .child(layout::section_title(|| t!("appearance.section.language")))
-        .child(select::radio_group(
-            || t!("appearance.section.language"),
-            option_column(
-                "language-group",
-                prefs::LanguagePref::ALL
-                    .iter()
-                    .map(|target| {
-                        let target = *target;
-                        let test_id = match target {
-                            prefs::LanguagePref::System => "language-system",
-                            prefs::LanguagePref::ZhCn => "language-zh-cn",
-                            prefs::LanguagePref::En => "language-en",
-                        };
-                        select::radio_row(
-                            move || language.get() == target,
-                            move || t!(target.label_key()),
-                            test_id,
-                            move || finish_apply(prefs.apply_language(target), error),
-                        )
-                    })
-                    .collect(),
+        .child(setting_row(
+            "appearance.section.language",
+            select::radio_group(
+                || t!("appearance.section.language"),
+                select::segmented_group(
+                    "language-group",
+                    prefs::LanguagePref::ALL
+                        .iter()
+                        .map(|target| {
+                            let target = *target;
+                            let test_id = match target {
+                                prefs::LanguagePref::System => "language-system",
+                                prefs::LanguagePref::ZhCn => "language-zh-cn",
+                                prefs::LanguagePref::En => "language-en",
+                            };
+                            select::segmented_radio(
+                                move || language.get() == target,
+                                move || t!(target.label_key()),
+                                test_id,
+                                move || finish_apply(prefs.apply_language(target), error),
+                            )
+                        })
+                        .collect(),
+                ),
             ),
         ))
         .child(when(
@@ -361,27 +381,29 @@ fn motion_section() -> AnyElement {
     view()
         .flex_col()
         .gap_2()
-        .child(layout::section_title(|| t!("appearance.section.motion")))
-        .child(select::radio_group(
-            || t!("appearance.section.motion"),
-            option_column(
-                "motion-group",
-                prefs::MotionPref::ALL
-                    .iter()
-                    .map(|target| {
-                        let target = *target;
-                        let test_id = match target {
-                            prefs::MotionPref::System => "motion-system",
-                            prefs::MotionPref::Reduce => "motion-reduce",
-                        };
-                        select::radio_row(
-                            move || motion.get() == target,
-                            move || t!(target.label_key()),
-                            test_id,
-                            move || finish_apply(prefs.apply_motion(target), error),
-                        )
-                    })
-                    .collect(),
+        .child(setting_row(
+            "appearance.section.motion",
+            select::radio_group(
+                || t!("appearance.section.motion"),
+                select::segmented_group(
+                    "motion-group",
+                    prefs::MotionPref::ALL
+                        .iter()
+                        .map(|target| {
+                            let target = *target;
+                            let test_id = match target {
+                                prefs::MotionPref::System => "motion-system",
+                                prefs::MotionPref::Reduce => "motion-reduce",
+                            };
+                            select::segmented_radio(
+                                move || motion.get() == target,
+                                move || t!(target.label_key()),
+                                test_id,
+                                move || finish_apply(prefs.apply_motion(target), error),
+                            )
+                        })
+                        .collect(),
+                ),
             ),
         ))
         .child(when(

@@ -48,10 +48,16 @@ fn navigating_between_the_two_sidebar_pages() {
             .matches("id:theme-ocean >> id:theme-checkmark")
             .unwrap()
     );
-    // 自定义 OKLCH 4 色板卡片默认收起 Popover，仅展示 4 个色槽触发器。
+    // 编辑器默认收起，展开后仍需选择色槽才能打开拾色器。
     assert!(app.screen().matches("id:custom-theme-card").unwrap());
+    assert!(!app.screen().matches("id:custom-color-primary").unwrap());
+    app.press("id:custom-theme-toggle").unwrap();
     assert!(app.screen().matches("id:custom-color-primary").unwrap());
     assert!(!app.screen().matches("id:custom-picker-primary").unwrap());
+    app.press("id:custom-theme-toggle").unwrap();
+    assert!(!app.screen().matches("id:custom-color-primary").unwrap());
+    app.press("id:theme-custom").unwrap();
+    app.wait_for("id:custom-color-primary").unwrap();
 
     common::open_subscriptions(&mut app);
     app.wait_for("id:subscription-name").unwrap();
@@ -211,6 +217,7 @@ fn custom_oklch_palette_imports_opens_popover_and_persists() {
     app.wait_for("开始之前").unwrap();
     common::navigate(&mut app, "role:button[外观]");
 
+    app.press("id:custom-theme-toggle").unwrap();
     app.press("id:custom-import-ocean").unwrap();
     assert_eq!(storage.get("theme"), None, "导入预设到草稿不应立即写盘");
 
