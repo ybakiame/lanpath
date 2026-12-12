@@ -4,9 +4,7 @@
 use std::cell::RefCell;
 use std::time::Duration;
 
-use nsh_base::{
-    Anchor, ToastManager, ToastMotion, ToastOptions, ToastStackState, ToastTransitionStatus,
-};
+use nsh_base::{Anchor, ToastManager, ToastMotion, ToastOptions, ToastStackState};
 use nsh_base::{theme, toast, toast_stack};
 use nsh_core::prelude::*;
 use nsh_core::time::now;
@@ -234,6 +232,7 @@ pub fn status_bar(left: impl IntoElement, right: impl IntoElement) -> AnyElement
 // --- Toast -------------------------------------------------------------------
 
 struct ToastBus {
+    revision: Option<Signal<u64>>,
     manager: Option<ToastManager<u64, SharedString>>,
     next_id: std::cell::Cell<u64>,
 }
@@ -241,6 +240,7 @@ struct ToastBus {
 impl Default for ToastBus {
     fn default() -> Self {
         Self {
+            revision: None,
             manager: None,
             next_id: std::cell::Cell::new(1),
         }
@@ -255,8 +255,7 @@ fn with_bus<R>(f: impl FnOnce(&mut ToastBus) -> R) -> R {
     BUS.with(|bus| f(&mut bus.borrow_mut()))
 }
 
-/// 显示一条 toast（5 秒超时）。随处可调用；由 [`toast_host`] 挂载的
-/// manager 消费。当前仅画廊使用，业务页引入时同一入口。
+/// 显示一条 toast（5 秒超时）。
 pub fn show_toast(message: impl Into<SharedString>) {
     with_bus(|bus| {
         let manager = bus
@@ -271,35 +270,49 @@ pub fn show_toast(message: impl Into<SharedString>) {
             now(),
         );
     });
+    notify_toasts();
 }
 
-/// Toast 宿主：驱动 manager 生命周期（常驻定时器），仅在确有可见
-/// toast 时挂载 `toast_stack`——空栈不挂载浮层，不拦截指针命中。
+// 在释放总线借用后通知视图，允许同步读取新快照。
+fn notify_toasts() {
+    if let Some(revision) = with_bus(|bus| bus.revision) {
+        revision.set(revision.get_untracked().wrapping_add(1));
+    }
+}
+
+/// 空栈时卸载浮层及其定时器，下一条消息通过 revision 唤醒。
 pub fn toast_host() -> AnyElement {
-    with_bus(|bus| bus.manager = Some(ToastManager::new(ToastMotion::sonner())));
-    let shown = signal(Vec::<(u64, SharedString, ToastTransitionStatus)>::new());
+    let revision = signal(0_u64);
+    with_bus(|bus| {
+        bus.manager
+            .get_or_insert_with(|| ToastManager::new(ToastMotion::sonner()));
+        bus.revision = Some(revision);
+    });
+    cleanup(|| with_bus(|bus| *bus = ToastBus::default()));
     let state = ToastStackState::new();
-    let sync = move || {
-        shown.set(with_bus(|bus| {
+    let shown = computed(move || {
+        let _ = revision.get();
+        with_bus(|bus| {
             bus.manager.as_ref().map_or_else(Vec::new, |m| {
                 m.visible(3)
                     .map(|(id, text, status)| (*id, text.clone(), status))
                     .collect()
             })
-        }));
-    };
-    set_interval(Duration::from_millis(50), move || {
-        let changed = with_bus(|bus| match bus.manager.as_mut() {
-            Some(manager) => manager.advance(now(), state.is_expanded()).changed,
-            None => false,
-        });
-        if changed {
-            sync();
-        }
+        })
     });
     when(
-        move || !shown.get().is_empty(),
+        move || !shown.with(Vec::is_empty),
         move || {
+            set_interval(Duration::from_millis(50), move || {
+                let changed = with_bus(|bus| {
+                    bus.manager
+                        .as_mut()
+                        .is_some_and(|manager| manager.advance(now(), state.is_expanded()).changed)
+                });
+                if changed {
+                    notify_toasts();
+                }
+            });
             view()
                 .test_id("toast-overlay")
                 .absolute()
@@ -325,6 +338,7 @@ pub fn toast_host() -> AnyElement {
                                                 manager.dismiss(&id(), now());
                                             }
                                         });
+                                        notify_toasts();
                                     })
                                     .flex_row()
                                     .items_center()

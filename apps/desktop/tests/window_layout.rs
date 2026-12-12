@@ -114,6 +114,10 @@ fn toast_floats_bottom_right_without_shifting_workspace_layout() {
         overlay.origin.x.0 > 600.0 && overlay.origin.y.0 > 400.0,
         "Toast 应停靠在右下角浮层区域，实际 bounds={overlay:?}"
     );
+    app.wait_for_gone("id:toast-overlay", std::time::Duration::from_secs(7))
+        .unwrap();
+    app.press("id:proxies-mode-rule >> text:规则模式").unwrap();
+    app.wait_for("id:toast-overlay").unwrap();
 }
 
 #[test]

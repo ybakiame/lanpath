@@ -384,7 +384,11 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-more-tab-appearance").unwrap();
     assert!(!app.screen().matches("id:mobile-about-card").unwrap());
     app.press("id:mobile-theme-ocean").unwrap();
+    app.wait_for("id:mobile-toast-overlay").unwrap();
+    app.wait_for_gone("id:mobile-toast-overlay", Duration::from_secs(6))
+        .unwrap();
     app.press("id:mobile-style-midnight").unwrap();
+    app.wait_for("id:mobile-toast-overlay").unwrap();
     let saved = || {
         lanpath_client::settings::load_app_section::<serde_json::Value>(_dir.path(), "ui")
             .unwrap()
