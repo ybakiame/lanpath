@@ -1,6 +1,4 @@
-//! 概览页：高密度产品化仪表盘布局——精简品牌顶栏、订阅与当前出站复合条、
-//! 核心启停控制卡、2 列实时遥测（连接 + 迷你速率图）、分流比例环与近 7 日用量。
-
+//! 概览页按连接控制、订阅与实时统计排列。
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 
@@ -13,8 +11,7 @@ use crate::theme::AppLanguage;
 use crate::ui::{Tone, card, primary_button, secondary_button, show_toast};
 use crate::ui_compact::{compact_action, icon_button};
 use crate::ui_motion::{
-    ICON_CHECK_CIRCLE, ICON_FILE_TEXT, ICON_POWER, INSTANT_MS, brand_logo_badge, duration,
-    vector_icon,
+    ICON_CHECK_CIRCLE, ICON_FILE_TEXT, INSTANT_MS, brand_logo_badge, duration, vector_icon,
 };
 
 pub fn overview_page(state: MobileState) -> AnyElement {
@@ -28,21 +25,20 @@ pub fn overview_page(state: MobileState) -> AnyElement {
                 .p_3()
                 .pb(move || px(102.0) + safe_area().bottom)
                 .child(header_bar(state))
-                .child(subscription_summary_card(state))
                 .child(vpn_hero_card(state))
+                .child(error_detail_card(state))
+                .child(subscription_summary_card(state))
                 .child(notification_card(state))
                 .child(when(
                     move || state.active_subscription().is_none(),
                     move || quick_start_card(state),
                 ))
-                .child(overview_analytics::analytics_section(state))
-                .child(error_detail_card(state)),
+                .child(overview_analytics::analytics_section(state)),
         )
         .into_element()
 }
 
 fn header_bar(state: MobileState) -> impl IntoElement {
-    let running = move || state.phase.get() == VpnUiPhase::Connected;
     view()
         .flex_row()
         .items_center()
@@ -66,78 +62,13 @@ fn header_bar(state: MobileState) -> impl IntoElement {
                         .truncate(),
                 ),
         )
-        .child(
-            view()
-                .flex_row()
-                .items_center()
-                .gap(px(4.0))
-                .flex_none()
-                .child(icon_button(
-                    "mobile-overview-core-badge",
-                    ICON_CHECK_CIRCLE,
-                    move || t!("overview.core_badge", version = state.core_version.get()),
-                    || false,
-                    move || state.open_more(MoreSection::Diagnostics),
-                ))
-                .child(
-                    button()
-                        .test_id("mobile-overview-power-pill")
-                        .on_press(move || {
-                            if running() {
-                                state.stop_vpn();
-                            } else {
-                                state.start_vpn();
-                            }
-                        })
-                        .flex_row()
-                        .items_center()
-                        .gap(px(6.0))
-                        .min_h(px(34.0))
-                        .px(px(12.0))
-                        .py(px(6.0))
-                        .rounded_full()
-                        .bg(move || {
-                            if running() {
-                                theme().primary.opacity(0.18_f32)
-                            } else {
-                                theme().card
-                            }
-                        })
-                        .border(px(1.0))
-                        .border_color(move || {
-                            if running() {
-                                theme().primary.opacity(0.45_f32)
-                            } else {
-                                theme().border.opacity(0.32_f32)
-                            }
-                        })
-                        .child(vector_icon(ICON_POWER, 14.0, move || {
-                            if running() {
-                                theme().primary
-                            } else {
-                                theme().muted_foreground
-                            }
-                        }))
-                        .child(
-                            text(move || {
-                                if running() {
-                                    t!("overview.status.connected")
-                                } else {
-                                    t!("overview.status.disconnected")
-                                }
-                            })
-                            .text_size(px(12.5))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(move || {
-                                if running() {
-                                    theme().primary
-                                } else {
-                                    theme().muted_foreground
-                                }
-                            }),
-                        ),
-                ),
-        )
+        .child(icon_button(
+            "mobile-overview-core-badge",
+            ICON_CHECK_CIRCLE,
+            move || t!("overview.core_badge", version = state.core_version.get()),
+            || false,
+            move || state.open_more(MoreSection::Diagnostics),
+        ))
 }
 
 /// 紧凑复合订阅与当前出站卡：上方点击直达二级订阅管理，下方展示配额与当前出站快捷切换。

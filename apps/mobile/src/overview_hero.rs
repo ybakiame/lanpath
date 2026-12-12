@@ -7,7 +7,7 @@ use nsh_core::prelude::*;
 use crate::app_state::{MobileState, VpnUiPhase};
 use crate::format::format_uptime;
 use crate::theme::AppLanguage;
-use crate::ui::{Tone, pill};
+
 use crate::ui_compact::compact_chip;
 use crate::ui_motion::{
     FAST_MS, ICON_PLAY, ICON_SIGNAL, ICON_STOP, PRESS_SCALE, duration, hero_aura_shader,
@@ -51,7 +51,7 @@ pub fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                                 .child(
                                     text(move || status_title(state.phase.get()))
                                         .test_id("mobile-vpn-status-title")
-                                        .text_size(px(22.0))
+                                        .text_size(px(26.0))
                                         .font_weight(FontWeight::BOLD)
                                         .text_color(move || theme().foreground),
                                 )
@@ -70,61 +70,46 @@ pub fn vpn_hero_card(state: MobileState) -> impl IntoElement {
                                         }
                                     })
                                     .text_size(px(12.5))
-                                    .text_color(move || theme().muted_foreground)
-                                    .truncate(),
+                                    .text_color(move || theme().muted_foreground),
                                 ),
                         )
                         .child(
                             view()
                                 .flex_row()
                                 .items_center()
-                                .gap_2()
-                                .child(when(
-                                    move || state.phase.get() == VpnUiPhase::Unauthorized,
-                                    || pill(Tone::Warning, || t!("overview.status.unauthorized")),
-                                ))
-                                .child(when(
-                                    move || state.phase.get() == VpnUiPhase::Error,
-                                    || pill(Tone::Danger, || t!("overview.status.error")),
-                                ))
+                                .gap(px(4.0))
+                                .px(px(9.0))
+                                .py(px(4.0))
+                                .rounded_full()
+                                .bg(move || {
+                                    if running() {
+                                        theme().primary.opacity(0.16_f32)
+                                    } else {
+                                        theme().muted.opacity(0.65_f32)
+                                    }
+                                })
+                                .child(vector_icon(ICON_SIGNAL, 13.0, move || {
+                                    if running() {
+                                        theme().primary
+                                    } else {
+                                        theme().muted_foreground
+                                    }
+                                }))
                                 .child(
-                                    view()
-                                        .flex_row()
-                                        .items_center()
-                                        .gap(px(4.0))
-                                        .px(px(9.0))
-                                        .py(px(4.0))
-                                        .rounded_full()
-                                        .bg(move || {
-                                            if running() {
-                                                theme().primary.opacity(0.16_f32)
-                                            } else {
-                                                theme().muted.opacity(0.65_f32)
-                                            }
-                                        })
-                                        .child(vector_icon(ICON_SIGNAL, 13.0, move || {
-                                            if running() {
-                                                theme().primary
-                                            } else {
-                                                theme().muted_foreground
-                                            }
-                                        }))
-                                        .child(
-                                            text(move || match state.live_mode.get().as_str() {
-                                                "global" => t!("proxies.mode.global"),
-                                                "direct" => t!("proxies.mode.direct"),
-                                                _ => t!("proxies.mode.rule"),
-                                            })
-                                            .text_size(px(12.0))
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .text_color(move || {
-                                                if running() {
-                                                    theme().primary
-                                                } else {
-                                                    theme().muted_foreground
-                                                }
-                                            }),
-                                        ),
+                                    text(move || match state.live_mode.get().as_str() {
+                                        "global" => t!("proxies.mode.global"),
+                                        "direct" => t!("proxies.mode.direct"),
+                                        _ => t!("proxies.mode.rule"),
+                                    })
+                                    .text_size(px(12.0))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(move || {
+                                        if running() {
+                                            theme().primary
+                                        } else {
+                                            theme().muted_foreground
+                                        }
+                                    }),
                                 ),
                         ),
                 )

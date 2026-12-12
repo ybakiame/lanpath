@@ -49,6 +49,44 @@ pub(super) fn dashboard(state: AppState, page: Signal<Page>) -> AnyElement {
         .into_element()
 }
 
+pub(super) fn live_rates(traffic: Signal<TrafficSnapshot>) -> AnyElement {
+    let rate = |id: &'static str,
+                label: fn() -> String,
+                color: &'static str,
+                value: fn(&TrafficSnapshot) -> String| {
+        view()
+            .flex_col()
+            .gap_1()
+            .child(legend_dot(
+                move || theme().color(color).unwrap_or(theme().primary),
+                label,
+            ))
+            .child(
+                text(move || value(&traffic.get()))
+                    .test_id(id)
+                    .text_size(px(19.0))
+                    .font_weight(FontWeight::SEMIBOLD),
+            )
+    };
+    view()
+        .flex_row()
+        .flex_wrap()
+        .gap_5()
+        .child(rate(
+            "overview-rate-down",
+            || t!("overview.analytics.download"),
+            "chart-download",
+            |s| format_rate(s.down_bps),
+        ))
+        .child(rate(
+            "overview-rate-up",
+            || t!("overview.analytics.upload"),
+            "chart-upload",
+            |s| format_rate(s.up_bps),
+        ))
+        .into_element()
+}
+
 fn realtime_traffic_card(traffic: Signal<TrafficSnapshot>, page: Signal<Page>) -> AnyElement {
     let history_memo = computed(move || traffic.get().history);
     surface(SurfaceLevel::Card)
@@ -65,24 +103,7 @@ fn realtime_traffic_card(traffic: Signal<TrafficSnapshot>, page: Signal<Page>) -
                 .items_center()
                 .justify_between()
                 .gap_2()
-                .child(
-                    view()
-                        .flex_col()
-                        .gap_1()
-                        .child(section_title(|| t!("overview.analytics.traffic_title")))
-                        .child(
-                            text(move || {
-                                let snap = traffic.get();
-                                t!(
-                                    "overview.analytics.traffic_live",
-                                    down = format_rate(snap.down_bps),
-                                    up = format_rate(snap.up_bps)
-                                )
-                            })
-                            .text_size(px(12.5))
-                            .text_color(move || theme().muted_foreground),
-                        ),
-                )
+                .child(section_title(|| t!("overview.analytics.traffic_title")))
                 .child(
                     button(ButtonVariant::Ghost)
                         .size(ButtonSize::Sm)

@@ -764,7 +764,6 @@ nav.connections: Connections
 overview.task.proxies_hint: Switch outbound groups, test node latency, and change mode.
 overview.task.connections_hint: Inspect live connections, matched rules, and add quick rules.
 overview.analytics.traffic_title: Live Traffic Speed
-overview.analytics.traffic_live: "Down %{down} · Up %{up}"
 overview.analytics.view_connections: Connections
 overview.analytics.download: Download
 overview.analytics.upload: Upload

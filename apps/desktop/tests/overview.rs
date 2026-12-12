@@ -215,6 +215,8 @@ fn starting_from_overview_shares_real_state_across_pages() {
     });
     let mut app = start_app(entries).0;
     app.wait_for("当前订阅").unwrap();
+    app.wait_for("id:overview-rate-down").unwrap();
+    app.wait_for("id:overview-rate-up").unwrap();
     app.press("id:overview-start").unwrap();
     app.wait_for_within(
         "text:/已完成二进制校验并启动：sing-box v1.2.3 · mixed 18371/",

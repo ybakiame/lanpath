@@ -764,7 +764,6 @@ nav.connections: 连接
 overview.task.proxies_hint: 实时切换策略组节点、测速与运行模式。
 overview.task.connections_hint: 查看实时连接、命中规则与一键分流。
 overview.analytics.traffic_title: 实时流量速率
-overview.analytics.traffic_live: "下载 %{down} · 上行 %{up}"
 overview.analytics.view_connections: 查看连接
 overview.analytics.download: 下载
 overview.analytics.upload: 上行

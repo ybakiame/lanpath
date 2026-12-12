@@ -159,16 +159,16 @@ fn realtime_speed_tile(
                 .flex_col()
                 .gap(px(2.0))
                 .child(
-                    text(move || format_rate(traffic.get().down_bps))
-                        .text_size(px(20.0))
+                    text(move || format!("↓ {}", format_rate(traffic.get().down_bps)))
+                        .text_size(px(16.0))
                         .font_weight(FontWeight::BOLD)
                         .text_color(move || theme().foreground)
                         .truncate(),
                 )
                 .child(
                     text(move || format!("↑ {}", format_rate(traffic.get().up_bps)))
-                        .text_size(px(11.5))
-                        .text_color(move || theme().muted_foreground)
+                        .text_size(px(16.0))
+                        .font_weight(FontWeight::SEMIBOLD)
                         .truncate(),
                 ),
         )

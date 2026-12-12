@@ -172,6 +172,8 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
         .unwrap();
     assert!(!state.lock().unwrap().started_configs.is_empty());
 
+    app.wait_for_gone("id:mobile-vpn-start", Duration::from_secs(5))
+        .unwrap();
     app.press("id:mobile-vpn-stop").unwrap();
     app.wait_for_within("未连接", Duration::from_secs(5))
         .unwrap();

@@ -122,7 +122,6 @@ pub const ICON_SORT: Icon = Lucide::ArrowDownWideNarrow;
 pub const ICON_REFRESH: Icon = Lucide::RefreshCw;
 pub const ICON_BOLT: Icon = Lucide::Zap;
 pub const ICON_PAUSE: Icon = Lucide::Pause;
-pub const ICON_POWER: Icon = Lucide::Power;
 pub const ICON_SHARE: Icon = Lucide::Share2;
 pub const ICON_SWAP: Icon = Lucide::ArrowDownUp;
 pub const ICON_SPARK: Icon = Lucide::Sparkles;

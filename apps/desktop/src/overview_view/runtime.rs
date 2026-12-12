@@ -57,7 +57,7 @@ pub(super) fn header(state: AppState) -> AnyElement {
                                 }
                             })
                             .test_id("overview-headline")
-                            .text_size(px(22.0))
+                            .text_size(px(26.0))
                             .font_weight(FontWeight::SEMIBOLD),
                         )
                         .child(
@@ -66,6 +66,7 @@ pub(super) fn header(state: AppState) -> AnyElement {
                                 .text_color(move || theme().muted_foreground),
                         ),
                 )
+                .child(analytics::live_rates(state.traffic))
                 .child(
                     when(
                         move || !status.get().running,
