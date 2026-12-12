@@ -186,7 +186,8 @@ impl Rules {
             let _guard = self.root.business_guard();
             let (local, config) = self.policy_unlocked()?;
             let manifest = RuleSetStore::new(root.to_owned()).load_manifest()?;
-            let plan = Plan::new(&local, config, &manifest.groups);
+            let mut plan = Plan::new(&local, config, &manifest.groups);
+            super::dns::align(&mut plan.config, &manifest.items)?;
             (
                 plan,
                 crate::request_settings::load_request_config(root)?,

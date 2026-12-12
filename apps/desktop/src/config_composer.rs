@@ -230,6 +230,7 @@ impl ConfigComposer {
                 }
             }
         }
+        crate::rules::dns::align(&mut value, &manifest.items)?;
         let missing_tags = lanpath_client::rulesets::apply_managed_rule_sets(
             self.root.path(),
             &mut value,

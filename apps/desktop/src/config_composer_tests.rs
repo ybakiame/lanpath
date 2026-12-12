@@ -273,6 +273,10 @@ async fn compose_uses_cache_without_any_network() {
         config.mixed_port = 17891;
     });
 
+    crate::rules::Rules::for_root(temporary.path())
+        .unwrap()
+        .add_lines("suffix kimi.com -> direct", false)
+        .unwrap();
     let preview = composer.compose().await.expect("compose from cache");
     assert_eq!(preview.node_count(), 2);
     assert!(
@@ -282,6 +286,17 @@ async fn compose_uses_cache_without_any_network() {
     );
 
     let value = parsed_json(&preview);
+    assert!(
+        value["dns"]["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(
+                |r| r["domain_suffix"] == serde_json::json!(["kimi.com"]) && r["server"] == "local"
+            ),
+        "{}",
+        value["dns"]
+    );
     let outbounds = value["outbounds"].as_array().expect("outbounds array");
     let tags: Vec<&str> = outbounds
         .iter()

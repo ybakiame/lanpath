@@ -43,16 +43,21 @@ fn default_sets_and_all_condition_types_pass_real_core_check() {
     builtins::initialize(root.path()).unwrap();
     for input in [
         "",
-        "domain example.com -> direct\nsuffix kimi.com -> direct\nkeyword abc -> proxy\ncidr 10.0.0.0/8 -> proxy\nprocess sample.exe -> block\nport 443 -> reject\nport 100-200 -> block",
+        "domain blocked.example -> block\ndomain example.com -> direct\nsuffix kimi.com -> direct\nkeyword abc -> proxy\ncidr 10.0.0.0/8 -> proxy\nprocess sample.exe -> block\nport 443 -> reject\nport 100-200 -> block",
     ] {
         if !input.is_empty() {
             service.add_lines(input, false).unwrap();
         }
         let mut config = json!({"outbounds":[{"tag":"direct","type":"direct"},{"tag":"proxy","type":"direct"}],"route":{"rules":[],"final":"direct"}});
+        use lanpath_client::singbox_overwrite::{SingboxSliceKind, default_slice_value};
+        config["dns"] = default_slice_value(SingboxSliceKind::Dns)["dns"].take();
+        config["route"] = default_slice_value(SingboxSliceKind::Route)["route"].take();
+        config["route"]["final"] = json!("direct");
         apply_singbox_rules(&mut config, &service.load().unwrap());
         let entries = lanpath_client::rulesets::RuleSetStore::new(root.path().to_owned())
             .load()
             .unwrap();
+        dns::align(&mut config, &entries).unwrap();
         for entry in &entries {
             let lanpath_client::rulesets::RuleSetSource::Manual { content } = &entry.source else {
                 panic!()

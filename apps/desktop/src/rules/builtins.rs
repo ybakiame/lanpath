@@ -351,3 +351,7 @@ impl Rules {
         Ok((rules, changed))
     }
 }
+
+pub(super) fn conditions(entry: &RuleSetEntry) -> LanpathResult<BTreeMap<String, Vec<Value>>> {
+    Ok(decode(entry)?.0)
+}
