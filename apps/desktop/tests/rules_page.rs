@@ -31,6 +31,10 @@ fn quick_add_batch_failure_disable_and_reopen_use_real_storage() {
     app.type_text("id:rules-batch", "domain batch.example.com -> direct")
         .unwrap();
     app.press("添加规则").unwrap();
+    app.type_text("id:rules-search", " SUFFIX ").unwrap();
+    app.wait_for("#2").unwrap();
+    assert!(!app.screen().matches("text:#1").unwrap());
+    app.clear("id:rules-search").unwrap();
     app.press("text:停用 >> nth=0").unwrap();
     assert!(
         !read_rules()

@@ -32,6 +32,7 @@ pub enum DraftAction {
 
 #[derive(Clone, Copy)]
 pub struct RulesUiState {
+    pending_remove: Signal<Option<LocalRule>>,
     pub items: Signal<Vec<LocalRule>>,
     pub search: Signal<String>,
     pub form_open: Signal<bool>,
@@ -45,6 +46,7 @@ pub fn rules_section(app: MobileState) -> AnyElement {
     let initial = load_rules(&app.data_dir()).unwrap_or_default();
     let custom_outbounds = crate::rules_form::load_custom_outbound_groups(&app.data_dir());
     let ui = RulesUiState {
+        pending_remove: signal(None),
         items: signal(initial),
         search: signal(String::new()),
         form_open: signal(false),
@@ -54,20 +56,21 @@ pub fn rules_section(app: MobileState) -> AnyElement {
         custom_outbounds: signal(custom_outbounds),
     };
 
-    let filtered = move || {
-        let kw = ui.search.get().trim().to_ascii_lowercase();
+    let filtered = computed(move || {
+        let kw = ui.search.get().trim().to_lowercase();
         let list = ui.items.get();
         let total = list.len();
         list.into_iter()
             .enumerate()
             .filter(|(_, r)| {
                 kw.is_empty()
-                    || r.target.to_ascii_lowercase().contains(&kw)
-                    || action_label(&r.action).to_ascii_lowercase().contains(&kw)
+                    || r.target.to_lowercase().contains(&kw)
+                    || match_type_label(&r.match_type).to_lowercase().contains(&kw)
+                    || action_label(&r.action).to_lowercase().contains(&kw)
             })
             .map(move |(idx, r)| (idx, total, r))
             .collect::<Vec<_>>()
-    };
+    });
 
     view()
         .flex_col()
@@ -119,12 +122,18 @@ pub fn rules_section(app: MobileState) -> AnyElement {
             move || add_rule_form(app, ui),
         ))
         .child(when(
-            move || ui.items.get().is_empty(),
-            || {
+            move || filtered.with(Vec::is_empty),
+            move || {
                 empty_state(
                     "mobile-rules-empty",
                     ICON_RULES,
-                    || t!("more.rules.empty"),
+                    move || {
+                        if ui.items.with(Vec::is_empty) {
+                            t!("more.rules.empty")
+                        } else {
+                            t!("more.rules.no_match")
+                        }
+                    },
                     None,
                 )
             },
@@ -134,7 +143,56 @@ pub fn rules_section(app: MobileState) -> AnyElement {
             |(idx, _, rule)| format!("{}:{}:{}", rule.id, idx, rule.enabled),
             move |row_sig, _| rule_card(app, ui, row_sig),
         ))
+        .child(when(
+            move || ui.pending_remove.get().is_some(),
+            move || confirm_remove(app, ui),
+        ))
         .into_element()
+}
+
+fn confirm_remove(app: MobileState, ui: RulesUiState) -> AnyElement {
+    let dismiss = move || ui.pending_remove.set(None);
+    let footer = view()
+        .flex_row()
+        .gap_3()
+        .child(view().flex_1().child(crate::ui::secondary_button(
+            "mobile-rule-delete-cancel",
+            || t!("common.cancel"),
+            || false,
+            dismiss,
+        )))
+        .child(view().flex_1().child(crate::ui::danger_button(
+            "mobile-rule-delete-ok",
+            || t!("common.delete"),
+            || false,
+            move || {
+                if let Some(rule) = ui.pending_remove.get() {
+                    remove_rule(app, ui, &rule.id);
+                    dismiss();
+                }
+            },
+        )))
+        .into_element();
+    crate::ui_overlays::mobile_modal(
+        "mobile-rule-delete-confirm",
+        || t!("more.rules.delete_title"),
+        dismiss,
+        text(move || {
+            ui.pending_remove
+                .get()
+                .map(|rule| {
+                    format!(
+                        "{} · {}\n{}",
+                        match_type_label(&rule.match_type),
+                        action_label(&rule.action),
+                        rule.target
+                    )
+                })
+                .unwrap_or_default()
+        })
+        .text_size(px(15.0)),
+        Some(footer),
+    )
 }
 
 fn rule_card(
@@ -142,11 +200,10 @@ fn rule_card(
     ui: RulesUiState,
     row_sig: ReadSignal<(usize, usize, LocalRule)>,
 ) -> impl IntoElement {
-    let (idx, total, initial) = row_sig.get();
+    let (idx, _, initial) = row_sig.get();
     let id_toggle = initial.id.clone();
     let id_up = initial.id.clone();
     let id_down = initial.id.clone();
-    let id_del = initial.id;
 
     card()
         .p(px(12.0))
@@ -159,9 +216,17 @@ fn rule_card(
                 .gap_2()
                 .child(
                     view()
+                        .flex_1()
+                        .min_w(px(0.0))
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(6.0))
+                        .child(
+                            text(format!("#{}", idx + 1))
+                                .text_size(px(12.0))
+                                .text_color(move || theme().muted_foreground),
+                        )
                         .child(pill(Tone::Neutral, move || {
                             match_type_label(&row_sig.get().2.match_type)
                         }))
@@ -178,9 +243,15 @@ fn rule_card(
         )
         .child(
             text(move || row_sig.get().2.target)
-                .text_size(px(14.5))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(move || theme().foreground),
+                .text_size(px(15.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(move || {
+                    if row_sig.get().2.enabled {
+                        theme().foreground
+                    } else {
+                        theme().muted_foreground
+                    }
+                }),
         )
         .child(
             view()
@@ -202,7 +273,7 @@ fn rule_card(
                             "mobile-rule-move-down",
                             Tone::Neutral,
                             || t!("more.rules.move_down"),
-                            move || idx + 1 >= total,
+                            move || idx + 1 >= row_sig.get().1,
                             move || move_rule(app, ui, &id_down, 1),
                         )),
                 )
@@ -211,7 +282,7 @@ fn rule_card(
                     Tone::Danger,
                     || t!("common.delete"),
                     || false,
-                    move || remove_rule(app, ui, &id_del),
+                    move || ui.pending_remove.set(Some(row_sig.get().2)),
                 )),
         )
 }
@@ -256,7 +327,13 @@ fn move_rule(app: MobileState, ui: RulesUiState, id: &str, delta: isize) {
 }
 
 fn remove_rule(app: MobileState, ui: RulesUiState, id: &str) {
-    let mut rules = load_rules(&app.data_dir()).unwrap_or_default();
+    let mut rules = match load_rules(&app.data_dir()) {
+        Ok(rules) => rules,
+        Err(err) => {
+            show_toast(err.to_string());
+            return;
+        }
+    };
     rules.retain(|r| r.id != id);
     match persist_rules(&app.data_dir(), &rules) {
         Ok(()) => {

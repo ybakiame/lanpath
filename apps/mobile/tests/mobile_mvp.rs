@@ -305,6 +305,25 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
 
     // 4.7 规则集页的新增/编辑、规则集市场与新建分组均采用统一弹窗，二级页顶部纯返回图标可正常返回。
     app.press("id:mobile-nav-more").unwrap();
+    app.press("id:mobile-more-tab-rules").unwrap();
+    app.press("id:mobile-rule-add-toggle").unwrap();
+    app.type_text("id:mobile-rule-target", "priority.example")
+        .unwrap();
+    app.press("id:mobile-rule-save").unwrap();
+    app.wait_for("priority.example").unwrap();
+    app.type_text("id:mobile-rules-search", "missing.invalid")
+        .unwrap();
+    app.wait_for("没有匹配的规则，请修改关键词。").unwrap();
+    app.clear("id:mobile-rules-search").unwrap();
+    app.press("id:mobile-rule-delete").unwrap();
+    app.wait_for("id:mobile-rule-delete-confirm").unwrap();
+    app.press("id:mobile-rule-delete-cancel").unwrap();
+    app.wait_for("priority.example").unwrap();
+    app.press("id:mobile-rule-delete").unwrap();
+    app.press("id:mobile-rule-delete-ok").unwrap();
+    app.wait_for_gone("priority.example", Duration::from_secs(5))
+        .unwrap();
+    app.press("id:mobile-more-back").unwrap();
     app.press("id:mobile-more-tab-rulesets").unwrap();
     app.wait_for("id:mobile-ruleset-add-toggle").unwrap();
     app.press("id:mobile-ruleset-add-toggle").unwrap();

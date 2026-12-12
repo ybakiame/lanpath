@@ -193,6 +193,8 @@ more:
     empty: "暂无自定义规则，点击上方「新增规则」添加，或从实时连接中一键添加。"
     match_label: "匹配类型"
     match_suffix: "域名后缀"
+    no_match: "没有匹配的规则，请修改关键词。"
+    delete_title: "删除这条规则？"
     match_domain: "完整域名"
     match_keyword: "关键词"
     match_cidr: "IP-CIDR"

@@ -193,6 +193,8 @@ more:
     empty: "No custom rules yet. Tap Add Rule above, or add one directly from Live Connections."
     match_label: "Match Type"
     match_suffix: "Suffix"
+    no_match: "No matching rules. Try another search."
+    delete_title: "Delete this rule?"
     match_domain: "Domain"
     match_keyword: "Keyword"
     match_cidr: "IP-CIDR"

@@ -152,12 +152,13 @@ pub(crate) fn rules_page(seed: Signal<String>) -> impl IntoElement {
     let search = state.search;
     let filtered_state = state.clone();
     let filtered = computed(move || {
-        let query = filtered_state.search.get().to_ascii_lowercase();
+        let query = filtered_state.search.get().trim().to_lowercase();
         filtered_state
             .rules
             .get()
             .into_iter()
-            .filter(|r| rule_line(r).to_ascii_lowercase().contains(&query))
+            .enumerate()
+            .filter(|(_, r)| query.is_empty() || rule_line(r).to_lowercase().contains(&query))
             .collect::<Vec<_>>()
     });
     view()

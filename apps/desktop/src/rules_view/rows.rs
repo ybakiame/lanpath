@@ -4,12 +4,17 @@ use crate::ui::icon::Icon;
 use nsh_base::theme;
 use nsh_core::prelude::*;
 
-pub(super) fn rows(state: State, filtered: Memo<Vec<LocalRule>>) -> impl IntoElement {
+pub(super) fn rows(state: State, filtered: Memo<Vec<(usize, LocalRule)>>) -> impl IntoElement {
     let keys = filtered;
     virtual_list(
         move || filtered.with(Vec::len),
         move |at| {
-            let row = computed(move || filtered.with(|rows| rows.get(at.index()).cloned()));
+            let entry = computed(move || filtered.with(|rows| rows.get(at.index()).cloned()));
+            let row =
+                computed(move || entry.with(|pair| pair.as_ref().map(|(_, rule)| rule.clone())));
+            let priority =
+                move || entry.with(|pair| pair.as_ref().map(|(i, _)| i + 1).unwrap_or_default());
+            let all = state.rules;
             let edit = state.clone();
             let toggle = state.clone();
             let up = state.clone();
@@ -30,13 +35,34 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<LocalRule>>) -> impl IntoEle
                         .flex_row()
                         .items_center()
                         .gap_3()
-                        .child(view().size(px(8.0)).flex_none().rounded_full().bg(move || {
-                            if row.get().is_some_and(|r| r.enabled) {
-                                theme().color("success").unwrap_or(theme().primary)
-                            } else {
-                                theme().muted_foreground.opacity(0.4)
-                            }
-                        }))
+                        .child(
+                            view()
+                                .flex_none()
+                                .min_w(px(34.0))
+                                .px_2()
+                                .py_1()
+                                .items_center()
+                                .rounded(move || theme().radius)
+                                .bg(move || {
+                                    if row.get().is_some_and(|r| r.enabled) {
+                                        theme().accent
+                                    } else {
+                                        theme().muted
+                                    }
+                                })
+                                .child(
+                                    text(move || format!("#{}", priority()))
+                                        .text_size(px(12.0))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(move || {
+                                            if row.get().is_some_and(|r| r.enabled) {
+                                                theme().accent_foreground
+                                            } else {
+                                                theme().muted_foreground
+                                            }
+                                        }),
+                                ),
+                        )
                         .child(
                             text(move || row.get().map(|r| rule_line(&r)).unwrap_or_default())
                                 .text_size(px(13.5))
@@ -95,6 +121,7 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<LocalRule>>) -> impl IntoEle
                             button(ButtonVariant::Ghost)
                                 .size(ButtonSize::Sm)
                                 .label(|| t!("rules.up"))
+                                .disabled(move || priority() <= 1)
                                 .on_press(move || {
                                     if let Some(rule) = row.get() {
                                         up.apply(|s| s.move_rule(&rule.id, -1));
@@ -105,6 +132,7 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<LocalRule>>) -> impl IntoEle
                             button(ButtonVariant::Ghost)
                                 .size(ButtonSize::Sm)
                                 .label(|| t!("rules.down"))
+                                .disabled(move || priority() >= all.with(Vec::len))
                                 .on_press(move || {
                                     if let Some(rule) = row.get() {
                                         down.apply(|s| s.move_rule(&rule.id, 1));
@@ -115,6 +143,13 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<LocalRule>>) -> impl IntoEle
                             button(ButtonVariant::Ghost)
                                 .size(ButtonSize::Sm)
                                 .test_id("rule-remove")
+                                .prefix(|| {
+                                    crate::ui::icon::icon_sized(
+                                        Icon::Trash,
+                                        crate::ui::icon::Tone::Danger,
+                                        14.0,
+                                    )
+                                })
                                 .label(|| t!("rules.delete"))
                                 .on_press(move || {
                                     if let Some(rule) = row.get() {
@@ -125,7 +160,7 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<LocalRule>>) -> impl IntoEle
                 )
         },
     )
-    .keys(move || keys.with(|rows| rows.iter().map(|r| r.id.clone()).collect::<Vec<_>>()))
+    .keys(move || keys.with(|rows| rows.iter().map(|(_, r)| r.id.clone()).collect::<Vec<_>>()))
     .estimated_item_size(px(58.0))
     .empty(crate::ui::empty_with_icon(
         Some(Icon::Rules),
