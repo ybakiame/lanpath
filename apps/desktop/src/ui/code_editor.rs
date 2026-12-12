@@ -7,6 +7,7 @@ pub const DEFAULT_SCRIPT: &str = "function main(config) {\n  return config;\n}\n
 
 pub fn code_editor(value: Signal<String>, dirty: Signal<bool>) -> AnyElement {
     let reference = component_ref::<Editor>();
+    let completion_frame: Stored<Option<Spawned<()>>> = stored(None);
     view()
         .flex_1()
         .min_h(px(0.0))
@@ -31,7 +32,14 @@ pub fn code_editor(value: Signal<String>, dirty: Signal<bool>) -> AnyElement {
                         .on_press(move || {
                             if let Some(api) = reference.api::<EditorApi>() {
                                 api.focus();
-                                api.show_completions();
+                                // 按钮先将焦点交还编辑器。NSH 会丢弃失焦时返回的补全结果。
+                                completion_frame.with(|slot| {
+                                    slot.replace(request_animation_frame(move |_| {
+                                        if let Some(api) = reference.api::<EditorApi>() {
+                                            api.show_completions();
+                                        }
+                                    }));
+                                });
                             }
                         }),
                 ),
