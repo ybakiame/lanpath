@@ -402,6 +402,13 @@ more:
       outbound_empty: "Select at least one member or enable $nodes"
       region_added: "Added region group %{tag} to proxy"
   diagnostics:
+    summary: "%{ok} OK · %{warn} warnings · %{fail} failed · %{offline} disconnected"
+    subscription: "%{name} · %{nodes} nodes"
+    rules: "%{rules} enabled rules · %{cached}/%{total} rule sets cached"
+    customized: "Customized sections · %{names}"
+    composed: "%{bytes} bytes · %{nodes} nodes · Clash API 127.0.0.1:%{port}"
+    connected: "libbox %{version} · %{groups} groups · 127.0.0.1:%{port}"
+    stopped: "Stopped · libbox %{version}"
     title: "Diagnostics Self-Check"
     hint: "Inspect subscription cache, rule sets, config composition, VPN, and Clash API health."
     run: "Re-run Check"

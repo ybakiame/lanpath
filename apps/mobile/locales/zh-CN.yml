@@ -402,6 +402,13 @@ more:
       outbound_empty: "请至少勾选一个静态成员或开启 $nodes"
       region_added: "已添加地区分组 %{tag} 并挂载到 proxy"
   diagnostics:
+    summary: "正常 %{ok} · 提示 %{warn} · 异常 %{fail} · 未连接 %{offline}"
+    subscription: "%{name} · %{nodes} 个节点"
+    rules: "已启用 %{rules} 条规则 · 已缓存 %{cached}/%{total} 个规则集"
+    customized: "已自定义 %{names}"
+    composed: "%{bytes} 字节 · %{nodes} 个节点 · Clash API 127.0.0.1:%{port}"
+    connected: "libbox %{version} · %{groups} 个策略组 · 127.0.0.1:%{port}"
+    stopped: "已停止 · libbox %{version}"
     title: "环境与链路自检"
     hint: "实时校验订阅缓存、规则集、配置合成、VPN 与 Clash API 健康状态。"
     run: "重新自检"

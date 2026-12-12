@@ -26,7 +26,7 @@ enum CheckTitle {
     Notify,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum BadgeKind {
     Ok,
     Warn,
@@ -37,6 +37,12 @@ enum BadgeKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum DetailKind {
     Plain(String),
+    Subscription(String, usize),
+    Rules(usize, usize, usize),
+    Customized(String),
+    Composed(usize, usize, u16),
+    Connected(String, usize, u16),
+    Stopped(String),
     NoSubscription,
     OverwriteDefault,
     NotifyGranted,
@@ -48,7 +54,6 @@ struct CheckItem {
     id: &'static str,
     title: CheckTitle,
     detail: DetailKind,
-    tone: Tone,
     badge: BadgeKind,
 }
 
@@ -72,6 +77,20 @@ pub fn diagnostics_section(app: MobileState) -> AnyElement {
         }
     });
 
+    let counts = computed(move || {
+        ui.items.with(|items| {
+            let mut result = [0usize; 4];
+            for item in items {
+                result[match item.badge {
+                    BadgeKind::Ok => 0,
+                    BadgeKind::Warn => 1,
+                    BadgeKind::Fail => 2,
+                    BadgeKind::Disconnected => 3,
+                }] += 1;
+            }
+            result
+        })
+    });
     view()
         .flex_col()
         .gap_4()
@@ -85,9 +104,22 @@ pub fn diagnostics_section(app: MobileState) -> AnyElement {
                         .text_color(move || theme().foreground),
                 )
                 .child(
-                    text(|| t!("more.diagnostics.hint"))
-                        .text_size(px(13.5))
-                        .text_color(move || theme().muted_foreground),
+                    text(move || {
+                        if ui.running.get() || ui.items.with(Vec::is_empty) {
+                            return t!("more.diagnostics.hint");
+                        }
+                        let [ok, warn, fail, offline] = counts.get();
+                        t!(
+                            "more.diagnostics.summary",
+                            ok = ok,
+                            warn = warn,
+                            fail = fail,
+                            offline = offline
+                        )
+                    })
+                    .test_id("mobile-diag-summary")
+                    .text_size(px(13.5))
+                    .text_color(move || theme().muted_foreground),
                 )
                 .child(
                     view()
@@ -124,10 +156,18 @@ pub fn diagnostics_section(app: MobileState) -> AnyElement {
         )
         .child(each(
             ui.items,
-            |item| item.id,
+            |item| (item.id, item.badge),
             |item_sig, _| {
-                let tone = item_sig.get().tone;
+                let tone = match item_sig.get().badge {
+                    BadgeKind::Ok => Tone::Success,
+                    BadgeKind::Warn => Tone::Warning,
+                    BadgeKind::Fail => Tone::Danger,
+                    BadgeKind::Disconnected => Tone::Neutral,
+                };
                 card()
+                    .when(tone == Tone::Danger, |card| {
+                        card.border_color(move || theme().destructive.opacity(0.6))
+                    })
                     .child(
                         view()
                             .flex_row()
@@ -146,6 +186,7 @@ pub fn diagnostics_section(app: MobileState) -> AnyElement {
                     )
                     .child(
                         text(move || detail_text(&item_sig.get().detail))
+                            .selectable(true)
                             .text_size(px(13.0))
                             .text_color(move || theme().muted_foreground),
                     )
@@ -192,12 +233,7 @@ async fn collect_checks(root: &Path, status: VpnStatus) -> Vec<CheckItem> {
             out.push(CheckItem {
                 id: "sub",
                 title: CheckTitle::Sub,
-                detail: DetailKind::Plain(format!("{} ({} nodes)", sub.name, nodes)),
-                tone: if nodes > 0 {
-                    Tone::Success
-                } else {
-                    Tone::Warning
-                },
+                detail: DetailKind::Subscription(sub.name.clone(), nodes),
                 badge: if nodes > 0 {
                     BadgeKind::Ok
                 } else {
@@ -209,7 +245,6 @@ async fn collect_checks(root: &Path, status: VpnStatus) -> Vec<CheckItem> {
             id: "sub",
             title: CheckTitle::Sub,
             detail: DetailKind::NoSubscription,
-            tone: Tone::Warning,
             badge: BadgeKind::Warn,
         }),
     }
@@ -229,17 +264,7 @@ async fn collect_checks(root: &Path, status: VpnStatus) -> Vec<CheckItem> {
     out.push(CheckItem {
         id: "rules",
         title: CheckTitle::Rules,
-        detail: DetailKind::Plain(format!(
-            "rules: {} · rulesets: {}/{} cached",
-            rules_count,
-            rs_cached,
-            rs_items.len()
-        )),
-        tone: if rs_items.len() == rs_cached {
-            Tone::Success
-        } else {
-            Tone::Warning
-        },
+        detail: DetailKind::Rules(rules_count, rs_cached, rs_items.len()),
         badge: if rs_items.len() == rs_cached {
             BadgeKind::Ok
         } else {
@@ -263,12 +288,7 @@ async fn collect_checks(root: &Path, status: VpnStatus) -> Vec<CheckItem> {
         } else if customized.is_empty() {
             DetailKind::OverwriteDefault
         } else {
-            DetailKind::Plain(format!("customized: {}", customized.join(", ")))
-        },
-        tone: if bundle.warnings.is_empty() {
-            Tone::Success
-        } else {
-            Tone::Warning
+            DetailKind::Customized(customized.join(", "))
         },
         badge: if bundle.warnings.is_empty() {
             BadgeKind::Ok
@@ -282,20 +302,17 @@ async fn collect_checks(root: &Path, status: VpnStatus) -> Vec<CheckItem> {
         Ok(composed) => out.push(CheckItem {
             id: "compose",
             title: CheckTitle::Compose,
-            detail: DetailKind::Plain(format!(
-                "{} bytes · {} nodes · clash 127.0.0.1:{}",
+            detail: DetailKind::Composed(
                 composed.config_json.len(),
                 composed.node_count,
-                composed.clash_api_port
-            )),
-            tone: Tone::Success,
+                composed.clash_api_port,
+            ),
             badge: BadgeKind::Ok,
         }),
         Err(err) => out.push(CheckItem {
             id: "compose",
             title: CheckTitle::Compose,
             detail: DetailKind::Plain(err.to_string()),
-            tone: Tone::Danger,
             badge: BadgeKind::Fail,
         }),
     }
@@ -306,20 +323,17 @@ async fn collect_checks(root: &Path, status: VpnStatus) -> Vec<CheckItem> {
             Ok(snap) => out.push(CheckItem {
                 id: "vpn",
                 title: CheckTitle::Vpn,
-                detail: DetailKind::Plain(format!(
-                    "libbox {} · {} groups · 127.0.0.1:{}",
+                detail: DetailKind::Connected(
                     status.core_version,
                     snap.groups.len(),
-                    cfg.clash_api_port
-                )),
-                tone: Tone::Success,
+                    cfg.clash_api_port,
+                ),
                 badge: BadgeKind::Ok,
             }),
             Err(err) => out.push(CheckItem {
                 id: "vpn",
                 title: CheckTitle::Vpn,
                 detail: DetailKind::Plain(err.to_string()),
-                tone: Tone::Warning,
                 badge: BadgeKind::Warn,
             }),
         }
@@ -327,12 +341,10 @@ async fn collect_checks(root: &Path, status: VpnStatus) -> Vec<CheckItem> {
         out.push(CheckItem {
             id: "vpn",
             title: CheckTitle::Vpn,
-            detail: DetailKind::Plain(
-                status
-                    .last_error
-                    .unwrap_or_else(|| format!("stopped · libbox {}", status.core_version)),
-            ),
-            tone: Tone::Neutral,
+            detail: status
+                .last_error
+                .map(DetailKind::Plain)
+                .unwrap_or(DetailKind::Stopped(status.core_version)),
             badge: BadgeKind::Disconnected,
         });
     }
@@ -345,11 +357,6 @@ async fn collect_checks(root: &Path, status: VpnStatus) -> Vec<CheckItem> {
             DetailKind::NotifyGranted
         } else {
             DetailKind::NotifyHint
-        },
-        tone: if status.notification_granted {
-            Tone::Success
-        } else {
-            Tone::Warning
         },
         badge: if status.notification_granted {
             BadgeKind::Ok
@@ -384,6 +391,29 @@ fn badge_text(badge: BadgeKind) -> String {
 fn detail_text(detail: &DetailKind) -> String {
     match detail {
         DetailKind::Plain(text) => text.clone(),
+        DetailKind::Subscription(name, nodes) => {
+            t!("more.diagnostics.subscription", name = name, nodes = nodes)
+        }
+        DetailKind::Rules(rules, cached, total) => t!(
+            "more.diagnostics.rules",
+            rules = rules,
+            cached = cached,
+            total = total
+        ),
+        DetailKind::Customized(names) => t!("more.diagnostics.customized", names = names),
+        DetailKind::Composed(bytes, nodes, port) => t!(
+            "more.diagnostics.composed",
+            bytes = bytes,
+            nodes = nodes,
+            port = port
+        ),
+        DetailKind::Connected(version, groups, port) => t!(
+            "more.diagnostics.connected",
+            version = version,
+            groups = groups,
+            port = port
+        ),
+        DetailKind::Stopped(version) => t!("more.diagnostics.stopped", version = version),
         DetailKind::NoSubscription => t!("overview.active_sub.none"),
         DetailKind::OverwriteDefault => t!("more.overwrite.default"),
         DetailKind::NotifyGranted => t!("more.diagnostics.notify_ok"),

@@ -339,6 +339,13 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-more-back").unwrap();
     app.wait_for("id:mobile-bottom-nav").unwrap();
 
+    app.press("id:mobile-more-tab-diagnostics").unwrap();
+    app.wait_for("text:/正常 .*未连接 1/").unwrap();
+    app.wait_for("text:/已缓存 .* 个规则集/").unwrap();
+    app.press("id:mobile-diag-run").unwrap();
+    app.wait_for("text:/正常 .*未连接 1/").unwrap();
+    app.press("id:mobile-more-back").unwrap();
+
     // 5. 更多页分组入口进入日志子页，区分核心日志（libbox.log）与应用日志（app.log）并导出；返回列表后进入设置切换英文验证实时生效。
     app.press("id:mobile-more-tab-logs").unwrap();
     app.wait_for("id:mobile-logs-view-libbox").unwrap();
@@ -394,6 +401,10 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-more-back").unwrap();
     app.wait_for_within("Overview", Duration::from_secs(5))
         .unwrap();
+    app.press("id:mobile-more-tab-diagnostics").unwrap();
+    app.wait_for("text:/OK .*1 disconnected/").unwrap();
+    app.wait_for("text:/rule sets cached/").unwrap();
+    app.press("id:mobile-more-back").unwrap();
     app.scroll("id:mobile-more-scroll", Points(360.0)).unwrap();
     app.press("id:mobile-more-tab-about").unwrap();
     app.wait_for_within("Follow the Path, Reach the Far", Duration::from_secs(5))

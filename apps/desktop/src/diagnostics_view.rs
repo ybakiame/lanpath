@@ -45,6 +45,8 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
     let empty_check = state.clone();
     let report_state = state.clone();
     let target = state.target;
+    let trace = state.trace;
+    let report = state.report;
     let busy = state.busy;
     let error = state.error;
     view()
@@ -74,7 +76,14 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
                                         .test_id("diagnostics-target")
                                         .accessible_name(|| t!("diagnostics.target"))
                                         .disabled(move || busy.get())
-                                        .on_change(move |v| target.set(v))
+                                        .on_change(move |v| {
+                                            if target.with(|old| old != &v) {
+                                                trace.set(None);
+                                                report.set(None);
+                                                error.set(None);
+                                                target.set(v);
+                                            }
+                                        })
                                         .on_submit(move || run_checks(enter.clone())),
                                 ),
                             ),
@@ -167,8 +176,18 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
             move || summary.report.get().is_some(),
             move || {
                 let summary = summary.clone();
+                let tone = summary.report.with(|report| match report.as_ref() {
+                    Some(r) if r.failed_steps > 0 => AlertTone::Danger,
+                    Some(r)
+                        if !r.steps.is_empty()
+                            && r.steps.iter().all(|step| step.status == DiagStatus::Ok) =>
+                    {
+                        AlertTone::Success
+                    }
+                    _ => AlertTone::Info,
+                });
                 alert_banner(
-                    AlertTone::Info,
+                    tone,
                     text(move || {
                         summary
                             .report
@@ -211,7 +230,7 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
                     .child(when(
                         move || state.trace.get().is_some(),
                         move || {
-                            let trace = state.trace.get();
+                            let trace = state.trace;
                             surface(SurfaceLevel::Card)
                                 .p_4()
                                 .flex_col()
@@ -220,6 +239,7 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
                                 .child(
                                     text(move || {
                                         trace
+                                            .get()
                                             .as_ref()
                                             .map(|r| {
                                                 t!(
@@ -293,7 +313,13 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
                                             }
                                         };
                                         let duration = format!("{} ms", step.duration_ms);
+                                        let failed = step.status == DiagStatus::Fail;
                                         surface(SurfaceLevel::Card)
+                                            .when(failed, |card| {
+                                                card.border_color(move || {
+                                                    theme().destructive.opacity(0.6)
+                                                })
+                                            })
                                             .p_4()
                                             .flex_col()
                                             .gap_2()
@@ -334,7 +360,7 @@ pub(crate) fn diagnostics_page(page: Signal<Page>, seed: Signal<String>) -> impl
                                             )
                                             .child(
                                                 text(step.detail)
-                                                    .text_size(px(12.0))
+                                                    .text_size(px(12.5))
                                                     .text_color(move || theme().muted_foreground)
                                                     .selectable(true),
                                             )
@@ -358,6 +384,7 @@ fn run_checks(state: State) {
             return;
         }
     };
+    state.report.set(None);
     state.busy.set(true);
     state.error.set(None);
     let done = state.clone();
