@@ -193,8 +193,17 @@ fn core_row(state: CorePageState, item: ReadSignal<LocalCoreRow>) -> impl IntoEl
     let row_id = format!("core-row-{}-{version}", core_type.binary_name());
     let use_id = format!("core-use-{}-{version}", core_type.binary_name());
     let delete_id = format!("core-delete-{}-{version}", core_type.binary_name());
-    let show_actions = !row.active;
+    let show_actions = move || !item.get().active;
     crate::ui::cards::selection_card(move || item.get().active, move || item.get().active)
+        .rounded(move || {
+            theme()
+                .number("radius-lg")
+                .map(px)
+                .unwrap_or(theme().radius)
+        })
+        .bg(move || {
+            crate::ui::cards::inventory_bg(crate::ui::prefs().style.get(), item.get().active)
+        })
         .test_id(&row_id)
         .label(format!("{core_type} {}", core_tag(&version)))
         .min_h(px(88.0))
@@ -209,7 +218,10 @@ fn core_row(state: CorePageState, item: ReadSignal<LocalCoreRow>) -> impl IntoEl
                 .gap_2()
                 .child(
                     text(core_tag(&version))
-                        .text_size(px(15.0))
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .truncate()
+                        .text_size(px(17.0))
                         .font_weight(FontWeight::SEMIBOLD),
                 )
                 .child(when(
@@ -227,43 +239,38 @@ fn core_row(state: CorePageState, item: ReadSignal<LocalCoreRow>) -> impl IntoEl
                 .items_center()
                 .justify_end()
                 .gap_2()
-                .child(when(
-                    move || show_actions,
-                    move || {
-                        let press_state = use_state.clone();
-                        let press_version = use_version.clone();
-                        let press_path = use_path.clone();
-                        crate::ui::button(crate::ui::ButtonVariant::Outline)
-                            .test_id(&use_id)
-                            .size(crate::ui::ButtonSize::Sm)
-                            .on_press(move || {
-                                spawn_select(
-                                    press_state.clone(),
-                                    core_type,
-                                    press_version.clone(),
-                                    press_path.clone(),
-                                )
-                            })
-                            .label(|| t!("product.action.use"))
-                    },
-                ))
-                .child(when(
-                    move || show_actions,
-                    move || {
-                        let dialog_state = delete_state.clone();
-                        let dialog_version = delete_version.clone();
-                        let dialog_path = delete_path.clone();
-                        crate::ui::button(crate::ui::ButtonVariant::Ghost)
-                            .test_id(&delete_id)
-                            .size(crate::ui::ButtonSize::Sm)
-                            .on_press(move || {
-                                dialog_state
-                                    .pending_delete
-                                    .set(Some((dialog_version.clone(), dialog_path.clone())));
-                            })
-                            .label(|| t!("product.action.delete"))
-                    },
-                )),
+                .child(when(show_actions, move || {
+                    let press_state = use_state.clone();
+                    let press_version = use_version.clone();
+                    let press_path = use_path.clone();
+                    crate::ui::button(crate::ui::ButtonVariant::Outline)
+                        .test_id(&use_id)
+                        .size(crate::ui::ButtonSize::Sm)
+                        .on_press(move || {
+                            spawn_select(
+                                press_state.clone(),
+                                core_type,
+                                press_version.clone(),
+                                press_path.clone(),
+                            )
+                        })
+                        .label(|| t!("product.action.use"))
+                }))
+                .child(when(show_actions, move || {
+                    let dialog_state = delete_state.clone();
+                    let dialog_version = delete_version.clone();
+                    let dialog_path = delete_path.clone();
+                    crate::ui::button(crate::ui::ButtonVariant::Ghost)
+                        .test_id(&delete_id)
+                        .prefix(|| icon_sized(Icon::Trash, Tone::Danger, 14.0))
+                        .size(crate::ui::ButtonSize::Sm)
+                        .on_press(move || {
+                            dialog_state
+                                .pending_delete
+                                .set(Some((dialog_version.clone(), dialog_path.clone())));
+                        })
+                        .label(|| t!("product.action.delete"))
+                })),
         )
 }
 

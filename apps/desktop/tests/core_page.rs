@@ -402,6 +402,9 @@ fn selecting_a_local_version_switches_active_and_preserves_unrelated_config() {
     app.wait_for_within("text:/已选中/", Duration::from_secs(10))
         .unwrap();
 
+    app.wait_for("id:core-use-sing-box-1.2.2").unwrap();
+    app.wait_for_gone("id:core-delete-sing-box-1.2.3", Duration::from_secs(5))
+        .unwrap();
     let config = ClientConfig::load(dir.path()).unwrap();
     assert_eq!(
         config.core_binary,
