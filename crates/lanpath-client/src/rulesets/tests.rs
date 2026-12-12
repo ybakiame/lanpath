@@ -47,6 +47,22 @@ fn store_saves_manual_files_cleans_orphans_and_rejects_duplicate_tags() {
     let loaded = store.load().unwrap();
     assert_eq!(loaded.len(), 2);
 
+    let untouched = store.backing_file_path(&b.id, b.file_format());
+    let timestamp =
+        std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    std::fs::File::options()
+        .write(true)
+        .open(&untouched)
+        .unwrap()
+        .set_modified(timestamp)
+        .unwrap();
+    let edited = manual_entry("rs-1", "corp-a", "changed.internal");
+    store.save(&[edited, b.clone()]).unwrap();
+    assert_eq!(
+        std::fs::metadata(untouched).unwrap().modified().unwrap(),
+        timestamp
+    );
+
     // Deleting b cleans up rs-2.json automatically.
     store.save(std::slice::from_ref(&a)).unwrap();
     assert!(store.has_backing_file(&a));

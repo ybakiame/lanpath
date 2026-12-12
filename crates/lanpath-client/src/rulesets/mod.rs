@@ -328,6 +328,14 @@ impl RuleSetStore {
         for entry in items {
             if let RuleSetSource::Manual { content } = &entry.source {
                 let path = self.backing_file_path(&entry.id, RuleSetFormat::Source);
+                // 修改一个手动规则集时保留其他文件的身份和修改时间。
+                if path
+                    .symlink_metadata()
+                    .is_ok_and(|m| m.is_file() && m.len() == content.len() as u64)
+                    && std::fs::read(&path).is_ok_and(|bytes| bytes == content.as_bytes())
+                {
+                    continue;
+                }
                 let mut temp = tempfile::NamedTempFile::new_in(&dir)?;
                 temp.write_all(content.as_bytes())?;
                 temp.as_file().sync_all()?;
