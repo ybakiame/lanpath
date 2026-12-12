@@ -348,6 +348,7 @@ fn picker_modal(
                         let is_sel_border = is_sel.clone();
                         let is_sel_fg = is_sel.clone();
                         button()
+                            .selected(is_sel.clone())
                             .test_id(&row_id)
                             .on_press(move || {
                                 pick(tok.clone());
@@ -358,7 +359,7 @@ fn picker_modal(
                             .min_h(px(46.0))
                             .px_3()
                             .py_2()
-                            .rounded(px(10.0))
+                            .rounded(move || theme().radius)
                             .bg(move || {
                                 if is_sel() {
                                     theme().accent

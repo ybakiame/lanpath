@@ -197,7 +197,7 @@ fn group_row(
         .flex_col()
         .gap_2()
         .p_3()
-        .rounded(px(12.0))
+        .rounded(crate::theme::panel_radius)
         .bg(move || theme().background)
         .border(px(1.0))
         .border_color(move || theme().border.opacity(0.32_f32))

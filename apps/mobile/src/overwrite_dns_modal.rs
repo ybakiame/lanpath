@@ -168,7 +168,7 @@ pub fn probe_pill(probes: Signal<HashMap<String, ProbeState>>, key: String) -> A
     view()
         .px(px(8.0))
         .py(px(2.0))
-        .rounded(px(999.0))
+        .rounded_full()
         .bg(move || match cur(&key_bg) {
             Some(ProbeState::Ok(_)) => theme()
                 .color("success-surface")

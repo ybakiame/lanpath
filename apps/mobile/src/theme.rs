@@ -181,13 +181,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn geometry_follows_style_with_a_pinned_palette() {
+    fn style_geometry_and_both_color_schemes_survive_token_conversion() {
         for style in Style::ALL {
-            let tokens = theme_tokens(style, Some(ThemeId::Ocean));
-            let [control, small, panel] = style.radii();
-            assert_eq!(tokens.number("radius"), Some(control));
-            assert_eq!(tokens.number("radius-sm"), Some(small));
-            assert_eq!(tokens.number("radius-lg"), Some(panel));
+            for choice in [
+                None,
+                Some(ThemeId::Lanpath),
+                Some(ThemeId::Ocean),
+                Some(ThemeId::Teal),
+                Some(ThemeId::Custom),
+            ] {
+                let tokens = theme_tokens(style, choice);
+                let [control, small, panel] = style.radii();
+                assert_eq!(tokens.number("radius"), Some(control));
+                assert_eq!(tokens.number("radius-sm"), Some(small));
+                assert_eq!(tokens.number("radius-lg"), Some(panel));
+                for (name, light, dark) in lanpath_theme::resolve(style, choice, Default::default())
+                {
+                    let pair = tokens.color(name).unwrap();
+                    assert_eq!(
+                        pair.light,
+                        to_nsh(light),
+                        "{style:?}/{choice:?}/{name} light"
+                    );
+                    assert_eq!(pair.dark, to_nsh(dark), "{style:?}/{choice:?}/{name} dark");
+                }
+            }
         }
     }
 

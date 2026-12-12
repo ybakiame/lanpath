@@ -361,7 +361,7 @@ fn servers_card(
                     .gap_2()
                     .px_3()
                     .py_2()
-                    .rounded(px(12.0))
+                    .rounded(move || theme().radius)
                     .bg(move || theme().background)
                     .border(px(1.0))
                     .border_color(move || theme().border.opacity(0.32_f32))
