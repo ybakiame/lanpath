@@ -645,7 +645,7 @@ fn disabled_release_requires_committed_ownership_and_unchanged_supported_direct_
             let mut state = fixture.lock().unwrap();
             state.leased = false;
             match edit {
-                0 => {} // Never reactivate an explicitly replaced foreign baseline.
+                0 => {} // Effective manual baseline disagrees with the typed enable flag.
                 1 => state.current.effective.flags = DIRECT | PROXY,
                 2 => state.current.effective.flags = DIRECT | 8,
                 3 => state.current.effective.pac_url = "https://policy.invalid/pac".into(),
@@ -753,4 +753,103 @@ fn reenabled_proxy_during_disabled_release_is_not_cleared_or_overwritten() {
     assert_eq!(state.global_writes, writes);
     assert!(state.journal.is_some());
     assert!(state.leased);
+}
+
+#[test]
+fn manual_successor_is_preserved_and_can_become_the_new_baseline() {
+    let fixture = fixture();
+    let owner = session(&fixture);
+    owner.acquire(endpoint()).unwrap();
+    let (external, writes) = {
+        let mut state = fixture.lock().unwrap();
+        let server = "http=127.0.0.1:7890;https=127.0.0.1:7890";
+        state.current.effective.server = server.into();
+        state.current.values[1] = Some(TypedValue {
+            kind: 1,
+            bytes: server
+                .encode_utf16()
+                .chain([0])
+                .flat_map(u16::to_le_bytes)
+                .collect(),
+        });
+        (state.current.clone(), state.global_writes)
+    };
+    assert_eq!(
+        owner.status().unwrap(),
+        SystemProxyOwnership::RecoveryRequired
+    );
+    owner.restore().unwrap();
+    {
+        let state = fixture.lock().unwrap();
+        assert_eq!(state.current, external);
+        assert_eq!(state.global_writes, writes);
+        assert!(state.journal.is_none());
+    }
+    owner
+        .acquire_with_policy(endpoint(), AcquisitionPolicy::ExplicitTakeover)
+        .unwrap();
+    assert_eq!(owner.status().unwrap(), SystemProxyOwnership::Owned);
+    owner.restore().unwrap();
+    assert_eq!(fixture.lock().unwrap().current, external);
+}
+
+#[test]
+fn partial_successor_or_uncertain_checkpoint_keeps_evidence() {
+    for case in 0..4 {
+        let fixture = fixture();
+        let owner = session(&fixture);
+        owner.acquire(endpoint()).unwrap();
+        {
+            let mut state = fixture.lock().unwrap();
+            let server = if case == 0 {
+                "http=127.0.0.1:7890;https=127.0.0.1:18080"
+            } else {
+                "127.0.0.1:7890"
+            };
+            state.current.effective.server = server.into();
+            if case != 1 {
+                state.current.values[1] = Some(TypedValue {
+                    kind: 1,
+                    bytes: server
+                        .encode_utf16()
+                        .chain([0])
+                        .flat_map(u16::to_le_bytes)
+                        .collect(),
+                });
+            }
+            if case == 2 {
+                state.journal.as_mut().unwrap().owner = "other".into();
+            }
+            if case == 3 {
+                state.current.effective.pac_url = "http://pac.invalid/".into();
+            }
+        }
+        assert!(owner.restore().is_err());
+        assert!(fixture.lock().unwrap().journal.is_some());
+    }
+}
+
+#[test]
+fn disabling_after_takeover_does_not_reactivate_the_previous_manual_proxy() {
+    let fixture = fixture();
+    let owner = session(&fixture);
+    {
+        let mut state = fixture.lock().unwrap();
+        state.current.effective.flags = DIRECT | PROXY;
+        state.current.effective.server = "127.0.0.1:7890".into();
+        state.current.values[0] = Some(TypedValue {
+            kind: 4,
+            bytes: 1u32.to_le_bytes().to_vec(),
+        });
+    }
+    owner
+        .acquire_with_policy(endpoint(), AcquisitionPolicy::ExplicitTakeover)
+        .unwrap();
+    manually_disable_owned_proxy(&fixture);
+    let before = fixture.lock().unwrap().current.clone();
+    owner.restore().unwrap();
+    let state = fixture.lock().unwrap();
+    assert_eq!(state.current, before);
+    assert!(state.journal.is_none());
+    assert!(!state.leased);
 }

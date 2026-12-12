@@ -303,21 +303,26 @@ impl SystemProxySession {
         if current.effective != intent.original.effective
             && intent.observed.as_ref() != Some(&current)
         {
-            if disabled::verified_direct(intent, &current) {
-                self.backend
-                    .validate(&current, AcquisitionPolicy::RequireDirect)?;
+            let direct = disabled::verified_direct(intent, &current);
+            if direct || disabled::verified_successor(intent, &current) {
+                let policy = if direct {
+                    AcquisitionPolicy::RequireDirect
+                } else {
+                    AcquisitionPolicy::ExplicitTakeover
+                };
+                self.backend.validate(&current, policy)?;
                 // The exception grants no registry write authority. Check the exact
                 // durable owner/checkpoint and reread before retiring only its journal.
                 if self.backend.load()?.as_ref() != Some(&*intent)
                     || self.backend.snapshot()? != current
                 {
                     return Err(error(
-                        "disabled proxy state or recovery owner changed; evidence retained",
+                        "proxy state or recovery owner changed; evidence retained",
                     ));
                 }
                 self.backend.clear()?;
                 tracing::info!(
-                    "system proxy already disabled; released owned recovery state without modifying settings"
+                    "system proxy changed; released owned recovery state without modifying settings"
                 );
                 return Ok(());
             }
