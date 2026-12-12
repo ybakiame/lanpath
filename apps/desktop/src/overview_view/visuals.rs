@@ -39,12 +39,12 @@ fn compiled_hero_aura() -> Option<Shader> {
 
 /// 挂载在概览 Hero 卡片底层的 WGSL 动态氛围光效；不可用时退化为空层。
 pub(super) fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> AnyElement {
-    let Some(program) = compiled_hero_aura() else {
-        return view().into_element();
-    };
     if !shaders_available() {
         return view().into_element();
     }
+    let Some(program) = compiled_hero_aura() else {
+        return view().into_element();
+    };
     let prefs = ui::prefs::prefs();
     shader()
         .test_id("overview-hero-shader")

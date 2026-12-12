@@ -81,12 +81,12 @@ pub fn hero_aura_shader(
     style: impl Fn() -> lanpath_theme::Style + 'static,
     running: impl Fn() -> bool + Copy + 'static,
 ) -> AnyElement {
-    let Some(program) = compiled_hero_aura() else {
-        return view().into_element();
-    };
     if !shaders_available() {
         return view().into_element();
     }
+    let Some(program) = compiled_hero_aura() else {
+        return view().into_element();
+    };
     shader()
         .source(program)
         .uniform("primary", move || color(theme().primary))
