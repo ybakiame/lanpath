@@ -61,19 +61,21 @@ pub fn connections_section(app: MobileState) -> AnyElement {
         }
     });
 
-    let filtered = move || {
+    let filtered = computed(move || {
         let source = match ui.tab.get() {
-            ConnTab::Active => ui.active.get(),
-            ConnTab::Closed => ui.closed.get(),
+            ConnTab::Active => ui.active,
+            ConnTab::Closed => ui.closed,
         };
-        filter_and_sort(
-            &source,
-            &ui.query.get(),
-            &ui.outbound_filter.get(),
-            ui.sort.get(),
-            60,
-        )
-    };
+        source.with(|rows| {
+            filter_and_sort(
+                rows,
+                &ui.query.get(),
+                &ui.outbound_filter.get(),
+                ui.sort.get(),
+                60,
+            )
+        })
+    });
 
     view()
         .flex_col()
@@ -92,7 +94,7 @@ pub fn connections_section(app: MobileState) -> AnyElement {
         ))
         .child(filter_pill_strip(ui))
         .child(when(
-            move || ui.initialized.get() && filtered().is_empty(),
+            move || ui.initialized.get() && filtered.with(Vec::is_empty),
             move || {
                 empty_state(
                     "mobile-connections-empty",

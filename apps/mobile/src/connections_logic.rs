@@ -47,7 +47,7 @@ pub fn filter_and_sort(
     limit: usize,
 ) -> Vec<ConnectionView> {
     let kw = query.trim().to_ascii_lowercase();
-    let mut out: Vec<ConnectionView> = list
+    let mut out: Vec<&ConnectionView> = list
         .iter()
         .filter(|c| {
             if !outbound.is_empty() && c.outbound != outbound {
@@ -66,7 +66,6 @@ pub fn filter_and_sort(
                 || c.process.to_ascii_lowercase().contains(&kw)
                 || c.network.to_ascii_lowercase().contains(&kw)
         })
-        .cloned()
         .collect();
 
     out.sort_by(|a, b| match sort {
@@ -80,8 +79,7 @@ pub fn filter_and_sort(
             .then_with(|| b.start.cmp(&a.start)),
         ConnSort::Upload => b.upload.cmp(&a.upload).then_with(|| b.start.cmp(&a.start)),
     });
-    out.truncate(limit);
-    out
+    out.into_iter().take(limit).cloned().collect()
 }
 
 /// 将指定连接的目标一键写入 `rules.toml` 顶部；返回 `(规则目标, 是否已存在)`。
@@ -177,5 +175,10 @@ mod tests {
         assert_eq!(filtered.len(), 2);
         assert_eq!(filtered[0].id, "2");
         assert_eq!(filtered[1].id, "3");
+        assert_eq!(
+            filter_and_sort(&list, "", "HK-01", ConnSort::Total, 1),
+            filtered[..1]
+        );
+        assert!(filter_and_sort(&list, "", "", ConnSort::Time, 0).is_empty());
     }
 }
