@@ -10,32 +10,7 @@ use nsh_core::i18n::set_locale;
 use nsh_core::platform::Locale;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ThemeId {
-    Lanpath,
-    Ocean,
-    Teal,
-}
-
-impl ThemeId {
-    pub const ALL: [ThemeId; 3] = [ThemeId::Lanpath, ThemeId::Ocean, ThemeId::Teal];
-
-    pub fn id_name(self) -> &'static str {
-        match self {
-            ThemeId::Lanpath => "lanpath",
-            ThemeId::Ocean => "ocean",
-            ThemeId::Teal => "teal",
-        }
-    }
-
-    pub fn from_id_name(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "ocean" => ThemeId::Ocean,
-            "teal" => ThemeId::Teal,
-            _ => ThemeId::Lanpath,
-        }
-    }
-}
+pub use lanpath_theme::{Style, ThemeId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppearanceMode {
@@ -87,7 +62,8 @@ impl AppLanguage {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UiPrefs {
-    pub theme: ThemeId,
+    pub style: Style,
+    pub theme: Option<ThemeId>,
     pub mode: AppearanceMode,
     pub language: AppLanguage,
 }
@@ -95,7 +71,8 @@ pub struct UiPrefs {
 impl Default for UiPrefs {
     fn default() -> Self {
         Self {
-            theme: ThemeId::Lanpath,
+            style: Style::default(),
+            theme: None,
             mode: AppearanceMode::System,
             language: AppLanguage::ZhCn,
         }
@@ -104,6 +81,7 @@ impl Default for UiPrefs {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct StoredUiSection {
+    style: Option<String>,
     #[serde(default)]
     theme: Option<String>,
     #[serde(default)]
@@ -120,11 +98,12 @@ pub fn load_prefs(root: &Path) -> UiPrefs {
         .flatten()
         .unwrap_or_default();
     UiPrefs {
+        style: Style::from_id_name(section.style.as_deref().unwrap_or_default()),
         theme: section
             .theme
-            .as_deref()
-            .map(ThemeId::from_id_name)
-            .unwrap_or(ThemeId::Lanpath),
+            .map(|v| v.trim().to_ascii_lowercase())
+            .filter(|v| v != "auto")
+            .map(|v| ThemeId::from_id_name(&v)),
         mode: section
             .mode
             .as_deref()
@@ -141,14 +120,15 @@ pub fn load_prefs(root: &Path) -> UiPrefs {
 pub fn save_prefs(root: &Path, prefs: &UiPrefs) -> LanpathResult<()> {
     let mut section =
         settings::load_app_section::<StoredUiSection>(root, "ui")?.unwrap_or_default();
-    section.theme = Some(prefs.theme.id_name().to_owned());
+    section.style = Some(prefs.style.id_name().to_owned());
+    section.theme = Some(prefs.theme.map_or("auto", ThemeId::id_name).to_owned());
     section.mode = Some(prefs.mode.id_name().to_owned());
     section.language = Some(prefs.language.id_name().to_owned());
     settings::persist_app_section(root, "ui", &section)
 }
 
 pub fn apply_prefs(prefs: &UiPrefs) {
-    set_tokens(theme_tokens(prefs.theme));
+    set_tokens(theme_tokens(prefs.style, prefs.theme));
     set_color_scheme(match prefs.mode {
         AppearanceMode::System => Appearance::System,
         AppearanceMode::Light => Appearance::Light,
@@ -162,14 +142,13 @@ fn to_nsh(lanpath_theme::Color { r, g, b, a }: lanpath_theme::Color) -> Hsla {
     nsh_core::Rgba { r, g, b, a }.into()
 }
 
-pub fn theme_tokens(id: ThemeId) -> Tokens {
+pub fn theme_tokens(style: Style, choice: Option<ThemeId>) -> Tokens {
     let mut tokens = nsh_base::Theme::default().into_tokens();
-    let preset = match id {
-        ThemeId::Lanpath => lanpath_theme::ThemeId::Lanpath,
-        ThemeId::Ocean => lanpath_theme::ThemeId::Ocean,
-        ThemeId::Teal => lanpath_theme::ThemeId::Teal,
-    };
-    for (name, light, dark) in lanpath_theme::color_pairs(preset, Default::default()) {
+    let [radius, small, large] = style.radii();
+    tokens.set_number("radius", radius);
+    tokens.set_number("radius-sm", small);
+    tokens.set_number("radius-lg", large);
+    for (name, light, dark) in lanpath_theme::resolve(style, choice, Default::default()) {
         tokens.set_color(
             name,
             AdaptiveColor {
@@ -196,8 +175,10 @@ mod tests {
         )
         .unwrap();
         let mut prefs = load_prefs(root);
-        assert_eq!(prefs.theme, ThemeId::Ocean);
-        prefs.theme = ThemeId::Teal;
+        assert_eq!(prefs.theme, Some(ThemeId::Ocean));
+        assert_eq!(prefs.style, Style::Lanpath);
+        prefs.style = Style::Minimal;
+        prefs.theme = Some(ThemeId::Teal);
         prefs.mode = AppearanceMode::Dark;
         save_prefs(root, &prefs).unwrap();
         assert_eq!(load_prefs(root), prefs);
@@ -217,5 +198,22 @@ mod tests {
         std::fs::write(&path, "[ui").unwrap();
         assert!(save_prefs(dir.path(), &UiPrefs::default()).is_err());
         assert_eq!(std::fs::read_to_string(path).unwrap(), "[ui");
+    }
+
+    #[test]
+    fn fresh_settings_follow_style_and_keep_explicit_palette() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut prefs = load_prefs(dir.path());
+        assert_eq!(prefs.theme, None);
+        prefs.style = Style::Midnight;
+        save_prefs(dir.path(), &prefs).unwrap();
+        assert_eq!(load_prefs(dir.path()), prefs);
+        let section = settings::load_app_section::<serde_json::Value>(dir.path(), "ui")
+            .unwrap()
+            .unwrap();
+        assert_eq!(section["theme"], "auto");
+        assert_eq!(section["style"], "midnight");
+        let fixed = |s| theme_tokens(s, Some(ThemeId::Ocean)).color("primary");
+        assert_eq!(fixed(Style::Minimal), fixed(Style::Midnight));
     }
 }

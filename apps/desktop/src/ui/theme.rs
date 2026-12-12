@@ -4,6 +4,7 @@
 //! 正文/按钮对比度 ≥4.5:1、聚焦环与输入边界 ≥3:1，由构建器与单测逐项保证。
 
 pub mod oklch;
+use lanpath_theme::Style;
 pub use lanpath_theme::{CustomPalette, ThemeId, preset_seed};
 use nsh_core::element::{AdaptiveColor, Tokens, set_tokens};
 use oklch::to_nsh;
@@ -27,9 +28,9 @@ pub fn set_custom_palette(seed: CustomPalette) {
     }
 }
 
-fn build_tokens_from(id: ThemeId, seed: CustomPalette) -> Tokens {
+fn build_tokens_from(style: Style, id: Option<ThemeId>, seed: CustomPalette) -> Tokens {
     let mut tokens = nsh_base::Theme::default().into_tokens();
-    for (name, light, dark) in lanpath_theme::color_pairs(id, seed) {
+    for (name, light, dark) in lanpath_theme::resolve(style, id, seed) {
         tokens.set_color(
             name,
             AdaptiveColor {
@@ -38,20 +39,21 @@ fn build_tokens_from(id: ThemeId, seed: CustomPalette) -> Tokens {
             },
         );
     }
-    tokens.set_number("radius", 6.0);
-    tokens.set_number("radius-sm", 4.0);
-    tokens.set_number("radius-lg", 8.0);
+    let [radius, small, large] = style.radii();
+    tokens.set_number("radius", radius);
+    tokens.set_number("radius-sm", small);
+    tokens.set_number("radius-lg", large);
     tokens
 }
 
 pub fn custom_tokens(seed: CustomPalette) -> Tokens {
-    build_tokens_from(ThemeId::Custom, seed)
+    build_tokens_from(Style::Lanpath, Some(ThemeId::Custom), seed)
 }
 
 static PRESET_TOKENS: LazyLock<Vec<Tokens>> = LazyLock::new(|| {
     ThemeId::PRESETS
         .iter()
-        .map(|id| build_tokens_from(*id, Default::default()))
+        .map(|id| build_tokens_from(Style::Lanpath, Some(*id), Default::default()))
         .collect()
 });
 
@@ -65,14 +67,22 @@ pub fn theme_tokens(id: ThemeId) -> Tokens {
 
 /// 运行时切换主题：所有 `theme()`/`tokens()` 读取方收到新 token，
 /// 组件树不重挂、业务运行状态不重建。
+pub fn apply_choice(style: Style, choice: Option<ThemeId>, seed: CustomPalette) {
+    set_tokens(build_tokens_from(style, choice, seed));
+}
+
 pub fn apply(id: ThemeId) {
-    set_tokens(theme_tokens(id));
+    apply_choice(
+        super::prefs::prefs().style.get_untracked(),
+        Some(id),
+        current_custom_palette(),
+    );
 }
 
 /// 实时应用自定义 4 色板（同时更新全局自定义种子与运行时 token）。
 pub fn apply_custom(seed: CustomPalette) {
     set_custom_palette(seed);
-    set_tokens(custom_tokens(seed));
+    apply(ThemeId::Custom);
 }
 
 #[cfg(test)]

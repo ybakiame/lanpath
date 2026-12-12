@@ -230,7 +230,7 @@ fn gallery_header() -> AnyElement {
                             move || {
                                 t!(
                                     "gallery.state.active_theme",
-                                    name = current_theme.get().id_name()
+                                    name = current_theme.get().map_or("auto", ThemeId::id_name)
                                 )
                             },
                         ))
@@ -240,18 +240,19 @@ fn gallery_header() -> AnyElement {
                                 .test_id("gallery-quick-theme")
                                 .prefix(|| icon_sized(Icon::Sparkles, Tone::OnPrimary, 14.0))
                                 .label(move || {
-                                    if current_theme.get() == ThemeId::Teal {
+                                    if current_theme.get() == Some(ThemeId::Teal) {
                                         t!("gallery.controls.theme_lanpath")
                                     } else {
                                         t!("gallery.controls.theme_teal")
                                     }
                                 })
                                 .on_press(move || {
-                                    let next = if current_theme.get_untracked() == ThemeId::Teal {
-                                        ThemeId::Lanpath
-                                    } else {
-                                        ThemeId::Teal
-                                    };
+                                    let next =
+                                        if current_theme.get_untracked() == Some(ThemeId::Teal) {
+                                            ThemeId::Lanpath
+                                        } else {
+                                            ThemeId::Teal
+                                        };
                                     if prefs.apply_theme(next).is_err() {
                                         feedback::show_toast(t!("appearance.save_failed"));
                                     }

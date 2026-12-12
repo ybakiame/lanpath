@@ -1,7 +1,7 @@
 use lanpath_theme::{
-    CustomPalette, ThemeId, color_pairs,
+    CustomPalette, Style, ThemeId,
     oklch::{color_to_hex, color_to_oklch, contrast, oklch, rgb_hex},
-    palette,
+    palette, resolve,
 };
 use std::collections::BTreeMap;
 
@@ -13,7 +13,7 @@ fn paired_roles_are_unique_and_readable() {
             CustomPalette::deserialize("#ffffff,#ffff00,#101010,#ffffff"),
             CustomPalette::deserialize("#000000,#ff00aa,#ffffff,#cccccc"),
         ] {
-            let pairs: Vec<_> = color_pairs(id, seed).collect();
+            let pairs: Vec<_> = resolve(Style::Lanpath, Some(id), seed).collect();
             for dark in [false, true] {
                 let raw = palette(id, seed, dark);
                 let map: BTreeMap<_, _> = raw.iter().copied().collect();
@@ -58,7 +58,7 @@ fn preset_primary_values_and_color_roundtrips() {
         (ThemeId::Ocean, 0x245db5, 0xa9ccff),
         (ThemeId::Teal, 0x0f766e, 0x0f766e),
     ] {
-        let (_, l, d) = color_pairs(id, Default::default())
+        let (_, l, d) = resolve(Style::Lanpath, Some(id), Default::default())
             .find(|p| p.0 == "primary")
             .unwrap();
         assert_eq!((l, d), (rgb_hex(light), rgb_hex(dark)));
@@ -66,5 +66,43 @@ fn preset_primary_values_and_color_roundtrips() {
             let c = color_to_oklch(color);
             assert_eq!(color_to_hex(oklch(c.l, c.c, c.h)), color_to_hex(color));
         }
+    }
+}
+
+#[test]
+fn style_changes_geometry_and_only_changes_automatic_colors() {
+    let seed = CustomPalette::default();
+    for style in Style::ALL {
+        assert_eq!(Style::from_id_name(style.id_name()), style);
+        for id in ThemeId::ALL {
+            assert!(resolve(style, Some(id), seed).eq(resolve(Style::Lanpath, Some(id), seed)));
+        }
+        for dark in [false, true] {
+            let map: BTreeMap<_, _> = resolve(style, None, seed)
+                .map(|(key, l, d)| (key, if dark { d } else { l }))
+                .collect();
+            for surface in ["background", "card", "popover", "sidebar"] {
+                for (role, min) in [
+                    ("foreground", 4.5),
+                    ("muted-foreground", 4.5),
+                    ("ring", 3.),
+                    ("input", 3.),
+                ] {
+                    assert!(
+                        contrast(map[role], map[surface]) >= min,
+                        "{style:?} {dark} {role} {surface}"
+                    );
+                }
+            }
+            assert!(contrast(map["primary"], map["primary-foreground"]) >= 4.5);
+        }
+    }
+    for [a, b] in [
+        [Style::Lanpath, Style::Midnight],
+        [Style::Midnight, Style::Minimal],
+        [Style::Lanpath, Style::Minimal],
+    ] {
+        assert_ne!(a.radii(), b.radii());
+        assert!(!resolve(a, None, seed).eq(resolve(b, None, seed)));
     }
 }

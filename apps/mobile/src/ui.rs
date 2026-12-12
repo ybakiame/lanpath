@@ -101,7 +101,7 @@ pub fn card() -> View {
         .flex_col()
         .gap(px(10.0))
         .p(px(14.0))
-        .rounded(px(18.0))
+        .rounded(move || theme().number("radius-lg").map(px).unwrap_or(px(16.)))
         .bg(move || theme().card)
         .border(px(1.0))
         .border_color(move || theme().border.opacity(0.30_f32))
@@ -205,7 +205,7 @@ pub fn primary_button(
         .min_h(px(48.0))
         .px_4()
         .py_3()
-        .rounded(px(14.0))
+        .rounded(move || theme().radius)
         .bg(move || theme().primary)
         .transition_transform()
         .transition_colors()
@@ -242,7 +242,7 @@ pub fn secondary_button(
         .min_h(px(48.0))
         .px_4()
         .py_3()
-        .rounded(px(14.0))
+        .rounded(move || theme().radius)
         .bg(move || theme().secondary)
         .border(px(1.0))
         .border_color(move || theme().border.opacity(0.35_f32))
@@ -281,7 +281,7 @@ pub fn danger_button(
         .min_h(px(48.0))
         .px_4()
         .py_3()
-        .rounded(px(14.0))
+        .rounded(move || theme().radius)
         .bg(move || theme().destructive)
         .transition_transform()
         .transition_colors()
@@ -304,7 +304,7 @@ pub fn danger_button(
         .into_element()
 }
 
-/// 分段切换/筛选标签按钮（最小高度 44dp）。
+/// 分段切换/筛选标签按钮（最小高度 48dp）。
 pub fn segment_chip(
     test_id: &'static str,
     selected: impl Fn() -> bool + Clone + 'static,
@@ -312,16 +312,18 @@ pub fn segment_chip(
     on_press: impl Fn() + 'static,
 ) -> AnyElement {
     let selected_bg = selected.clone();
+    let selected_state = selected.clone();
     button()
+        .selected(selected_state)
         .test_id(test_id)
         .on_press(on_press)
         .flex_row()
         .items_center()
         .justify_center()
-        .min_h(px(44.0))
+        .min_h(px(48.0))
         .px_3()
         .py_2()
-        .rounded(px(12.0))
+        .rounded(move || theme().radius)
         .transition_colors()
         .duration(move || duration(FAST_MS))
         .bg(move || {
@@ -362,7 +364,7 @@ pub fn text_field(
         .min_h(px(48.0))
         .px_3()
         .py_2()
-        .rounded(px(10.0))
+        .rounded(move || theme().radius)
         .bg(move || theme().background)
         .border(px(1.0))
         .border_color(move || theme().input)
@@ -394,7 +396,7 @@ pub fn live_text_field(
         .min_h(px(48.0))
         .px_3()
         .py_2()
-        .rounded(px(10.0))
+        .rounded(move || theme().radius)
         .bg(move || theme().background)
         .border(px(1.0))
         .border_color(move || theme().input)

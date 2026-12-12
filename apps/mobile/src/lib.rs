@@ -65,7 +65,7 @@ pub fn root() -> Root {
     let translations = i18n::translations().expect("embedded mobile locales must parse");
     Root::of::<App>()
         .app_id("com.ybakiame.lanpath")
-        .tokens(theme::theme_tokens(theme::ThemeId::Lanpath))
+        .tokens(theme::theme_tokens(theme::Style::Lanpath, None))
         .translations(translations)
 }
 
@@ -191,8 +191,21 @@ fn nav_item(
     label: impl Fn() -> String + 'static,
     show_badge: impl Fn() -> bool + 'static,
 ) -> AnyElement {
+    use lanpath_theme::Style as VisualStyle;
     let selected = move || state.tab.get() == target;
+    let style = move || state.prefs.get().style;
+    let foreground = move || {
+        if !selected() {
+            ui_theme().muted_foreground
+        } else if style() == VisualStyle::Lanpath {
+            ui_theme().primary_foreground
+        } else {
+            ui_theme().foreground
+        }
+    };
     button()
+        .relative()
+        .selected(selected)
         .test_id(test_id)
         .on_press(move || {
             if state.tab.get() != target {
@@ -233,24 +246,26 @@ fn nav_item(
             })
         })
         .bg(move || {
-            if selected() {
+            if selected() && style() == VisualStyle::Lanpath {
                 ui_theme().primary
             } else {
                 transparent_black().into()
             }
         })
+        .child(when(
+            move || selected() && style() == VisualStyle::Midnight,
+            || nav_mark().top(px(3.)),
+        ))
+        .child(when(
+            move || selected() && style() == VisualStyle::Minimal,
+            || nav_mark().bottom(px(3.)),
+        ))
         .child(
             view()
                 .relative()
                 .items_center()
                 .justify_center()
-                .child(vector_icon(glyph, 19.0, move || {
-                    if selected() {
-                        ui_theme().primary_foreground
-                    } else {
-                        ui_theme().muted_foreground
-                    }
-                }))
+                .child(vector_icon(glyph, 19.0, foreground))
                 .child(when(show_badge, || {
                     view()
                         .absolute()
@@ -265,14 +280,19 @@ fn nav_item(
             text(label)
                 .text_size(px(12.5))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(move || {
-                    if selected() {
-                        ui_theme().primary_foreground
-                    } else {
-                        ui_theme().muted_foreground
-                    }
-                })
+                .text_color(foreground)
                 .truncate(),
         )
         .into_element()
+}
+
+fn nav_mark() -> View {
+    view()
+        .absolute()
+        .w(px(24.))
+        .h(px(3.))
+        .rounded_full()
+        .bg(move || ui_theme().primary)
+        .pointer_events(PointerEvents::None)
+        .accessibility_elements_hidden(true)
 }

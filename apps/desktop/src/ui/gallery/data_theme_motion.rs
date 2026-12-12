@@ -94,7 +94,13 @@ pub(super) fn data_section() -> AnyElement {
 pub(super) fn theme_section() -> AnyElement {
     let prefs = prefs::prefs();
     let preview = signal(None::<ThemeId>);
-    cleanup(move || crate::ui::theme::apply(prefs.theme.get_untracked()));
+    let selected = move |id| {
+        prefs.theme.get() == Some(id)
+            || (prefs.theme.get().is_none()
+                && prefs.style.get() == lanpath_theme::Style::Lanpath
+                && id == ThemeId::Lanpath)
+    };
+    cleanup(move || prefs.restore_applied_theme());
     type TokenSwatch = (&'static str, fn(&nsh_base::Theme) -> AdaptiveColor);
     let swatches: &[TokenSwatch] = &[
         ("primary", |t| t.primary),
@@ -129,7 +135,7 @@ pub(super) fn theme_section() -> AnyElement {
                         let card = button::button(button::ButtonVariant::Preview)
                             .size(button::ButtonSize::Content)
                             .full_width()
-                            .selected(move || prefs.theme.get() == theme_id)
+                            .selected(move || selected(theme_id))
                             .accessible_name(move || {
                                 SharedString::from(t!(
                                     "appearance.theme.a11y",
@@ -140,14 +146,12 @@ pub(super) fn theme_section() -> AnyElement {
                             .on_press(move || {
                                 preview_press.set(None);
                                 if prefs_for_press.apply_theme(theme_id).is_err() {
-                                    crate::ui::theme::apply(prefs_for_press.theme.get_untracked());
+                                    prefs_for_press.restore_applied_theme();
                                     feedback::show_toast(t!("appearance.save_failed"));
                                 }
                             })
                             .prefix(move || {
-                                theme_preview::theme_preview(theme_id, move || {
-                                    prefs.theme.get() == theme_id
-                                })
+                                theme_preview::theme_preview(theme_id, move || selected(theme_id))
                             });
                         view()
                             .w_full()
@@ -158,7 +162,7 @@ pub(super) fn theme_section() -> AnyElement {
                             .on_mouse_leave(move |_: &MouseEvent| {
                                 if preview_leave.get_untracked() == Some(theme_id) {
                                     preview_leave.set(None);
-                                    crate::ui::theme::apply(prefs.theme.get_untracked());
+                                    prefs.restore_applied_theme();
                                 }
                             })
                             .child(card)

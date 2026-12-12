@@ -14,6 +14,7 @@ use std::{
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
 struct UiDocument {
+    style: String,
     theme: String,
     custom_theme: String,
     appearance: String,
@@ -23,11 +24,14 @@ struct UiDocument {
     window_opacity: String,
     /// NSH 自身的窗口等键与用户可读的外观设置分开。
     runtime: BTreeMap<String, String>,
+    #[serde(flatten)]
+    extra: BTreeMap<String, serde_json::Value>,
 }
 impl Default for UiDocument {
     fn default() -> Self {
         Self {
-            theme: "lanpath".into(),
+            style: "lanpath".into(),
+            theme: "auto".into(),
             custom_theme: String::new(),
             appearance: "system".into(),
             language: "system".into(),
@@ -35,6 +39,7 @@ impl Default for UiDocument {
             window_material: "acrylic".into(),
             window_opacity: "82".into(),
             runtime: BTreeMap::new(),
+            extra: BTreeMap::new(),
         }
     }
 }
@@ -42,6 +47,7 @@ impl UiDocument {
     fn entries(self) -> BTreeMap<String, String> {
         let mut entries = self.runtime;
         entries.extend([
+            ("style".into(), self.style),
             ("theme".into(), self.theme),
             ("appearance".into(), self.appearance),
             ("language".into(), self.language),
@@ -57,6 +63,7 @@ impl UiDocument {
     fn from_entries(mut entries: BTreeMap<String, String>) -> Self {
         let default = Self::default();
         Self {
+            style: entries.remove("style").unwrap_or(default.style),
             theme: entries.remove("theme").unwrap_or(default.theme),
             custom_theme: entries
                 .remove("custom_theme")
@@ -73,6 +80,7 @@ impl UiDocument {
                 .remove("window_opacity")
                 .unwrap_or(default.window_opacity),
             runtime: entries,
+            extra: BTreeMap::new(),
         }
     }
 }
@@ -102,6 +110,7 @@ impl AppStorage {
                 }
             }
         };
+        let extra = document.extra.clone();
         let initial = document.entries();
         let entries = initial.clone();
         let (sender, receiver) = mpsc::channel();
@@ -109,7 +118,7 @@ impl AppStorage {
         let failed = failure.clone();
         let worker = thread::Builder::new()
             .name("lanpath-ui-settings".into())
-            .spawn(move || writer(root, entries, receiver, failed))?;
+            .spawn(move || writer(root, entries, extra, receiver, failed))?;
         Ok(Arc::new(Self {
             initial,
             sender,
@@ -159,6 +168,7 @@ impl Drop for AppStorage {
 fn writer(
     root: Arc<DataRoot>,
     mut entries: BTreeMap<String, String>,
+    extra: BTreeMap<String, serde_json::Value>,
     receiver: mpsc::Receiver<Write>,
     failure: Arc<Mutex<bool>>,
 ) {
@@ -174,7 +184,8 @@ fn writer(
                     }
                     StorageChange::Clear => entries.clear(),
                 }
-                let document = UiDocument::from_entries(entries.clone());
+                let mut document = UiDocument::from_entries(entries.clone());
+                document.extra.clone_from(&extra);
                 let _guard = root.business_guard();
                 let result = settings::persist_app_section(root.path(), "ui", &document);
                 if let Ok(mut failed) = failure.lock() {

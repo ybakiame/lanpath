@@ -66,16 +66,5 @@ pub fn palette(id: ThemeId, seed: CustomPalette, dark: bool) -> Vec<(&'static st
     }
 }
 
-/// 明暗两套颜色来自同一份语义角色表，平台只负责转换通道。
-pub fn color_pairs(
-    id: ThemeId,
-    seed: CustomPalette,
-) -> impl Iterator<Item = (&'static str, Color, Color)> {
-    palette(id, seed, false)
-        .into_iter()
-        .zip(palette(id, seed, true))
-        .map(|((key, light), (other, dark))| {
-            debug_assert_eq!(key, other);
-            (key, light, dark)
-        })
-}
+mod style;
+pub use style::{Style, resolve};

@@ -3,6 +3,7 @@
 //! 收起时彻底释放水平空间，应用图标与恢复入口常驻标题栏。
 
 use crate::{Page, app_state, ui};
+use lanpath_theme::Style as VisualStyle;
 use nsh_base::theme;
 use nsh_core::prelude::*;
 use ui::icon::{Icon, Tone, icon_sized};
@@ -187,7 +188,8 @@ fn expanded_sidebar(active: Signal<Page>, requested: Signal<Page>) -> AnyElement
             selection.set(bounds);
         }
     });
-    let reduced = ui::prefs::prefs().reduced;
+    let prefs = ui::prefs::prefs();
+    let reduced = prefs.reduced;
     view()
         .w(px(SIDEBAR_WIDTH))
         .flex_none()
@@ -208,7 +210,10 @@ fn expanded_sidebar(active: Signal<Page>, requested: Signal<Page>) -> AnyElement
                     .py_2()
                     .gap(px(2.0))
                     .child(when(
-                        move || !matches!(active.get(), Page::Appearance | Page::About),
+                        move || {
+                            prefs.style.get() != VisualStyle::Minimal
+                                && !matches!(active.get(), Page::Appearance | Page::About)
+                        },
                         move || {
                             view()
                                 .test_id("sidebar-selection")
@@ -280,7 +285,8 @@ fn nav_item(
     target: Page,
 ) -> AnyElement {
     let selected = move || active.get() == target;
-    let reduced = ui::prefs::prefs().reduced;
+    let prefs = ui::prefs::prefs();
+    let reduced = prefs.reduced;
     let icon_tone = move || {
         if selected() {
             Tone::Primary
@@ -289,6 +295,7 @@ fn nav_item(
         }
     };
     let item = nsh_base::button()
+        .relative()
         .selected(selected)
         .w_full()
         .min_h(px(34.0))
@@ -302,7 +309,10 @@ fn nav_item(
         .transition_colors()
         .duration(move || ui::motion::motion_duration(ui::motion::INSTANT_MS, reduced.get()))
         .bg(move || {
-            if selected() && matches!(target, Page::Appearance | Page::About) {
+            if selected()
+                && prefs.style.get() != VisualStyle::Minimal
+                && matches!(target, Page::Appearance | Page::About)
+            {
                 theme().sidebar_accent
             } else {
                 transparent_black().into()
@@ -327,6 +337,14 @@ fn nav_item(
         .active(|s| s.bg(move || theme().accent))
         .focus_visible(|s| s.outline(px(2.0)).outline_color(move || theme().ring))
         .on_press(move || requested.set(target))
+        .child(when(
+            move || selected() && prefs.style.get() == VisualStyle::Midnight,
+            || nav_mark().left(px(0.)).top(px(6.)).bottom(px(6.)).w(px(3.)),
+        ))
+        .child(when(
+            move || selected() && prefs.style.get() == VisualStyle::Minimal,
+            || nav_mark().left(px(40.)).bottom(px(2.)).w(px(22.)).h(px(2.)),
+        ))
         .child(
             when(selected, move || {
                 icon_sized(page_icon(target), icon_tone(), 16.0)
@@ -350,4 +368,13 @@ fn nav_item(
         })
         .child(item)
         .into_element()
+}
+
+fn nav_mark() -> View {
+    view()
+        .absolute()
+        .rounded_full()
+        .bg(move || theme().sidebar_primary)
+        .pointer_events(PointerEvents::None)
+        .accessibility_elements_hidden(true)
 }

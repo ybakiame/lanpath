@@ -5,7 +5,7 @@ use nsh_base::theme;
 use nsh_core::prelude::*;
 
 use crate::app_state::MobileState;
-use crate::theme::{AppLanguage, AppearanceMode, ThemeId, UiPrefs};
+use crate::theme::{AppLanguage, AppearanceMode, Style as VisualStyle, ThemeId};
 use crate::ui::{card, mobile_switch, primary_button, segment_chip, show_toast, text_field};
 
 pub fn settings_section(app: MobileState) -> impl IntoElement {
@@ -29,44 +29,71 @@ fn appearance_card(app: MobileState) -> impl IntoElement {
                 .text_color(move || theme().foreground),
         )
         .child(
-            text(|| t!("more.appearance.theme_label"))
-                .text_size(px(14.0))
+            text(|| t!("more.appearance.style_label"))
+                .text_size(px(14.))
                 .text_color(move || theme().muted_foreground),
         )
         .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .child(view().flex_1().child(segment_chip(
-                    "mobile-theme-lanpath",
-                    move || app.prefs.get().theme == ThemeId::Lanpath,
-                    || t!("more.appearance.theme_lanpath"),
-                    move || {
-                        let mut p: UiPrefs = app.prefs.get();
-                        p.theme = ThemeId::Lanpath;
-                        app.update_prefs(p);
-                    },
-                )))
-                .child(view().flex_1().child(segment_chip(
-                    "mobile-theme-ocean",
-                    move || app.prefs.get().theme == ThemeId::Ocean,
-                    || t!("more.appearance.theme_ocean"),
-                    move || {
-                        let mut p = app.prefs.get();
-                        p.theme = ThemeId::Ocean;
-                        app.update_prefs(p);
-                    },
-                )))
-                .child(view().flex_1().child(segment_chip(
-                    "mobile-theme-teal",
-                    move || app.prefs.get().theme == ThemeId::Teal,
-                    || t!("more.appearance.theme_teal"),
-                    move || {
-                        let mut p = app.prefs.get();
-                        p.theme = ThemeId::Teal;
-                        app.update_prefs(p);
-                    },
-                ))),
+            view().flex_row().flex_wrap().gap_2().children(
+                [
+                    (VisualStyle::Lanpath, "mobile-style-lanpath", "Lanpath"),
+                    (VisualStyle::Midnight, "mobile-style-midnight", "Midnight"),
+                    (VisualStyle::Minimal, "mobile-style-minimal", "Minimal"),
+                ]
+                .into_iter()
+                .map(|(style, id, label)| {
+                    segment_chip(
+                        id,
+                        move || app.prefs.get().style == style,
+                        move || label.to_owned(),
+                        move || {
+                            let mut prefs = app.prefs.get();
+                            prefs.style = style;
+                            app.update_prefs(prefs);
+                        },
+                    )
+                }),
+            ),
+        )
+        .child(
+            text(|| t!("more.appearance.theme_label"))
+                .text_size(px(14.))
+                .text_color(move || theme().muted_foreground),
+        )
+        .child(
+            view().flex_row().flex_wrap().gap_2().children(
+                [
+                    (None, "mobile-theme-auto", "more.appearance.theme_auto"),
+                    (
+                        Some(ThemeId::Lanpath),
+                        "mobile-theme-lanpath",
+                        "more.appearance.theme_lanpath",
+                    ),
+                    (
+                        Some(ThemeId::Ocean),
+                        "mobile-theme-ocean",
+                        "more.appearance.theme_ocean",
+                    ),
+                    (
+                        Some(ThemeId::Teal),
+                        "mobile-theme-teal",
+                        "more.appearance.theme_teal",
+                    ),
+                ]
+                .into_iter()
+                .map(|(choice, id, key)| {
+                    segment_chip(
+                        id,
+                        move || app.prefs.get().theme == choice,
+                        move || t!(key),
+                        move || {
+                            let mut prefs = app.prefs.get();
+                            prefs.theme = choice;
+                            app.update_prefs(prefs);
+                        },
+                    )
+                }),
+            ),
         )
         .child(
             text(|| t!("more.appearance.mode_label"))

@@ -10,7 +10,7 @@
 - **sing-box 配置切片**：按 `log` / `dns` / `route` / `outbounds` / `experimental` 分段管理，支持可视化表单与 JSON 源码双模式编辑、国内外推荐 DNS 一键添加/替换与延迟探测、地区出站分组预设与 `$nodes` 正则筛选展开。
 - **规则集与分组**：受管规则集清单与社区市场、条件 HTTP 更新、按引用本地注入；支持在「规则集」与「规则」页共用抽屉管理 `@分组`，并通过 Popover 弹窗按 Tab 检索与去重选择规则集或分组。
 - **规则、脚本与诊断**：支持域名/后缀/关键词/CIDR/进程/端口/`ruleset` 规则编辑与排序、本地 TypeScript 覆写编辑器、系统与上游 DNS/端口诊断及本地规则预估。
-- **外观、日志与备份**：OKLCH 配色体系（`lanpath` 默认品牌主题、`ocean`、`teal` 及 4 色板自定义 `ColorPicker`）、深浅色/跟随系统、Windows 11 Acrylic / Mica 窗口材质与透明度调节、内存与磁盘只读日志查看，以及 age 加密备份导出与事务恢复。
+- **外观、日志与备份**：桌面与移动端可选择 Lanpath、Midnight 或 Minimal 风格，配色可随风格变化或固定为 Lanpath、Ocean、Teal，桌面端另支持自定义四色配色、深浅色/跟随系统、Windows 11 Acrylic / Mica 窗口材质与透明度调节、内存与磁盘只读日志查看，以及 age 加密备份导出与事务恢复。
 
 桌面版使用与便携模式说明见 [桌面说明](apps/desktop/README.md)。
 

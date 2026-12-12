@@ -2,6 +2,7 @@
 //! Applying tokens, color scheme, window backdrop, opacity or locale preserves
 //! the component tree and business state.
 
+use lanpath_theme::Style as VisualStyle;
 use nsh_base::theme;
 use nsh_core::desktop::Backdrop;
 use nsh_core::i18n::set_locale;
@@ -200,7 +201,8 @@ fn load_opacity() -> u8 {
 /// 全局外观偏好（`global` 单例）：读取处随切换更新。
 #[derive(Clone, Copy)]
 pub struct UiPrefs {
-    pub theme: Signal<ThemeId>,
+    pub style: Signal<VisualStyle>,
+    pub theme: Signal<Option<ThemeId>>,
     pub custom_palette: Signal<CustomPalette>,
     pub mode: Signal<Mode>,
     pub language: Signal<LanguagePref>,
@@ -217,9 +219,14 @@ impl Default for UiPrefs {
             .map(|raw| CustomPalette::deserialize(&raw))
             .unwrap_or_default();
         theme::set_custom_palette(saved_custom);
-        let theme = signal(ThemeId::from_id_name(
-            &Storage::get_item(THEME_KEY).unwrap_or_else(|| "lanpath".into()),
+        let style = signal(VisualStyle::from_id_name(
+            &Storage::get_item("style").unwrap_or_default(),
         ));
+        let theme = signal(
+            Storage::get_item(THEME_KEY)
+                .filter(|id| id != "auto")
+                .map(|id| ThemeId::from_id_name(&id)),
+        );
         let custom_palette = signal(saved_custom);
         let mode = signal(Mode::load());
         let language = signal(LanguagePref::from_storage(Storage::get_item(LANGUAGE_KEY)));
@@ -229,6 +236,7 @@ impl Default for UiPrefs {
         let reduced =
             computed(move || reduce_motion() || matches!(motion.get(), MotionPref::Reduce));
         Self {
+            style,
             theme,
             custom_palette,
             mode,
@@ -298,13 +306,19 @@ pub fn chrome_bg() -> AdaptiveColor {
 impl UiPrefs {
     /// 应用主题并持久化：先确认写入成功，再更新信号与运行时。
     pub fn apply_theme(&self, id: ThemeId) -> Result<(), StorageFull> {
-        Storage::set_item(THEME_KEY, id.id_name())?;
-        self.theme.set(id);
-        if id == ThemeId::Custom {
-            theme::apply_custom(self.custom_palette.get_untracked());
-        } else {
-            theme::apply(id);
-        }
+        self.apply_choice(Some(id))
+    }
+
+    pub fn apply_choice(&self, choice: Option<ThemeId>) -> Result<(), StorageFull> {
+        Storage::set_item(THEME_KEY, choice.map_or("auto", ThemeId::id_name))?;
+        self.theme.set(choice);
+        self.restore_applied_theme();
+        Ok(())
+    }
+    pub fn apply_style(&self, style: VisualStyle) -> Result<(), StorageFull> {
+        Storage::set_item("style", style.id_name())?;
+        self.style.set(style);
+        self.restore_applied_theme();
         Ok(())
     }
 
@@ -318,7 +332,7 @@ impl UiPrefs {
         Storage::set_item(CUSTOM_THEME_KEY, seed.serialize())?;
         Storage::set_item(THEME_KEY, ThemeId::Custom.id_name())?;
         self.custom_palette.set(seed);
-        self.theme.set(ThemeId::Custom);
+        self.theme.set(Some(ThemeId::Custom));
         theme::apply_custom(seed);
         Ok(())
     }
@@ -327,12 +341,11 @@ impl UiPrefs {
     pub fn restore_applied_theme(&self) {
         let saved_seed = self.custom_palette.get_untracked();
         theme::set_custom_palette(saved_seed);
-        let active = self.theme.get_untracked();
-        if active == ThemeId::Custom {
-            theme::apply_custom(saved_seed);
-        } else {
-            theme::apply(active);
-        }
+        theme::apply_choice(
+            self.style.get_untracked(),
+            self.theme.get_untracked(),
+            saved_seed,
+        );
     }
 
     /// 应用外观模式并持久化（失败不改信号/运行时）。

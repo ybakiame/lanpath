@@ -190,7 +190,9 @@ core.proxy.restart_unavailable: A core command is in progress; the system proxy 
 
 appearance.title: Appearance
 appearance.subtitle: Theme, appearance mode, language and motion · changes apply immediately and are saved
-appearance.section.theme: Theme
+appearance.section.style: Visual style
+appearance.follow_style: Follow style
+appearance.section.theme: Color palette
 appearance.section.mode: Appearance Mode
 appearance.section.language: Language
 appearance.section.motion: Motion

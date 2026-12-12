@@ -37,8 +37,9 @@ fn navigating_between_the_two_sidebar_pages() {
     assert!(!app.screen().shows("开始之前"));
     assert!(app.screen().matches("id:appearance-light").unwrap());
     // 新数据根默认 Lanpath；已有已保存主题继续保留。
+    assert!(app.screen().matches("id:theme-auto").unwrap());
     assert!(
-        app.screen()
+        !app.screen()
             .matches("id:theme-lanpath >> id:theme-checkmark")
             .unwrap()
     );
@@ -159,7 +160,8 @@ fn theme_cards_expose_selected_state_and_names() {
     common::navigate(&mut app, "role:button[外观]");
     let teal = "role:button[主题：teal]";
     let lanpath = "role:button[主题：lanpath]";
-    assert!(app.screen().selected(lanpath).unwrap());
+    assert!(app.screen().selected("role:button[随风格]").unwrap());
+    assert!(!app.screen().selected(lanpath).unwrap());
     assert!(!app.screen().selected(teal).unwrap());
     app.press("id:theme-teal >> text:teal").unwrap();
     assert!(app.screen().selected(teal).unwrap());
@@ -198,7 +200,7 @@ fn theme_hover_preview_is_transient_and_cleans_up_on_leave() {
     assert_eq!(storage.get("theme"), Some("ocean".to_owned()));
     common::navigate(&mut app, "role:button[外观]");
     assert!(app.screen().selected("role:button[主题：ocean]").unwrap());
-    assert!(!app.screen().selected("role:button[主题：lanpath]").unwrap());
+    assert!(!app.screen().selected("role:button[随风格]").unwrap());
 }
 
 /// 自定义 OKLCH 4 色板：支持从预设导入、弹出原生 ColorPicker Popover 并持久化保存。
@@ -243,7 +245,7 @@ fn appearance_save_failure_keeps_previous_values_and_reports() {
 
     app.press("id:theme-ocean >> text:ocean").unwrap();
     assert_eq!(storage.get("theme"), None);
-    assert!(app.screen().selected("role:button[主题：lanpath]").unwrap());
+    assert!(app.screen().selected("role:button[随风格]").unwrap());
     assert!(texts(&app).contains(&failure));
 
     app.press("id:appearance-dark >> text:深色").unwrap();
@@ -397,4 +399,25 @@ fn set_color_scheme(app: &mut nsh_testing::Headless, scheme: &str) {
         },
     )
     .unwrap();
+}
+
+#[test]
+fn style_switch_keeps_explicit_palette_until_follow_style_is_selected() {
+    let (_dir, mut entries) = data_root();
+    entries.insert("theme".to_owned(), "ocean".to_owned());
+    let (mut app, storage) = start_app(entries);
+    app.wait_for("开始之前").unwrap();
+    common::navigate(&mut app, "role:button[外观]");
+    app.press("id:style-midnight").unwrap();
+    assert_eq!(storage.get("style").as_deref(), Some("midnight"));
+    assert_eq!(storage.get("theme").as_deref(), Some("ocean"));
+    assert!(
+        app.screen()
+            .matches("id:theme-ocean >> id:theme-checkmark")
+            .unwrap()
+    );
+    app.press("id:theme-auto").unwrap();
+    app.press("id:style-minimal").unwrap();
+    assert_eq!(storage.get("theme").as_deref(), Some("auto"));
+    assert_eq!(storage.get("style").as_deref(), Some("minimal"));
 }

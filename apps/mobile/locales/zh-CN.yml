@@ -493,6 +493,8 @@ more:
       invalid_prefix: "代理前缀需以 http:// 或 https:// 开头，或留空"
   appearance:
     title: "外观与语言"
+    style_label: "视觉风格"
+    theme_auto: "随风格"
     theme_label: "主题配色（OKLCH）"
     theme_lanpath: "岚径 · Lanpath"
     theme_ocean: "晴海 · Ocean"

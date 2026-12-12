@@ -320,9 +320,9 @@ fn oklch_roundtrip_and_contrast_vectors_are_accurate() {
 #[test]
 fn radius_tokens_and_modal_scrim_follow_design_scale() {
     let tokens = theme_tokens(ThemeId::Ocean);
-    assert_eq!(tokens.number("radius"), Some(6.0));
-    assert_eq!(tokens.number("radius-sm"), Some(4.0));
-    assert_eq!(tokens.number("radius-lg"), Some(8.0));
+    assert_eq!(tokens.number("radius"), Some(12.0));
+    assert_eq!(tokens.number("radius-sm"), Some(8.0));
+    assert_eq!(tokens.number("radius-lg"), Some(16.0));
     for id in ThemeId::ALL {
         for dark in [false, true] {
             assert!((color_of(id, "modal-scrim", dark).a - 0.45).abs() < 0.001);

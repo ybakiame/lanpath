@@ -41,7 +41,16 @@ pub fn appearance_page() -> impl IntoElement {
                     .p_5()
                     .flex_col()
                     .gap_3()
+                    .child(style_selector(theme_error))
                     .child(layout::section_title(|| t!("appearance.section.theme")))
+                    .child(
+                        button::button(button::ButtonVariant::Outline)
+                            .test_id("theme-auto")
+                            .accessible_name(|| SharedString::from(t!("appearance.follow_style")))
+                            .label(|| t!("appearance.follow_style"))
+                            .selected(move || prefs.theme.get().is_none())
+                            .on_press(move || finish_apply(prefs.apply_choice(None), theme_error)),
+                    )
                     .child(
                         view()
                             .grid()
@@ -65,7 +74,7 @@ pub fn appearance_page() -> impl IntoElement {
                                 let card = button::button(button::ButtonVariant::Preview)
                                     .size(button::ButtonSize::Content)
                                     .full_width()
-                                    .selected(move || prefs.theme.get() == theme_id)
+                                    .selected(move || prefs.theme.get() == Some(theme_id))
                                     .accessible_name(move || {
                                         SharedString::from(t!(
                                             "appearance.theme.a11y",
@@ -83,7 +92,7 @@ pub fn appearance_page() -> impl IntoElement {
                                     })
                                     .prefix(move || {
                                         theme_preview::theme_preview(theme_id, move || {
-                                            prefs.theme.get() == theme_id
+                                            prefs.theme.get() == Some(theme_id)
                                         })
                                     });
                                 view()
@@ -379,6 +388,38 @@ fn motion_section() -> AnyElement {
                     .text_size(px(12.0))
                     .text_color(move || theme().destructive)
             },
+        ))
+        .into_element()
+}
+
+fn style_selector(error: Signal<Option<String>>) -> AnyElement {
+    use lanpath_theme::Style as VisualStyle;
+    let prefs = prefs::prefs();
+    let styles = [
+        (VisualStyle::Lanpath, "style-lanpath", "Lanpath"),
+        (VisualStyle::Midnight, "style-midnight", "Midnight"),
+        (VisualStyle::Minimal, "style-minimal", "Minimal"),
+    ];
+    view()
+        .flex_col()
+        .gap_2()
+        .child(layout::section_title(|| t!("appearance.section.style")))
+        .child(select::radio_group(
+            || t!("appearance.section.style"),
+            select::segmented_group(
+                "style-group",
+                styles
+                    .into_iter()
+                    .map(|(style, id, name)| {
+                        select::segmented_radio(
+                            move || prefs.style.get() == style,
+                            move || name.to_owned(),
+                            id,
+                            move || finish_apply(prefs.apply_style(style), error),
+                        )
+                    })
+                    .collect(),
+            ),
         ))
         .into_element()
 }

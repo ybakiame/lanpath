@@ -352,6 +352,17 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
 
     app.press("id:mobile-more-tab-appearance").unwrap();
     assert!(!app.screen().matches("id:mobile-about-card").unwrap());
+    app.press("id:mobile-theme-ocean").unwrap();
+    app.press("id:mobile-style-midnight").unwrap();
+    let saved = || {
+        lanpath_client::settings::load_app_section::<serde_json::Value>(_dir.path(), "ui")
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(saved()["style"], "midnight");
+    assert_eq!(saved()["theme"], "ocean");
+    app.press("id:mobile-theme-auto").unwrap();
+    assert_eq!(saved()["theme"], "auto");
     app.press("id:mobile-lang-en").unwrap();
     app.wait_for_within("Appearance & Language", Duration::from_secs(5))
         .unwrap();

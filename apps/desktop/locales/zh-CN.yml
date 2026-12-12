@@ -190,7 +190,9 @@ core.proxy.restart_unavailable: 当前有核心命令在途；系统代理偏好
 
 appearance.title: 外观
 appearance.subtitle: 主题、外观模式、界面语言与动效 · 选择立即生效并保存
-appearance.section.theme: 主题
+appearance.section.style: 视觉风格
+appearance.follow_style: 随风格
+appearance.section.theme: 配色方案
 appearance.section.mode: 外观模式
 appearance.section.language: 界面语言
 appearance.section.motion: 动效
