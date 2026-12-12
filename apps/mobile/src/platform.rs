@@ -45,6 +45,10 @@ pub trait MobilePlatform: Send + Sync {
 
     /// 读取当前 VPN 服务真实状态与 libbox 版本。
     fn vpn_status(&self) -> VpnStatus;
+    /// None means the local rule set could not be evaluated.
+    fn match_rule_set(&self, _data: &[u8], _binary: bool, _target: &str) -> Option<bool> {
+        None
+    }
 
     /// 准备并启动 VPN：未授权时触发一次性系统 VPN 授权对话框，不循环弹窗。
     fn request_vpn_start(

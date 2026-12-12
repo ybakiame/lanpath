@@ -59,6 +59,13 @@ class LanpathBridge(activity: MainActivity) {
 
   fun lastVpnError(): String? = VpnController.status().lastError
 
+  fun matchRuleSet(data: ByteArray, binary: Boolean, target: String): Int =
+    try {
+      if (com.ybakiame.lanpath.core.matcher.Matcher.matchRuleSet(data, binary, target)) 1 else 0
+    } catch (_: Exception) {
+      -1
+    }
+
   fun coreVersion(): String = runCatching { VpnController.coreVersion() }.getOrDefault("unknown")
 
   fun isNotificationGranted(): Boolean {

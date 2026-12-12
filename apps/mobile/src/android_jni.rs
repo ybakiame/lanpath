@@ -73,6 +73,34 @@ impl MobilePlatform for AndroidBridge {
         self.data_dir.clone()
     }
 
+    fn match_rule_set(&self, data: &[u8], binary: bool, target: &str) -> Option<bool> {
+        self.with_env(|env, bridge| {
+            let result = env.with_local_frame(4, |env| -> jni::errors::Result<i32> {
+                let bytes = env.byte_array_from_slice(data)?;
+                let name = env.new_string(target)?;
+                env.call_method(
+                    bridge,
+                    "matchRuleSet",
+                    "([BZLjava/lang/String;)I",
+                    &[
+                        JValue::Object(&bytes),
+                        JValue::Bool(binary.into()),
+                        JValue::Object(&name),
+                    ],
+                )?
+                .i()
+            });
+            let _ = Self::take_java_exception(env);
+            Ok(match result {
+                Ok(1) => Some(true),
+                Ok(0) => Some(false),
+                _ => None,
+            })
+        })
+        .ok()
+        .flatten()
+    }
+
     fn vpn_status(&self) -> VpnStatus {
         self.with_env(|env, bridge| {
             let running = env
