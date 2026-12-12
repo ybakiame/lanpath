@@ -292,7 +292,9 @@ fn build_singbox_rule_entry(rule: &LocalRule) -> Value {
 }
 
 pub mod builtins;
+pub mod dns;
 pub mod syntax;
+pub mod trace;
 /// 共享旧模型使用字符串端口；核心要求单端口为数字、范围为 port_range。
 pub fn normalize_singbox_ports(config: &mut Value) {
     if let Some(rules) = config

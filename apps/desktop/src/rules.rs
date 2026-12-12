@@ -1,7 +1,7 @@
 //! 快速规则业务：将用户规则持久化在 `<data_root>/rules.toml`（与订阅/备份共用业务锁），
 //! 仅保存自定义规则列表，不包含最终覆写切片；合成时注入 sing-box 配置。
 pub(crate) mod builtins;
-pub(crate) mod dns;
+pub(crate) use lanpath_client::rules::dns;
 pub(crate) use lanpath_client::rules::{normalize_singbox_ports, syntax};
 mod trace;
 

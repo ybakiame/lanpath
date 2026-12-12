@@ -1,6 +1,6 @@
 //! 仅在合成和诊断时补齐默认 DNS。保留模式规则和用户手写的 DNS 策略。
 use super::builtins;
-use lanpath_client::{
+use crate::{
     rulesets::RuleSetEntry,
     singbox_overwrite::{SingboxSliceKind, default_slice_value},
 };
@@ -11,10 +11,26 @@ fn domain_field(field: &str) -> bool {
     matches!(field, "domain" | "domain_suffix" | "domain_keyword")
 }
 
-pub(crate) fn align(config: &mut Value, entries: &[RuleSetEntry]) -> LanpathResult<()> {
+pub fn align(config: &mut Value, entries: &[RuleSetEntry]) -> LanpathResult<()> {
     if config["dns"] != default_slice_value(SingboxSliceKind::Dns)["dns"] {
         return Ok(());
     }
+    append_domain_rules(config, entries)
+}
+
+/// Call after Android has installed its resolvers, mode rules and optional FakeIP.
+pub fn align_mobile(
+    config: &mut Value,
+    entries: &[RuleSetEntry],
+    mode: crate::config_slices::DnsMode,
+) -> LanpathResult<()> {
+    if mode == crate::config_slices::DnsMode::Takeover {
+        return Ok(());
+    }
+    append_domain_rules(config, entries)
+}
+
+fn append_domain_rules(config: &mut Value, entries: &[RuleSetEntry]) -> LanpathResult<()> {
     let mut additions = Vec::new();
     for row in config["route"]["rules"].as_array().into_iter().flatten() {
         let Some(fields) = row.as_object() else {
@@ -63,7 +79,24 @@ pub(crate) fn align(config: &mut Value, entries: &[RuleSetEntry]) -> LanpathResu
         }
     }
     if let Some(rules) = config["dns"]["rules"].as_array_mut() {
-        rules.extend(additions);
+        if let Some(at) = rules.iter().position(|r| r["server"] == "fakeip") {
+            // An earlier proxy exception must still use FakeIP for non-CN A queries.
+            let mut ordered = Vec::new();
+            for rule in additions {
+                if rule["server"] == "proxy" {
+                    let mut condition = rule.clone();
+                    if let Some(map) = condition.as_object_mut() {
+                        map.remove("action");
+                        map.remove("server");
+                    }
+                    ordered.push(json!({"type":"logical","mode":"and","rules":[condition,{"rule_set":rules[at]["rule_set"],"query_type":["A"]}],"action":"route","server":"fakeip"}));
+                }
+                ordered.push(rule);
+            }
+            rules.splice(at..at, ordered);
+        } else {
+            rules.extend(additions);
+        }
     }
     Ok(())
 }
