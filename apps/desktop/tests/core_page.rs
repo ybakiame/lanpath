@@ -109,17 +109,21 @@ fn navigating_to_the_core_page_shows_scope_notes_and_empty_states() {
             "missing {expected}: {seen:?}"
         );
     }
-    // 核心启停统一收敛至概览页，核心页运行卡片仅作只读状态展示（先核验核心页，再回概览核验代理卡片）。
+    // 核心启停统一收敛至概览页，核心页运行卡片仅作只读状态展示，代理偏好由全局底栏管理。
     assert!(!seen.contains(&"校验并启动"), "{seen:?}");
     assert!(!seen.contains(&"停止"), "{seen:?}");
     assert!(!app.screen().matches("id:core-start").unwrap());
     assert!(!app.screen().matches("id:core-stop").unwrap());
-    assert!(!app.screen().matches("id:proxy-toggle").unwrap());
+    app.wait_for("id:app-status-panel >> id:proxy-toggle")
+        .unwrap();
+    assert!(!app.screen().matches("id:status-proxy-panel").unwrap());
+    app.press("id:status-proxy-details").unwrap();
+    app.wait_for("id:status-proxy-panel").unwrap();
     common::navigate(&mut app, "概览");
-    app.wait_for("id:proxy-toggle").unwrap();
+    app.wait_for("id:status-proxy-panel").unwrap();
     #[cfg(not(windows))]
     {
-        // 非 Windows：概览页系统代理卡片如实显示不支持；恢复操作隐藏，但开关可见
+        // 非 Windows：底栏详情如实显示不支持；恢复操作隐藏，但开关可见
         // （只保存偏好，本机不接管），确认框流程可交互。
         let overview_seen = texts(&app);
         assert!(
@@ -143,7 +147,7 @@ fn navigating_to_the_core_page_shows_scope_notes_and_empty_states() {
     }
     #[cfg(windows)]
     {
-        // Windows：概览页提供接管开关与显式恢复（真实 WinINet 验收由主代理）。
+        // Windows：底栏提供接管开关与显式恢复（真实 WinINet 验收由主代理）。
         let overview_seen = texts(&app);
         assert!(
             overview_seen
@@ -591,7 +595,7 @@ fn unexpected_exit_is_detected_by_the_status_poll() {
         .unwrap();
 }
 
-/// 启用系统代理前的一次性确认框（在概览页）：取消不写配置、不授权，开关保持关闭。
+/// 启用系统代理前的一次性确认框（全局底栏）：取消不写配置、不授权，开关保持关闭。
 #[test]
 fn cancelling_proxy_enable_confirmation_writes_nothing() {
     let (_dir, entries) = data_root();

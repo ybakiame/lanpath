@@ -1,7 +1,6 @@
-//! 循径概览：配置依赖、运行会话、代理归属分别呈现，共用唯一 AppState。
+//! 循径概览：展示配置依赖与运行会话，共用唯一 AppState。
 mod alerts;
 mod analytics;
-mod proxy;
 mod runtime;
 mod setup;
 mod shortcuts;
@@ -22,10 +21,6 @@ pub(crate) fn overview_page(page: Signal<Page>) -> AnyElement {
     let configured_state = state.clone();
     let unconfigured = state.clone();
     let hero = state.clone();
-    let dialog_state = state.clone();
-    let setup_proxy_state = state.clone();
-    let proxy_confirm = signal(false);
-    let proxy_error = signal(None::<String>);
     view()
         .flex_1()
         .flex_col()
@@ -55,7 +50,7 @@ pub(crate) fn overview_page(page: Signal<Page>) -> AnyElement {
                                 || configured_state.status.get().running
                                 || configured_state.command.get().busy
                         },
-                        move || workspace(hero.clone(), page, proxy_confirm, proxy_error),
+                        move || workspace(hero.clone(), page),
                     ))
                     .child(when(
                         move || {
@@ -63,26 +58,10 @@ pub(crate) fn overview_page(page: Signal<Page>) -> AnyElement {
                                 && !unconfigured.status.get().running
                                 && !unconfigured.command.get().busy
                         },
-                        move || {
-                            view()
-                                .flex_col()
-                                .gap_5()
-                                .child(setup::setup_steps(state.clone(), page))
-                                .child(proxy::proxy_section(
-                                    setup_proxy_state.clone(),
-                                    proxy_confirm,
-                                    proxy_error,
-                                    false,
-                                ))
-                        },
+                        move || setup::setup_steps(state.clone(), page),
                     )),
             ),
         )
-        .child(proxy::proxy_confirm_dialog(
-            dialog_state,
-            proxy_confirm,
-            proxy_error,
-        ))
         .into_element()
 }
 
@@ -132,12 +111,7 @@ fn configured(state: &AppState) -> bool {
         && state.active_core.get().is_some()
 }
 
-fn workspace(
-    state: AppState,
-    page: Signal<Page>,
-    proxy_confirm: Signal<bool>,
-    proxy_error: Signal<Option<String>>,
-) -> AnyElement {
+fn workspace(state: AppState, page: Signal<Page>) -> AnyElement {
     let runtime = state.clone();
     let status = state.status;
     view()
@@ -155,13 +129,7 @@ fn workspace(
                         .flex_col()
                         .gap_5()
                         .child(runtime::header(runtime))
-                        .child(configuration_path(state.clone(), page))
-                        .child(proxy::proxy_section(
-                            state.clone(),
-                            proxy_confirm,
-                            proxy_error,
-                            true,
-                        )),
+                        .child(configuration_path(state.clone(), page)),
                 )
                 .child(session_facts(state.clone())),
         )

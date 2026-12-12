@@ -115,3 +115,33 @@ fn toast_floats_bottom_right_without_shifting_workspace_layout() {
         "Toast 应停靠在右下角浮层区域，实际 bounds={overlay:?}"
     );
 }
+
+#[test]
+fn proxy_controls_stay_in_the_footer_at_minimum_size() {
+    let (_dir, entries) = common::data_root();
+    let mut app = common::start_app_desktop(entries).0;
+    common::wait_ready(&mut app);
+    app.set_viewport(nsh_core::Size::new(
+        nsh_core::Points(960.0),
+        nsh_core::Points(640.0),
+    ))
+    .unwrap();
+    for scale in [1.0, 1.5] {
+        app.set_environment("footer scale", |env| env.font_scale = scale)
+            .unwrap();
+        let nodes = app.screen().layout_nodes();
+        let footer = by_id(&nodes, "app-status-panel").bounds;
+        let switch = by_id(&nodes, "proxy-toggle").bounds;
+        assert!((footer.origin.y.0 + footer.size.height.0 - 640.0).abs() < 1.0);
+        assert!(footer.size.height.0 <= 56.0, "{footer:?}");
+        assert!(
+            switch.origin.y.0 >= footer.origin.y.0
+                && switch.origin.x.0 + switch.size.width.0 <= 960.0,
+            "{switch:?}"
+        );
+        app.press("id:status-proxy-details").unwrap();
+        app.wait_for("id:status-proxy-panel").unwrap();
+        app.press("id:status-proxy-details").unwrap();
+        assert!(!app.screen().matches("id:status-proxy-panel").unwrap());
+    }
+}

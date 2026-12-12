@@ -2,6 +2,8 @@
 //! 侧栏收缩按钮位于右侧标题栏（参考官方 NSH Gallery），侧栏展开时简洁呈现分组与导航项，
 //! 收起时彻底释放水平空间，应用图标与恢复入口常驻标题栏。
 
+mod proxy;
+
 use crate::{Page, app_state, ui};
 use lanpath_theme::Style as VisualStyle;
 use nsh_base::theme;
@@ -10,7 +12,7 @@ use ui::icon::{Icon, Tone, icon_sized};
 
 pub(crate) const SIDEBAR_WIDTH: f32 = 216.0;
 
-/// 全局状态栏：左侧实时运行指示点与状态，右侧生效订阅与所选核心。
+/// 全局状态栏：左侧实时运行指示点与状态，右侧生效订阅、核心与系统代理控制。
 pub(crate) fn global_status_bar() -> impl IntoElement {
     let state = app_state::current();
     let status = state.status;
@@ -21,7 +23,8 @@ pub(crate) fn global_status_bar() -> impl IntoElement {
     let core_error = state.core_error;
     let dot_status = status;
     let dot_command = command;
-    ui::feedback::status_bar(
+    proxy::footer(
+        state,
         view()
             .flex_1()
             .min_w(px(0.0))
@@ -84,7 +87,7 @@ pub(crate) fn global_status_bar() -> impl IntoElement {
             t!("status.summary", subscription = subscription, core = core)
         })
         .text_color(move || theme().muted_foreground)
-        .max_w(move || px(window().width.0 * 0.5))
+        .max_w(move || px(window().width.0 * 0.28))
         .truncate(),
     )
 }

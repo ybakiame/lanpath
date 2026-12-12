@@ -44,8 +44,6 @@ overview.steps.start: 校验并启动
 overview.steps.done: 已完成
 overview.steps.go_subscriptions: 去订阅页
 overview.steps.go_core: 去核心页
-overview.proxy.confirm_at_core: 系统代理接管的一次性确认请在核心页完成
-overview.proxy.go_core: 前往核心页
 
 subscription.more: 更多
 subscription.refreshing: 正在刷新…
@@ -155,9 +153,10 @@ status.summary_error_short: " · 摘要读取失败"
 status.proxy_recovery_short: " · 系统代理需要恢复"
 
 overview.summary.problem_title: 读取当前状态时遇到问题
-overview.proxy.state: 系统代理偏好：%{preference} · 实际接管：%{ownership}
-overview.proxy.recovery_warning: 系统代理需要恢复；恢复只处理本应用持有的记录，不会覆盖未知外来代理。
-overview.proxy.recover: 恢复系统代理
+status.proxy.local_only: "仅偏好"
+status.proxy.unknown: "状态未知"
+status.proxy.state: 系统代理偏好：%{preference} · 实际接管：%{ownership}
+status.proxy.recovery_warning: 系统代理需要恢复；恢复只处理本应用持有的记录，不会覆盖未知外来代理。
 
 runtime.stage.read_settings: 读取已保存设置
 runtime.stage.validate_binary: 校验核心二进制
@@ -429,7 +428,7 @@ product.proxy.consent_title: "启用系统代理接管？"
 product.proxy.preference: "随核心启停设置系统代理"
 product.proxy.preference_hint: "启用前需确认一次性授权。运行中切换会先停止核心、恢复代理，再按新偏好启动。"
 product.proxy.consent_hint: "核心启动后，系统代理将指向本地代理端口。仅本次接管；停止核心或退出时按原值精确归还。若其他程序修改了代理，将保留其更改并提示处理。授权不保存，重启应用后需重新确认。"
-product.proxy.unsupported: "系统代理接管仅支持 Windows；下方开关只保存偏好（本机不接管），恢复操作不可用"
+product.proxy.unsupported: "系统代理接管仅支持 Windows；底栏开关只保存偏好（本机不接管），恢复操作不可用"
 product.backup.confirm_title: "恢复此备份？"
 product.backup.confirm_hint: "将停止核心（系统代理按原值精确恢复），把当前配置加密保存为回滚备份，然后准备恢复所选备份。准备完成后需重启应用；重启前订阅、覆写、请求设置与核心库存的修改均被拒绝。"
 product.backup.preview_hint: "预览绑定一次性授权，300 秒后过期；改密码或换文件需重新解密。确认后不可撤销，准备完成需重启应用。"

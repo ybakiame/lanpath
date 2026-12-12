@@ -44,8 +44,6 @@ overview.steps.start: Validate & Start
 overview.steps.done: Done
 overview.steps.go_subscriptions: Go to Subscriptions
 overview.steps.go_core: Go to Core
-overview.proxy.confirm_at_core: Complete the one-time system proxy confirmation on the Core page
-overview.proxy.go_core: Go to Core
 
 subscription.more: More
 subscription.refreshing: Refreshing…
@@ -155,9 +153,10 @@ status.summary_error_short: " · summary unavailable"
 status.proxy_recovery_short: " · system proxy recovery required"
 
 overview.summary.problem_title: Problem reading current state
-overview.proxy.state: "System proxy preference: %{preference} · actual takeover: %{ownership}"
-overview.proxy.recovery_warning: The system proxy needs recovery. Only records owned by this app are restored; unknown external proxies are left untouched.
-overview.proxy.recover: Restore system proxy
+status.proxy.local_only: "Preference only"
+status.proxy.unknown: "Unknown"
+status.proxy.state: "System proxy preference: %{preference} · actual takeover: %{ownership}"
+status.proxy.recovery_warning: The system proxy needs recovery. Only records owned by this app are restored; unknown external proxies are left untouched.
 
 runtime.stage.read_settings: reading saved settings
 runtime.stage.validate_binary: validating the core binary
