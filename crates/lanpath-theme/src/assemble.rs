@@ -1,41 +1,41 @@
 //! 语义色板装配器与跨主题固定状态色（OKLCH 对比度自检）。
 
-use nsh_core::Hsla;
+use crate::Color;
 
 use super::oklch::{
-    action_states, contrast, foreground_on, hsla_to_oklch, meet_contrast, oklch, rgb_hex,
+    action_states, color_to_oklch, contrast, foreground_on, meet_contrast, oklch, rgb_hex,
 };
 
 /// 一套完整语义色板所需的核心表面与品牌输入（由 `assemble_palette` 补全状态与校验对比度）。
 pub(super) struct PaletteSpec {
-    pub background: Hsla,
-    pub sidebar: Hsla,
-    pub card: Hsla,
-    pub popover: Hsla,
-    pub foreground: Hsla,
-    pub muted: Hsla,
-    pub muted_foreground: Hsla,
-    pub border: Hsla,
-    pub input: Hsla,
-    pub primary: Hsla,
-    pub primary_foreground: Option<Hsla>,
-    pub secondary: Hsla,
-    pub secondary_foreground: Hsla,
-    pub accent: Hsla,
-    pub accent_foreground: Hsla,
-    pub switch_thumb: Hsla,
-    pub charts: [Hsla; 5],
-    pub path_line: Hsla,
+    pub background: Color,
+    pub sidebar: Color,
+    pub card: Color,
+    pub popover: Color,
+    pub foreground: Color,
+    pub muted: Color,
+    pub muted_foreground: Color,
+    pub border: Color,
+    pub input: Color,
+    pub primary: Color,
+    pub primary_foreground: Option<Color>,
+    pub secondary: Color,
+    pub secondary_foreground: Color,
+    pub accent: Color,
+    pub accent_foreground: Color,
+    pub switch_thumb: Color,
+    pub charts: [Color; 5],
+    pub path_line: Color,
 }
 
 /// 跨主题固定的语义状态色（成功/警告/危险，基于 OKLCH 统一明度）。
 struct StatusColors {
-    destructive: Hsla,
-    warning: Hsla,
-    success: Hsla,
-    success_surface: Hsla,
-    warning_surface: Hsla,
-    danger_surface: Hsla,
+    destructive: Color,
+    warning: Color,
+    success: Color,
+    success_surface: Color,
+    warning_surface: Color,
+    danger_surface: Color,
 }
 
 fn status_colors(dark: bool) -> StatusColors {
@@ -60,8 +60,8 @@ fn status_colors(dark: bool) -> StatusColors {
     }
 }
 
-pub(super) fn charts_from(primary: Hsla, second: Hsla, third: Hsla, dark: bool) -> [Hsla; 5] {
-    let p = hsla_to_oklch(primary);
+pub(super) fn charts_from(primary: Color, second: Color, third: Color, dark: bool) -> [Color; 5] {
+    let p = color_to_oklch(primary);
     let l = if dark { 0.74 } else { 0.56 };
     let c = if dark { 0.13 } else { 0.14 };
     [
@@ -74,7 +74,7 @@ pub(super) fn charts_from(primary: Hsla, second: Hsla, third: Hsla, dark: bool) 
 }
 
 /// 将 `PaletteSpec` 装配为全部 60 个标准语义 token，并执行对比度自检修正。
-pub(super) fn assemble_palette(spec: PaletteSpec, dark: bool) -> Vec<(&'static str, Hsla)> {
+pub(super) fn assemble_palette(spec: PaletteSpec, dark: bool) -> Vec<(&'static str, Color)> {
     let surfaces = [spec.background, spec.card, spec.popover, spec.sidebar];
     let fg = meet_contrast(spec.foreground, &surfaces, 4.5, dark);
     let muted_fg = meet_contrast(spec.muted_foreground, &surfaces, 4.5, dark);

@@ -20,7 +20,7 @@ use super::prefs::{self, UiPrefs};
 use super::select::{popup_ending, popup_starting, popup_surface};
 use super::theme::{
     CustomPalette, ThemeId,
-    oklch::{hsla_to_hex, hsla_to_oklch},
+    oklch::{from_nsh, hsla_to_hex, hsla_to_oklch, to_nsh},
     preset_seed,
 };
 
@@ -78,19 +78,19 @@ impl ColorSlot {
 
     fn get(self, p: CustomPalette) -> Hsla {
         match self {
-            ColorSlot::Primary => p.primary,
-            ColorSlot::Accent => p.accent,
-            ColorSlot::Background => p.background,
-            ColorSlot::Foreground => p.foreground,
+            ColorSlot::Primary => to_nsh(p.primary),
+            ColorSlot::Accent => to_nsh(p.accent),
+            ColorSlot::Background => to_nsh(p.background),
+            ColorSlot::Foreground => to_nsh(p.foreground),
         }
     }
 
     fn set(self, mut p: CustomPalette, color: Hsla) -> CustomPalette {
         match self {
-            ColorSlot::Primary => p.primary = color,
-            ColorSlot::Accent => p.accent = color,
-            ColorSlot::Background => p.background = color,
-            ColorSlot::Foreground => p.foreground = color,
+            ColorSlot::Primary => p.primary = from_nsh(color),
+            ColorSlot::Accent => p.accent = from_nsh(color),
+            ColorSlot::Background => p.background = from_nsh(color),
+            ColorSlot::Foreground => p.foreground = from_nsh(color),
         }
         p
     }
@@ -114,7 +114,7 @@ pub fn custom_theme_card() -> AnyElement {
         .iter()
         .flat_map(|id| {
             let s = preset_seed(*id);
-            [s.primary, s.accent]
+            [to_nsh(s.primary), to_nsh(s.accent)]
         })
         .collect();
 
@@ -419,7 +419,7 @@ fn preset_import_row(draft: Signal<CustomPalette>, ui_prefs: UiPrefs) -> AnyElem
             let seed = preset_seed(preset);
             let dot_color = super::theme::theme_tokens(preset)
                 .color("primary")
-                .unwrap_or_else(|| AdaptiveColor::from(seed.primary));
+                .unwrap_or_else(|| AdaptiveColor::from(to_nsh(seed.primary)));
             button(ButtonVariant::Outline)
                 .size(ButtonSize::Sm)
                 .test_id(format!("custom-import-{}", preset.id_name()))

@@ -5,22 +5,22 @@
 //! - 深色模式继承同色相的克制深色表面；
 //! - 正文/次文/按钮/强调态均 ≥4.5:1，聚焦环与输入边界 ≥3:1。
 
-use nsh_core::Hsla;
+use crate::Color;
 
 use super::ThemeId;
 use super::assemble::{PaletteSpec, assemble_palette};
 use super::oklch::{
-    foreground_on, hsla_to_hex, hsla_to_oklch, meet_contrast, oklch, parse_hex, rgb_hex,
+    color_to_hex, color_to_oklch, foreground_on, meet_contrast, oklch, parse_hex, rgb_hex,
 };
 use super::presets::preset_seed;
 
 /// 4 个核心可调种子色（对应外观页自定义配色组件）。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CustomPalette {
-    pub primary: Hsla,
-    pub accent: Hsla,
-    pub background: Hsla,
-    pub foreground: Hsla,
+    pub primary: Color,
+    pub accent: Color,
+    pub background: Color,
+    pub foreground: Color,
 }
 
 impl Default for CustomPalette {
@@ -34,14 +34,14 @@ impl CustomPalette {
     pub fn serialize(self) -> String {
         format!(
             "{},{},{},{}",
-            hsla_to_hex(self.primary),
-            hsla_to_hex(self.accent),
-            hsla_to_hex(self.background),
-            hsla_to_hex(self.foreground),
+            color_to_hex(self.primary),
+            color_to_hex(self.accent),
+            color_to_hex(self.background),
+            color_to_hex(self.foreground),
         )
     }
 
-    /// 解析存储串；空或非法字段自动回退 Ocean 种子，永不 panic。
+    /// 解析存储串；空或非法字段自动回退 Lanpath 种子，永不 panic。
     pub fn deserialize(raw: &str) -> Self {
         let fallback = Self::default();
         let parts: Vec<&str> = raw.split(',').map(str::trim).collect();
@@ -58,11 +58,11 @@ impl CustomPalette {
 }
 
 /// 从 4 色种子在 OKLCH 空间派生完整的浅/深色 60 token 调色板。
-pub(super) fn derive_custom_palette(seed: CustomPalette, dark: bool) -> Vec<(&'static str, Hsla)> {
-    let p = hsla_to_oklch(seed.primary);
-    let a = hsla_to_oklch(seed.accent);
-    let bg_ok = hsla_to_oklch(seed.background);
-    let fg_ok = hsla_to_oklch(seed.foreground);
+pub(super) fn derive_custom_palette(seed: CustomPalette, dark: bool) -> Vec<(&'static str, Color)> {
+    let p = color_to_oklch(seed.primary);
+    let a = color_to_oklch(seed.accent);
+    let bg_ok = color_to_oklch(seed.background);
+    let fg_ok = color_to_oklch(seed.foreground);
 
     // 若用户背景几乎无彩度，回退主色相给表面保留轻微呼吸感。
     let surface_h = if bg_ok.c > 0.008 { bg_ok.h } else { p.h };

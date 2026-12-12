@@ -1,5 +1,6 @@
 use super::oklch::{contrast, hsla_to_oklch, luminance, oklch as from_oklch, rgb_hex};
 use super::*;
+use nsh_core::Hsla;
 
 /// 每组必须完整定义的语义 token（浅色/深色同名同序）。
 const REQUIRED: &[&str] = &[
@@ -104,7 +105,7 @@ fn assert_contrast(id: ThemeId, dark: bool, foreground: &str, background: &str, 
 }
 
 #[test]
-fn four_themes_with_complete_pairs_and_ocean_default() {
+fn four_themes_with_complete_pairs_and_lanpath_default() {
     assert_eq!(ThemeId::PRESETS.len(), 3);
     assert_eq!(ThemeId::ALL.len(), 4);
     let mut names: Vec<&str> = ThemeId::ALL.iter().map(|id| id.id_name()).collect();
@@ -114,11 +115,11 @@ fn four_themes_with_complete_pairs_and_ocean_default() {
     let mut required = REQUIRED.to_vec();
     required.sort_unstable();
     for id in ThemeId::ALL {
-        let mut light: Vec<&str> = palette(id, false)
+        let mut light: Vec<&str> = lanpath_theme::palette(id, Default::default(), false)
             .into_iter()
             .map(|(name, _)| name)
             .collect();
-        let mut dark: Vec<&str> = palette(id, true)
+        let mut dark: Vec<&str> = lanpath_theme::palette(id, Default::default(), true)
             .into_iter()
             .map(|(name, _)| name)
             .collect();
@@ -255,17 +256,17 @@ fn custom_oklch_derivation_enforces_wcag_even_on_extreme_inputs() {
     let extreme_seeds = [
         // 极端亮荧光黄 + 极浅文字 + 暗底输入
         CustomPalette {
-            primary: rgb_hex(0xfef08a),
-            accent: rgb_hex(0xfffbeb),
-            background: rgb_hex(0x111111),
-            foreground: rgb_hex(0xfafafa),
+            primary: lanpath_theme::oklch::rgb_hex(0xfef08a),
+            accent: lanpath_theme::oklch::rgb_hex(0xfffbeb),
+            background: lanpath_theme::oklch::rgb_hex(0x111111),
+            foreground: lanpath_theme::oklch::rgb_hex(0xfafafa),
         },
         // 极端深黑 + 高饱和洋红
         CustomPalette {
-            primary: rgb_hex(0x050505),
-            accent: rgb_hex(0xff00aa),
-            background: rgb_hex(0xffffff),
-            foreground: rgb_hex(0xcccccc),
+            primary: lanpath_theme::oklch::rgb_hex(0x050505),
+            accent: lanpath_theme::oklch::rgb_hex(0xff00aa),
+            background: lanpath_theme::oklch::rgb_hex(0xffffff),
+            foreground: lanpath_theme::oklch::rgb_hex(0xcccccc),
         },
         preset_seed(ThemeId::Teal),
         preset_seed(ThemeId::Lanpath),

@@ -155,218 +155,25 @@ pub fn apply_prefs(prefs: &UiPrefs) {
     set_locale(Some(locale));
 }
 
-fn hex(v: u32) -> Hsla {
-    nsh_core::color::rgb(v).into()
-}
-
-struct Spec {
-    bg: Hsla,
-    card: Hsla,
-    popover: Hsla,
-    fg: Hsla,
-    muted: Hsla,
-    muted_fg: Hsla,
-    border: Hsla,
-    input: Hsla,
-    primary: Hsla,
-    primary_fg: Hsla,
-    secondary: Hsla,
-    secondary_fg: Hsla,
-    accent: Hsla,
-    accent_fg: Hsla,
-    destructive: Hsla,
-    destructive_fg: Hsla,
-    success: Hsla,
-    success_fg: Hsla,
-    warning: Hsla,
-    warning_fg: Hsla,
-}
-
-fn spec(id: ThemeId, dark: bool) -> Spec {
-    let (destructive, destructive_fg, success, success_fg, warning, warning_fg) = if dark {
-        (
-            hex(0xe56b6f),
-            hex(0x1f0a0b),
-            hex(0x4ade80),
-            hex(0x062413),
-            hex(0xfbbf24),
-            hex(0x241905),
-        )
-    } else {
-        (
-            hex(0xc9353f),
-            hex(0xffffff),
-            hex(0x15803d),
-            hex(0xffffff),
-            hex(0xb45309),
-            hex(0xffffff),
-        )
-    };
-    match (id, dark) {
-        (ThemeId::Lanpath, false) => Spec {
-            bg: hex(0xf4f5fb),
-            card: hex(0xfffffe),
-            popover: hex(0xfffffe),
-            fg: hex(0x232946),
-            muted: hex(0xe9ecf7),
-            muted_fg: hex(0x4a5275),
-            border: hex(0xd0d5ea),
-            input: hex(0x6a73a0),
-            primary: hex(0x292d63),
-            primary_fg: hex(0xfffffe),
-            secondary: hex(0xe6e9f8),
-            secondary_fg: hex(0x232946),
-            accent: hex(0xdfe4fa),
-            accent_fg: hex(0x292d63),
-            destructive,
-            destructive_fg,
-            success,
-            success_fg,
-            warning,
-            warning_fg,
-        },
-        (ThemeId::Lanpath, true) => Spec {
-            bg: hex(0x10131d),
-            card: hex(0x1a1f2e),
-            popover: hex(0x22283c),
-            fg: hex(0xf6f7fc),
-            muted: hex(0x23293d),
-            muted_fg: hex(0xa8b2d6),
-            border: hex(0x343d5e),
-            input: hex(0x525e8c),
-            primary: hex(0xa8b4f4),
-            primary_fg: hex(0x12162b),
-            secondary: hex(0x252c44),
-            secondary_fg: hex(0xe4e8fc),
-            accent: hex(0x2e3656),
-            accent_fg: hex(0xdce2ff),
-            destructive,
-            destructive_fg,
-            success,
-            success_fg,
-            warning,
-            warning_fg,
-        },
-        (ThemeId::Ocean, false) => Spec {
-            bg: hex(0xf4f6f8),
-            card: hex(0xffffff),
-            popover: hex(0xffffff),
-            fg: hex(0x202936),
-            muted: hex(0xe9eef4),
-            muted_fg: hex(0x566579),
-            border: hex(0xd2dae3),
-            input: hex(0x7b899b),
-            primary: hex(0x245db5),
-            primary_fg: hex(0xffffff),
-            secondary: hex(0xe7eef8),
-            secondary_fg: hex(0x203a60),
-            accent: hex(0xe3edfc),
-            accent_fg: hex(0x204f91),
-            destructive,
-            destructive_fg,
-            success,
-            success_fg,
-            warning,
-            warning_fg,
-        },
-        (ThemeId::Ocean, true) => Spec {
-            bg: hex(0x0f141a),
-            card: hex(0x171e27),
-            popover: hex(0x1f2834),
-            fg: hex(0xeef3f9),
-            muted: hex(0x1f2833),
-            muted_fg: hex(0x9fb0c2),
-            border: hex(0x2f3c4c),
-            input: hex(0x566980),
-            primary: hex(0x9bc6ff),
-            primary_fg: hex(0x0e223d),
-            secondary: hex(0x212d3b),
-            secondary_fg: hex(0xdce8f8),
-            accent: hex(0x26384e),
-            accent_fg: hex(0xc3dcff),
-            destructive,
-            destructive_fg,
-            success,
-            success_fg,
-            warning,
-            warning_fg,
-        },
-        (ThemeId::Teal, false) => Spec {
-            bg: hex(0xf3f8f8),
-            card: hex(0xffffff),
-            popover: hex(0xffffff),
-            fg: hex(0x162b2b),
-            muted: hex(0xe5f0ef),
-            muted_fg: hex(0x456161),
-            border: hex(0xc7dedc),
-            input: hex(0x5a8582),
-            primary: hex(0x0f766e),
-            primary_fg: hex(0xffffff),
-            secondary: hex(0xe1f2f0),
-            secondary_fg: hex(0x124743),
-            accent: hex(0xd6f0ec),
-            accent_fg: hex(0x0b524c),
-            destructive,
-            destructive_fg,
-            success,
-            success_fg,
-            warning,
-            warning_fg,
-        },
-        (ThemeId::Teal, true) => Spec {
-            bg: hex(0x0f1315),
-            card: hex(0x181f22),
-            popover: hex(0x20292d),
-            fg: hex(0xedf5f4),
-            muted: hex(0x1f292c),
-            muted_fg: hex(0x99b3b1),
-            border: hex(0x2c3b3f),
-            input: hex(0x4b6a6b),
-            primary: hex(0x8fd5ca),
-            primary_fg: hex(0x0c2421),
-            secondary: hex(0x1f2d30),
-            secondary_fg: hex(0xd8f0ed),
-            accent: hex(0x21393a),
-            accent_fg: hex(0xb5ece3),
-            destructive,
-            destructive_fg,
-            success,
-            success_fg,
-            warning,
-            warning_fg,
-        },
-    }
+fn to_nsh(lanpath_theme::Color { r, g, b, a }: lanpath_theme::Color) -> Hsla {
+    nsh_core::Rgba { r, g, b, a }.into()
 }
 
 pub fn theme_tokens(id: ThemeId) -> Tokens {
-    let l = spec(id, false);
-    let d = spec(id, true);
     let mut tokens = nsh_base::Theme::default().into_tokens();
-    let mut put = |k: &str, light: Hsla, dark: Hsla| {
-        tokens.set_color(k, AdaptiveColor { light, dark });
+    let preset = match id {
+        ThemeId::Lanpath => lanpath_theme::ThemeId::Lanpath,
+        ThemeId::Ocean => lanpath_theme::ThemeId::Ocean,
+        ThemeId::Teal => lanpath_theme::ThemeId::Teal,
     };
-    put("background", l.bg, d.bg);
-    put("card", l.card, d.card);
-    put("card-foreground", l.fg, d.fg);
-    put("popover", l.popover, d.popover);
-    put("popover-foreground", l.fg, d.fg);
-    put("foreground", l.fg, d.fg);
-    put("muted", l.muted, d.muted);
-    put("muted-foreground", l.muted_fg, d.muted_fg);
-    put("border", l.border, d.border);
-    put("input", l.input, d.input);
-    put("ring", l.primary, d.primary);
-    put("primary", l.primary, d.primary);
-    put("primary-foreground", l.primary_fg, d.primary_fg);
-    put("secondary", l.secondary, d.secondary);
-    put("secondary-foreground", l.secondary_fg, d.secondary_fg);
-    put("accent", l.accent, d.accent);
-    put("accent-foreground", l.accent_fg, d.accent_fg);
-    put("destructive", l.destructive, d.destructive);
-    put("destructive-foreground", l.destructive_fg, d.destructive_fg);
-    put("success", l.success, d.success);
-    put("success-foreground", l.success_fg, d.success_fg);
-    put("warning", l.warning, d.warning);
-    put("warning-foreground", l.warning_fg, d.warning_fg);
+    for (name, light, dark) in lanpath_theme::color_pairs(preset, Default::default()) {
+        tokens.set_color(
+            name,
+            AdaptiveColor {
+                light: to_nsh(light),
+                dark: to_nsh(dark),
+            },
+        );
+    }
     tokens
 }

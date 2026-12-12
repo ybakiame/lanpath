@@ -3183,6 +3183,7 @@ dependencies = [
  "lanpath-client",
  "lanpath-common",
  "lanpath-engine",
+ "lanpath-theme",
  "nsh-base",
  "nsh-core",
  "nsh-engine",
@@ -3339,6 +3340,10 @@ dependencies = [
  "tokio",
  "tracing",
 ]
+
+[[package]]
+name = "lanpath-theme"
+version = "0.2.1-rc.3"
 
 [[package]]
 name = "lazy_static"
