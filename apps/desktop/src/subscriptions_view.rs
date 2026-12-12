@@ -295,17 +295,7 @@ pub(super) fn subscription_page() -> impl IntoElement {
             crate::navigation::LeaveState::Clean
         }
     });
-    view()
-        .flex_1()
-        .flex_col()
-        .gap_4()
-        .child(
-            text(|| t!("subscription.subtitle"))
-                .text_size(px(12.0))
-                .text_color(move || nsh_base::theme().muted_foreground),
-        )
-        .child(add_form::add_subscription_form(state.clone()))
-        .child(rows::subscription_list(state))
+    rows::subscription_list(state)
 }
 
 /// 观察同根共享的刷新活动：旧页面发出的刷新在离页后完成时，新页面仍会

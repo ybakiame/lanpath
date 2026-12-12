@@ -60,7 +60,7 @@ fn navigating_between_the_two_sidebar_pages() {
     app.wait_for("id:custom-color-primary").unwrap();
 
     common::open_subscriptions(&mut app);
-    app.wait_for("id:subscription-name").unwrap();
+    app.wait_for("id:subscription-open-add").unwrap();
     assert!(!app.screen().matches("id:appearance-light").unwrap());
 }
 
@@ -202,7 +202,7 @@ fn theme_hover_preview_is_transient_and_cleans_up_on_leave() {
     app.hover("id:theme-lanpath").unwrap();
     app.wait_for("正在预览：lanpath；点击应用并保存").unwrap();
     common::open_subscriptions(&mut app);
-    app.wait_for("id:subscription-name").unwrap();
+    app.wait_for("id:subscription-open-add").unwrap();
     assert_eq!(storage.get("theme"), Some("ocean".to_owned()));
     common::navigate(&mut app, "role:button[外观]");
     assert!(app.screen().selected("role:button[主题：ocean]").unwrap());
@@ -319,11 +319,12 @@ fn switching_language_applies_without_rebuilding_state() {
     app.wait_for("开始之前").unwrap();
     // 先证明业务页在中文下内容存在，并添加一条真实订阅验证切换后仍在。
     common::open_subscriptions(&mut app);
-    app.wait_for("id:subscription-name").unwrap();
+    app.wait_for("id:subscription-open-add").unwrap();
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "语言订阅").unwrap();
     app.type_text("id:subscription-url", "https://example.com/lang.yaml")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     assert!(texts(&app).contains(&"语言订阅"));
 
     common::navigate(&mut app, "role:button[外观]");

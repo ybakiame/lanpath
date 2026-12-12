@@ -105,7 +105,7 @@ fn fresh_root_defaults_to_overview_with_steps_and_only_first_actionable() {
 
     // 当前步骤动作真实导航到订阅页。
     app.press("id:overview-step-action").unwrap();
-    app.wait_for("id:subscription-name").unwrap();
+    app.wait_for("id:subscription-open-add").unwrap();
 }
 
 /// 未配置步骤随真实配置推进：有生效订阅（含节点）但未选核心时，前两步
@@ -151,10 +151,11 @@ fn overview_updates_after_an_offpage_subscription_refresh_completes() {
     });
     let mut app = start_app(entries).0;
     open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "离页生效").unwrap();
     app.type_text("id:subscription-url", &server.url("/overview.yaml"))
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     app.wait_for("正在刷新订阅…").unwrap();
 
     // 刷新在途时设为生效，再立即离开订阅页。
@@ -397,7 +398,7 @@ fn subscription_summary_failure_keeps_last_value_and_surfaces_error() {
     // 修复清单并重新读取后错误清除，值仍为真实数据。
     std::fs::write(&manifest, original).expect("restore manifest");
     common::open_subscriptions(&mut app);
-    app.wait_for("id:subscription-name").unwrap();
+    app.wait_for("id:subscription-open-add").unwrap();
     common::navigate(&mut app, "概览");
     wait_overview_steps(&mut app);
     let seen = texts(&app);

@@ -240,10 +240,11 @@ fn confirmed_restore_marks_pending_blocks_writes_and_requires_restart() {
     common::open_subscriptions(&mut app);
 
     // 订阅页新增并自动刷新成功（2 节点）。
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "备份订阅").unwrap();
     app.type_text("id:subscription-url", &server.url("/a.yaml"))
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     app.wait_for_within("text:/刷新完成：2 个节点/", Duration::from_secs(10))
         .unwrap();
 
@@ -265,7 +266,7 @@ fn confirmed_restore_marks_pending_blocks_writes_and_requires_restart() {
     app.press("id:subscription-delete").unwrap();
     app.wait_for("删除订阅“备份订阅”？").unwrap();
     app.press("确认删除").unwrap();
-    app.wait_for("尚无订阅。").unwrap();
+    app.wait_for("新增订阅").unwrap();
 
     // 备份页导入 → 预览（订阅 1）→ 确认恢复。
     open_backup(&mut app);
@@ -312,18 +313,17 @@ fn confirmed_restore_marks_pending_blocks_writes_and_requires_restart() {
 
     // 业务写被拒（订阅新增）：真实错误上屏。
     common::open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "拒绝新增").unwrap();
     app.type_text("id:subscription-url", &server.url("/a.yaml"))
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     app.wait_for_within("text:/已准备恢复备份/", Duration::from_secs(10))
         .unwrap();
 
-    // 先关闭有草稿的 Sheet 并明确放弃，再回备份页检查待重启状态。
-    app.press("id:workspace-sheet-close").unwrap();
-    app.wait_for("id:navigation-leave-dialog").unwrap();
-    app.press("放弃并离开").unwrap();
-    app.wait_for_gone("id:workspace-sheet-close", Duration::from_secs(3))
+    app.press("id:subscription-add-cancel").unwrap();
+    app.press("放弃修改").unwrap();
+    app.wait_for_gone("id:subscription-add-dialog", Duration::from_secs(3))
         .unwrap();
     common::navigate(&mut app, "备份");
     app.wait_for("text:/恢复已准备完成：请重启应用/").unwrap();

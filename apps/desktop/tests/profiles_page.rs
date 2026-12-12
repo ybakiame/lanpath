@@ -211,10 +211,11 @@ fn binding_delete_refusal_unbind_and_profile_delete() {
     open_subscriptions(&mut app);
 
     // 订阅页新增订阅（无模板可绑，新增仍 None）。
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "绑定订阅").unwrap();
     app.type_text("id:subscription-url", "https://example.com/sub.yaml")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     app.wait_for("共 1 个订阅").unwrap();
     let seen = texts(&app);
     assert!(!seen.iter().any(|text| text.contains("覆写：")), "{seen:?}");

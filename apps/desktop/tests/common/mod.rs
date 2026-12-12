@@ -368,11 +368,16 @@ pub fn navigate(app: &mut Headless, destination: &str) {
 
 pub fn open_subscriptions(app: &mut Headless) {
     wait_ready(app);
-    if app.screen().matches("id:subscription-name").unwrap() {
+    if app.screen().matches("id:subscription-open-add").unwrap() {
         return;
     }
     navigate(app, "id:nav-overview >> role:button");
     app.press("id:nav-subscriptions").unwrap();
+    app.wait_for("id:subscription-open-add").unwrap();
+}
+
+pub fn open_add_dialog(app: &mut Headless) {
+    app.press("id:subscription-open-add").unwrap();
     app.wait_for("id:subscription-name").unwrap();
 }
 

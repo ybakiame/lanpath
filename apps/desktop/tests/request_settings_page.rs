@@ -254,10 +254,11 @@ fn subscription_refresh_goes_through_the_ui_saved_custom_proxy() {
         .unwrap();
 
     common::open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "代理订阅").unwrap();
     app.type_text("id:subscription-url", "http://192.0.2.99/proxied.yaml")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     app.wait_for_within("text:/刷新完成：2 个节点/", Duration::from_secs(10))
         .unwrap();
     let seen = texts(&app);
@@ -300,10 +301,11 @@ fn core_mode_refresh_fails_for_real_when_the_core_is_not_running() {
     assert_eq!(saved.mixed_port, idle_port);
 
     common::open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "核心负例").unwrap();
     app.type_text("id:subscription-url", "https://example.com/core.yaml")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     app.wait_for_within("text:/拉取失败/", Duration::from_secs(10))
         .unwrap();
     let seen = texts(&app);

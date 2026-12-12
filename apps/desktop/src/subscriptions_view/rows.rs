@@ -12,8 +12,9 @@ use crate::ui::overlay::confirm_dialog;
 use super::{SubscriptionPageState, spawn_refresh};
 
 pub(super) fn subscription_list(state: SubscriptionPageState) -> impl IntoElement {
-    let count_state = state.clone();
-    let empty_state = state.clone();
+    let adding = signal(false);
+    let add_state = state.clone();
+    let owner = Owner::current();
     let message_state = state.clone();
     let list_error = message_state.list_error;
     let busy_show = state.clone();
@@ -24,9 +25,13 @@ pub(super) fn subscription_list(state: SubscriptionPageState) -> impl IntoElemen
     let list = state.list;
     let filtered = computed(move || {
         let query = state_search.get().to_lowercase();
-        list.get()
-            .into_iter()
-            .filter(|s| s.name.to_lowercase().contains(&query))
+        std::iter::once(None)
+            .chain(
+                list.get()
+                    .into_iter()
+                    .filter(|s| s.name.to_lowercase().contains(&query))
+                    .map(Some),
+            )
             .collect::<Vec<_>>()
     });
     let source_dialog_state = state;
@@ -40,18 +45,9 @@ pub(super) fn subscription_list(state: SubscriptionPageState) -> impl IntoElemen
                 .flex_col()
                 .gap_2()
                 .child(
-                    text(move || t!("subscription.count", count = count_state.list.get().len()))
+                    text(move || t!("subscription.count", count = list.with(Vec::len)))
                         .text_color(move || theme().muted_foreground),
                 )
-                .child(when(
-                    move || {
-                        empty_state.list.get().is_empty() && empty_state.list_error.get().is_none()
-                    },
-                    || {
-                        text(|| t!("subscription.empty"))
-                            .text_color(move || theme().muted_foreground)
-                    },
-                ))
                 .child(when(
                     move || list_error.get().is_some(),
                     move || {
@@ -67,13 +63,20 @@ pub(super) fn subscription_list(state: SubscriptionPageState) -> impl IntoElemen
                             .text_color(move || theme().muted_foreground)
                     },
                 ))
-                .child(
-                    crate::ui::input(state_search)
-                        .test_id("subscription-search")
-                        .accessible_name(|| t!("subscription.search"))
-                        .placeholder(|| t!("subscription.search"))
-                        .on_change(move |v| state_search.set(v)),
-                )
+                .child(when(
+                    move || !list.with(Vec::is_empty),
+                    move || {
+                        crate::ui::input(state_search)
+                            .test_id("subscription-search")
+                            .accessible_name(|| t!("subscription.search"))
+                            .placeholder(|| t!("subscription.search"))
+                            .on_change(move |v| state_search.set(v))
+                    },
+                ))
+                .child(when(
+                    move || adding.get(),
+                    move || super::add_form::add_dialog(add_state.clone(), adding, owner),
+                ))
                 .child(delete_confirm(remove_dialog_state))
                 .child(when(
                     move || edit_dialog_state.edit.id.get().is_some(),
@@ -88,15 +91,22 @@ pub(super) fn subscription_list(state: SubscriptionPageState) -> impl IntoElemen
             filtered,
             184.0,
             None,
-            |subscription: &Subscription| subscription.id.to_string(),
-            move |item| subscription_row(row_state.clone(), item).into_element(),
+            |item| {
+                item.as_ref()
+                    .map_or_else(|| "add".into(), |s| s.id.to_string())
+            },
+            move |item| match item.get() {
+                None => super::add_form::add_card(adding),
+                Some(initial) => subscription_row(
+                    row_state.clone(),
+                    computed(move || item.get().unwrap_or_else(|| initial.clone())),
+                )
+                .into_element(),
+            },
         ))
 }
 
-fn subscription_row(
-    state: SubscriptionPageState,
-    item: ReadSignal<Subscription>,
-) -> impl IntoElement {
+fn subscription_row(state: SubscriptionPageState, item: Memo<Subscription>) -> impl IntoElement {
     let row_test_id = format!("subscription-row-{}", item.get().name);
     let id = item.get().id;
     let switch_state = state.clone();
@@ -291,10 +301,7 @@ fn subscription_row(
 }
 
 /// 行内覆写模板绑定：已绑定显示模板名；引用失效时显示真实错误。
-fn binding_summary(
-    state: SubscriptionPageState,
-    item: ReadSignal<Subscription>,
-) -> impl IntoElement {
+fn binding_summary(state: SubscriptionPageState, item: Memo<Subscription>) -> impl IntoElement {
     when(
         move || item.get().profile_id.is_some(),
         move || {
@@ -314,10 +321,7 @@ fn binding_summary(
 }
 
 /// 启用开关（原生 Switch 语义，走 `on_change` 持久化并刷新摘要）。
-fn enabled_switch(
-    state: SubscriptionPageState,
-    item: ReadSignal<Subscription>,
-) -> impl IntoElement {
+fn enabled_switch(state: SubscriptionPageState, item: Memo<Subscription>) -> impl IntoElement {
     let switch_test_id = format!("subscription-enabled-{}", item.get().id);
     let id = item.get().id;
     let change_state = state;
@@ -350,7 +354,7 @@ fn enabled_switch(
         ))
 }
 
-fn more_menu(state: SubscriptionPageState, item: ReadSignal<Subscription>) -> AnyElement {
+fn more_menu(state: SubscriptionPageState, item: Memo<Subscription>) -> AnyElement {
     let menu_state = state;
     let trigger = compact_action(|| t!("subscription.more"));
     let danger_bg = || {
@@ -413,7 +417,7 @@ fn compact_action(label: impl Fn() -> String + 'static) -> nsh_base::ButtonEleme
 /// 行操作按钮：同步操作经业务层互斥排队，异步刷新由 `begin_refresh` 单飞防重。
 fn row_button(
     state: SubscriptionPageState,
-    item: ReadSignal<Subscription>,
+    item: Memo<Subscription>,
     label: impl Fn() -> String + 'static,
     action: impl Fn(&SubscriptionPageState, &Subscription) + 'static,
 ) -> impl IntoElement {

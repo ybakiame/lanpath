@@ -63,8 +63,10 @@ fn subscription_sheet_is_half_width_and_cards_reflow_from_actual_space() {
             .bounds
     };
     assert!((bounds("workspace-sheet-header").size.width.0 - 440.0).abs() < 2.0);
-    let a = bounds("subscription-row-卡片甲");
-    let b = bounds("subscription-row-卡片乙");
+    let a = bounds("subscription-open-add");
+    let b = bounds("subscription-row-卡片甲");
+    assert_eq!(a.size.height, b.size.height);
+    assert!((a.size.width.0 - b.size.width.0).abs() <= 1.);
     assert!((a.origin.y.0 - b.origin.y.0).abs() < 1.0);
     assert!(b.origin.x.0 > a.origin.x.0 + a.size.width.0);
     assert!(!app.screen().shows("已启用"));

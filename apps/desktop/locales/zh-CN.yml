@@ -48,9 +48,8 @@ subscription.refreshing: 正在刷新…
 subscription.delete_confirm: 确认删除
 
 subscription.title: 订阅
-subscription.subtitle: "更改订阅后，重启核心生效。"
+subscription.open_add: "添加"
 subscription.count: 共 %{count} 个订阅
-subscription.empty: 尚无订阅。
 subscription.load_failed: 加载订阅失败:%{error}
 subscription.profiles_load_failed: 加载覆写模板失败:%{error}
 subscription.adding_refreshing: 已新增订阅，正在刷新…

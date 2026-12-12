@@ -19,6 +19,7 @@ fn fresh_data_root_shows_an_empty_subscription_list() {
     let mut app = start_app(entries).0;
     open_subscriptions(&mut app);
     let seen = texts(&app);
+    assert!(!app.screen().matches("id:subscription-name").unwrap());
     assert!(seen.contains(&"共 0 个订阅"), "{seen:?}");
 }
 
@@ -28,14 +29,17 @@ fn adding_a_subscription_shows_it_and_clears_the_form() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries).0;
     open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "东京专线").unwrap();
     app.type_text("id:subscription-url", "https://example.com/sub.yaml")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     let seen = texts(&app);
     for expected in ["共 1 个订阅", "东京专线", "未获取节点"] {
         assert!(seen.contains(&expected), "missing {expected}: {seen:?}");
     }
+    assert!(!app.screen().matches("id:subscription-add-dialog").unwrap());
+    common::open_add_dialog(&mut app);
     assert_eq!(
         app.screen().input_text("id:subscription-name").unwrap(),
         Some("")
@@ -52,11 +56,12 @@ fn saved_subscriptions_restore_across_relaunches() {
     let (_dir, entries) = data_root();
     let mut first = start_app(entries.clone()).0;
     open_subscriptions(&mut first);
+    common::open_add_dialog(&mut first);
     first.type_text("id:subscription-name", "持久订阅").unwrap();
     first
         .type_text("id:subscription-url", "https://example.com/p.yaml")
         .unwrap();
-    first.press("新增订阅").unwrap();
+    first.press("id:subscription-add-submit").unwrap();
     assert!(texts(&first).contains(&"持久订阅"));
     drop(first);
 
@@ -75,19 +80,21 @@ fn invalid_input_is_rejected_without_overwriting_existing_data() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries).0;
     open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "保留订阅").unwrap();
     app.type_text("id:subscription-url", "https://example.com/keep.yaml")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     assert!(texts(&app).contains(&"共 1 个订阅"));
 
     // 非法 URL：错误显示，列表不变，表单保留输入。
+    common::open_add_dialog(&mut app);
     app.clear("id:subscription-name").unwrap();
     app.clear("id:subscription-url").unwrap();
     app.type_text("id:subscription-name", "坏订阅").unwrap();
     app.type_text("id:subscription-url", "ftp://example.com/x.yaml")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     let seen = texts(&app);
     assert!(seen.contains(&URL_ERROR), "{seen:?}");
     assert!(seen.contains(&"共 1 个订阅"), "{seen:?}");
@@ -103,7 +110,7 @@ fn invalid_input_is_rejected_without_overwriting_existing_data() {
         app.screen().input_text("id:subscription-name").unwrap(),
         Some("")
     );
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     let seen = texts(&app);
     assert!(seen.contains(&NAME_ERROR), "{seen:?}");
     assert!(seen.contains(&"共 1 个订阅"), "{seen:?}");
@@ -115,10 +122,11 @@ fn toggling_a_subscription_off_and_back_on() {
     let (dir, entries) = data_root();
     let mut app = start_app(entries).0;
     open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "切换订阅").unwrap();
     app.type_text("id:subscription-url", "https://example.com/t.yaml")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     assert!(common::subscription_checked(&app, "切换订阅"));
 
     let enabled = format!("{} >> role:switch", enabled_selector(&dir, "切换订阅"));
@@ -149,10 +157,11 @@ fn deleting_a_subscription_needs_confirmation_and_persists() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries.clone()).0;
     open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "待删订阅").unwrap();
     app.type_text("id:subscription-url", "https://example.com/d.yaml")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     assert!(texts(&app).contains(&"共 1 个订阅"));
 
     app.press("id:subscription-row-待删订阅 >> text:更多")
@@ -161,22 +170,23 @@ fn deleting_a_subscription_needs_confirmation_and_persists() {
     assert!(texts(&app).contains(&"删除订阅“待删订阅”？"));
     app.press("确认删除").unwrap();
     let seen = texts(&app);
-    assert!(seen.contains(&"尚无订阅。"), "{seen:?}");
+    assert!(seen.contains(&"新增订阅"), "{seen:?}");
     assert!(seen.contains(&"共 0 个订阅"), "{seen:?}");
     drop(app);
 
     let mut reopened = start_app(entries).0;
     open_subscriptions(&mut reopened);
-    reopened.wait_for("尚无订阅。").unwrap();
+    reopened.wait_for("新增订阅").unwrap();
 }
 
 /// 固定 YAML 测试订阅（两个 SS 节点，共享解析器可识别为 ClashYaml）。
 const YAML: &str = "proxies:\n  - name: 节点甲\n    type: ss\n    server: 192.0.2.1\n    port: 8388\n    cipher: aes-256-gcm\n    password: test-only\n  - name: 节点乙\n    type: ss\n    server: 192.0.2.2\n    port: 8388\n    cipher: aes-256-gcm\n    password: test-only\n";
 
 fn add_subscription(app: &mut nsh_testing::Headless, name: &str, url: &str) {
+    common::open_add_dialog(app);
     app.type_text("id:subscription-name", name).unwrap();
     app.type_text("id:subscription-url", url).unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
 }
 
 /// 新增指向本地服务器的订阅后自动后台刷新：busy 提示、结果反馈与节点数
@@ -192,12 +202,13 @@ fn adding_auto_refreshes_in_the_background_against_the_saved_url() {
     let mut app = start_app(entries).0;
     open_subscriptions(&mut app);
 
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "自动刷新").unwrap();
     app.type_text("id:subscription-url", &server.url("/sub.yaml"))
         .unwrap();
     app.type_text("id:subscription-user-agent", " lanpath-headless/1.0 ")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     assert!(texts(&app).contains(&"正在刷新订阅…"), "{:?}", texts(&app));
     app.wait_for_within("text:/刷新完成：2 个节点/", Duration::from_secs(10))
         .unwrap();
@@ -638,13 +649,10 @@ fn enabled_switch_has_role_label_checked_and_keyboard_activation() {
         "初始 checked=true（已启用）"
     );
 
-    // 键盘：桌面端指针按压不夺取键盘焦点；先经输入框取得确定焦点
-    // （名称输入框），再 Tab 5 站（URL → User-Agent → 新增按钮 → 筛选框 → 行内
-    // 开关），Enter 与 Space 各自激活切换一次。
-    app.type_text("id:subscription-name", "draft").unwrap();
-    for _ in 0..5 {
-        app.press_key("tab").unwrap();
-    }
+    // 从筛选输入框进入首行开关。
+    app.type_text("id:subscription-search", "开关").unwrap();
+    app.press_key("tab").unwrap(); // 首张新增订阅卡片
+    app.press_key("tab").unwrap();
     app.press_key("enter").unwrap();
     assert!(!common::subscription_checked(&app, "开关订阅"));
     app.press_key("space").unwrap();
@@ -666,10 +674,11 @@ fn subscription_actions_and_switch_label_follow_english() {
     entries.insert("language".to_owned(), "en".to_owned());
     let mut app = start_app(entries).0;
     open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "Lang sub").unwrap();
     app.type_text("id:subscription-url", "https://example.com/en.yaml")
         .unwrap();
-    app.press("Add subscription").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
 
     let seen = texts(&app);
     for expected in [

@@ -48,9 +48,8 @@ subscription.refreshing: Refreshing…
 subscription.delete_confirm: Delete
 
 subscription.title: Subscriptions
-subscription.subtitle: "Restart the core to apply subscription changes."
+subscription.open_add: "Add"
 subscription.count: "%{count} subscriptions"
-subscription.empty: No subscriptions yet.
 subscription.load_failed: "Failed to load subscriptions: %{error}"
 subscription.profiles_load_failed: "Failed to load override templates: %{error}"
 subscription.adding_refreshing: Subscription added, refreshing…

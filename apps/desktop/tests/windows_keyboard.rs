@@ -24,6 +24,7 @@ fn windows_tab_space_and_enter_activate_the_shared_button() {
         ("space-subscription", "space"),
         ("enter-subscription", "enter"),
     ] {
+        common::open_add_dialog(&mut app);
         app.type_text("id:subscription-name", name).unwrap();
         app.type_text("id:subscription-url", "https://example.com/keyboard.yaml")
             .unwrap();
@@ -38,6 +39,7 @@ fn windows_tab_space_and_enter_activate_the_shared_button() {
                 .is_some_and(|value| value.ends_with('x')),
             "Shift+Tab returns to the user-agent input"
         );
+        app.press_key("tab").unwrap();
         app.press_key("tab").unwrap();
         app.press_key(key).unwrap();
         app.wait_for(name).unwrap();

@@ -404,11 +404,12 @@ fn subscription_actions_are_captured_before_the_first_logs_page_visit() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries).0;
     common::open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "启动采集验证")
         .unwrap();
     app.type_text("id:subscription-url", "https://example.com/private.yaml")
         .unwrap();
-    app.press("新增订阅").unwrap();
+    app.press("id:subscription-add-submit").unwrap();
     common::navigate(&mut app, "日志");
     app.wait_for("text:/新增订阅：启动采集验证/").unwrap();
     assert!(!texts(&app).iter().any(|text| text.contains("private.yaml")));

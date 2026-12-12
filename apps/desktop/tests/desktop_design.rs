@@ -3,31 +3,39 @@ mod common;
 use common::{data_root, open_subscriptions, start_app};
 
 #[test]
-fn subscription_draft_survives_cancelled_navigation_then_can_be_discarded() {
+fn subscription_draft_survives_cancel_then_can_be_discarded() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries).0;
     open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
+    let panel = app
+        .screen()
+        .layout_nodes()
+        .into_iter()
+        .find(|node| node.test_id.as_deref() == Some("form-dialog-panel"))
+        .unwrap()
+        .bounds;
+    assert!((panel.origin.x.0 + panel.size.width.0 / 2. - 550.).abs() <= 1.);
+    assert!((panel.origin.y.0 + panel.size.height.0 / 2. - 400.).abs() <= 1.);
     app.type_text("id:subscription-name", "未保存的订阅")
         .unwrap();
     app.type_text("id:subscription-url", "https://example.org/config")
         .unwrap();
-    app.press("id:workspace-sheet-close").unwrap();
-    app.wait_for("id:navigation-leave-dialog").unwrap();
+    app.press("id:subscription-add-cancel").unwrap();
+    app.wait_for("id:subscription-add-discard").unwrap();
     app.press("继续编辑").unwrap();
     assert_eq!(
         app.screen().input_text("id:subscription-name").unwrap(),
         Some("未保存的订阅")
     );
-    assert!(!app.screen().matches("id:rules-target").unwrap());
-    app.press("id:workspace-sheet-close").unwrap();
-    app.press("放弃并离开").unwrap();
+    app.press("id:subscription-add-cancel").unwrap();
+    app.press("放弃修改").unwrap();
     app.wait_for_gone(
-        "id:workspace-sheet-close",
+        "id:subscription-add-dialog",
         std::time::Duration::from_secs(3),
     )
     .unwrap();
-    common::open_subscriptions(&mut app);
-    app.wait_for("id:subscription-name").unwrap();
+    common::open_add_dialog(&mut app);
     assert_eq!(
         app.screen().input_text("id:subscription-name").unwrap(),
         Some("")
@@ -93,13 +101,13 @@ fn backup_password_is_not_silently_lost_on_navigation() {
 }
 
 #[test]
-fn fresh_data_uses_lanpath() {
+fn fresh_data_follows_style_palette() {
     let (_dir, entries) = data_root();
     let mut app = start_app(entries).0;
     common::wait_ready(&mut app);
     common::navigate(&mut app, "外观");
     app.wait_for("id:theme-lanpath").unwrap();
-    assert!(app.screen().selected("role:button[主题：lanpath]").unwrap());
+    assert!(app.screen().selected("role:button[随风格]").unwrap());
 }
 
 #[test]
@@ -146,6 +154,7 @@ fn subscription_can_be_submitted_with_enter_and_refreshed_for_real() {
         common::TestServer::new(vec![common::TestRoute::ok("/config", common::CLASH_YAML)]);
     let mut app = start_app(entries).0;
     open_subscriptions(&mut app);
+    common::open_add_dialog(&mut app);
     app.type_text("id:subscription-name", "键盘添加").unwrap();
     app.type_text("id:subscription-url", &server.url("/config"))
         .unwrap();
@@ -157,10 +166,7 @@ fn subscription_can_be_submitted_with_enter_and_refreshed_for_real() {
     )
     .unwrap();
     assert_eq!(server.count_path("/config"), 1);
-    assert_eq!(
-        app.screen().input_text("id:subscription-name").unwrap(),
-        Some("")
-    );
+    assert!(!app.screen().matches("id:subscription-add-dialog").unwrap());
 }
 
 #[test]

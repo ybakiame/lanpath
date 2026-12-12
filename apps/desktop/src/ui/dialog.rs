@@ -16,19 +16,26 @@ pub fn form_dialog(
     body: impl IntoElement,
     footer: impl IntoElement,
 ) -> AnyElement {
+    let bounds = match size {
+        DialogSize::Form => (560., 650.),
+        DialogSize::Code => (900., 740.),
+    };
+    sized_form(title, bounds, initial_focus, on_cancel, body, footer)
+}
+
+pub(crate) fn sized_form(
+    title: impl Fn() -> String + 'static,
+    (width, height): (f32, f32),
+    initial_focus: ElementRef,
+    on_cancel: impl Fn() + 'static,
+    body: impl IntoElement,
+    footer: impl IntoElement,
+) -> AnyElement {
     let title = Rc::new(title);
     let label = title.clone();
     let cancel: Rc<dyn Fn()> = Rc::new(on_cancel);
     let dismiss = cancel.clone();
     let reduced = super::prefs().reduced;
-    let width = match size {
-        DialogSize::Form => 560.0,
-        DialogSize::Code => 900.0,
-    };
-    let height = match size {
-        DialogSize::Form => 650.0,
-        DialogSize::Code => 740.0,
-    };
     let enter = motion().entering(
         MotionSpec::new(
             KeyframeTiming::new(super::motion::motion_duration(
