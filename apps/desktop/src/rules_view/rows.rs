@@ -20,7 +20,8 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<(usize, LocalRule)>>) -> imp
             let up = state.clone();
             let down = state.clone();
             let remove = state.clone();
-            crate::ui::surface(crate::ui::SurfaceLevel::Card)
+            let card = crate::ui::surface(crate::ui::SurfaceLevel::Card)
+                .test_id("rule-card")
                 .px_4()
                 .py_2()
                 .flex_row()
@@ -157,11 +158,12 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<(usize, LocalRule)>>) -> imp
                                     }
                                 }),
                         ),
-                )
+                );
+            view().pb_2().child(card)
         },
     )
     .keys(move || keys.with(|rows| rows.iter().map(|(_, r)| r.id.clone()).collect::<Vec<_>>()))
-    .estimated_item_size(px(58.0))
+    .estimated_item_size(px(66.0))
     .empty(crate::ui::empty_with_icon(
         Some(Icon::Rules),
         || t!("rules.list"),

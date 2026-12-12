@@ -35,6 +35,18 @@ fn quick_add_batch_failure_disable_and_reopen_use_real_storage() {
     app.wait_for("#2").unwrap();
     assert!(!app.screen().matches("text:#1").unwrap());
     app.clear("id:rules-search").unwrap();
+    app.wait_for("text:#1").unwrap();
+    let mut cards: Vec<_> = app
+        .screen()
+        .layout_nodes()
+        .into_iter()
+        .filter(|n| n.test_id.as_deref() == Some("rule-card"))
+        .map(|n| n.bounds)
+        .collect();
+    cards.sort_by(|a, b| a.origin.y.0.total_cmp(&b.origin.y.0));
+    assert!(cards.len() >= 2);
+    let gap = cards[1].origin.y.0 - cards[0].origin.y.0 - cards[0].size.height.0;
+    assert!((gap - 8.).abs() < 0.5, "rule card gap {gap}");
     app.press("text:停用 >> nth=0").unwrap();
     assert!(
         !read_rules()
