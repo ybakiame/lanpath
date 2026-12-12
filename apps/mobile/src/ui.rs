@@ -101,7 +101,7 @@ pub fn card() -> View {
         .flex_col()
         .gap(px(10.0))
         .p(px(14.0))
-        .rounded(move || theme().number("radius-lg").map(px).unwrap_or(px(16.)))
+        .rounded(crate::theme::panel_radius)
         .bg(move || theme().card)
         .border(px(1.0))
         .border_color(move || theme().border.opacity(0.30_f32))
@@ -181,12 +181,7 @@ pub fn delay_pill(delay: impl Fn() -> Option<Option<u16>> + Clone + 'static) -> 
         .items_center()
         .px(px(10.0))
         .py(px(4.0))
-        .rounded(move || {
-            theme()
-                .number("radius-sm")
-                .map(px)
-                .unwrap_or(theme().radius)
-        })
+        .rounded(crate::theme::small_radius)
         .bg(bg)
         .child(
             text(move || match delay() {

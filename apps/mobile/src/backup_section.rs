@@ -152,7 +152,7 @@ fn preview_panel(app: MobileState, ui: BackupUiState) -> impl IntoElement {
         .flex_col()
         .gap_3()
         .p_3()
-        .rounded(px(10.0))
+        .rounded(crate::theme::small_radius)
         .bg(move || theme().muted)
         .child(
             text(move || {

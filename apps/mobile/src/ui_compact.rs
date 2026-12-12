@@ -1,4 +1,4 @@
-//! 移动端高密度交互组件：顶栏纯图标按钮、紧凑筛选胶囊、行内操作胶囊与居中空态视图。
+//! 移动端高密度交互组件：顶栏纯图标按钮、紧凑筛选标签、行内操作与居中空态视图。
 
 use std::rc::Rc;
 
@@ -56,7 +56,7 @@ pub fn icon_button(
         .into_element()
 }
 
-/// 34dp 紧凑胶囊筛选标签（用于连接过滤条、日志分类条、代理分组横条等高密度场景）。
+/// 34dp 紧凑筛选标签（用于连接过滤条、日志分类条、代理分组横条等高密度场景）。
 pub fn compact_chip(
     test_id: &'static str,
     selected: impl Fn() -> bool + Clone + 'static,
@@ -67,6 +67,7 @@ pub fn compact_chip(
     let sel_border = selected.clone();
     button()
         .test_id(test_id)
+        .selected(selected.clone())
         .on_press(on_press)
         .flex_row()
         .items_center()
@@ -74,7 +75,7 @@ pub fn compact_chip(
         .min_h(px(34.0))
         .px(px(13.0))
         .py(px(6.0))
-        .rounded_full()
+        .rounded(move || theme().radius)
         .border(px(1.0))
         .border_color(move || {
             if sel_border() {
@@ -147,7 +148,7 @@ pub fn compact_action(
         .min_h(px(34.0))
         .px(px(11.0))
         .py(px(5.0))
-        .rounded(px(10.0))
+        .rounded(crate::theme::small_radius)
         .bg(bg)
         .transition_transform()
         .transition_colors()
@@ -283,7 +284,7 @@ pub fn row_more_popover(
                 .min_h(px(40.0))
                 .px(px(12.0))
                 .py(px(6.0))
-                .rounded(px(10.0))
+                .rounded(crate::theme::small_radius)
                 .flex_row()
                 .items_center()
                 .transition_colors()
@@ -320,7 +321,7 @@ pub fn row_more_popover(
         .popup_style(|s| {
             s.p(px(6.0))
                 .min_w(px(148.0))
-                .rounded(px(14.0))
+                .rounded(crate::theme::panel_radius)
                 .border(px(1.0))
                 .border_color(move || theme().border.opacity(0.42_f32))
                 .bg(move || theme().popover)

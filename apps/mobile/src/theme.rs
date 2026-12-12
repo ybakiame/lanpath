@@ -142,6 +142,22 @@ fn to_nsh(lanpath_theme::Color { r, g, b, a }: lanpath_theme::Color) -> Hsla {
     nsh_core::Rgba { r, g, b, a }.into()
 }
 
+pub(crate) fn panel_radius() -> nsh_core::Points {
+    let theme = nsh_base::theme();
+    theme
+        .number("radius-lg")
+        .map(nsh_core::Points)
+        .unwrap_or(theme.radius)
+}
+
+pub(crate) fn small_radius() -> nsh_core::Points {
+    let theme = nsh_base::theme();
+    theme
+        .number("radius-sm")
+        .map(nsh_core::Points)
+        .unwrap_or(theme.radius)
+}
+
 pub fn theme_tokens(style: Style, choice: Option<ThemeId>) -> Tokens {
     let mut tokens = nsh_base::Theme::default().into_tokens();
     let [radius, small, large] = style.radii();
@@ -163,6 +179,17 @@ pub fn theme_tokens(style: Style, choice: Option<ThemeId>) -> Tokens {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn geometry_follows_style_with_a_pinned_palette() {
+        for style in Style::ALL {
+            let tokens = theme_tokens(style, Some(ThemeId::Ocean));
+            let [control, small, panel] = style.radii();
+            assert_eq!(tokens.number("radius"), Some(control));
+            assert_eq!(tokens.number("radius-sm"), Some(small));
+            assert_eq!(tokens.number("radius-lg"), Some(panel));
+        }
+    }
 
     #[test]
     fn preferences_survive_restart_without_overwriting_other_settings() {

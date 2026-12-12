@@ -50,7 +50,7 @@ pub fn icon_badge(glyph: Icon, circular: bool) -> AnyElement {
     container = if circular {
         container.rounded_full()
     } else {
-        container.rounded(px(13.0))
+        container.rounded(move || theme().radius)
     };
     container.into_element()
 }

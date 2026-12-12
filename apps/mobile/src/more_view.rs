@@ -213,7 +213,7 @@ fn menu_group(title: impl Fn() -> String + 'static, rows: Vec<AnyElement>) -> im
             view()
                 .flex_col()
                 .overflow_hidden()
-                .rounded(px(22.0))
+                .rounded(crate::theme::panel_radius)
                 .bg(move || theme().card)
                 .border(px(1.0))
                 .border_color(move || theme().border.opacity(0.32_f32))

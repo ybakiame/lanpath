@@ -48,7 +48,7 @@ pub fn mobile_modal(
         .w(move || px((window().width.0 - 32.0).clamp(280.0, 420.0)))
         .max_h(move || px((window().height.0 - 96.0).max(260.0)))
         .flex_col()
-        .rounded(px(22.0))
+        .rounded(crate::theme::panel_radius)
         .border(px(1.0))
         .border_color(move || theme().border.opacity(0.42_f32))
         .bg(move || theme().popover)
@@ -157,7 +157,7 @@ pub fn select_trigger_row(
         .min_h(px(48.0))
         .px_3()
         .py_2()
-        .rounded(px(12.0))
+        .rounded(move || theme().radius)
         .bg(move || theme().background)
         .border(px(1.0))
         .border_color(move || theme().border.opacity(0.55_f32))
@@ -272,7 +272,7 @@ pub fn mobile_select(
                             .min_h(px(46.0))
                             .px_3()
                             .py_2()
-                            .rounded(px(10.0))
+                            .rounded(crate::theme::small_radius)
                             .bg(move || {
                                 if is_selected() {
                                     theme().accent
@@ -409,7 +409,7 @@ pub fn toast_host() -> AnyElement {
                                     .flex_row()
                                     .items_center()
                                     .gap_2()
-                                    .rounded(px(14.0))
+                                    .rounded(crate::theme::panel_radius)
                                     .px_4()
                                     .py_3()
                                     .bg(move || theme().popover)

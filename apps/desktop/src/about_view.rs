@@ -76,7 +76,12 @@ fn brand_and_update_card(state: AboutState) -> AnyElement {
                         .child(
                             view()
                                 .p(px(6.0))
-                                .rounded(px(16.0))
+                                .rounded(move || {
+                                    theme()
+                                        .number("radius-lg")
+                                        .map(px)
+                                        .unwrap_or(theme().radius)
+                                })
                                 .bg(move || theme().primary.opacity(0.10))
                                 .border(px(1.0))
                                 .border_color(move || theme().primary.opacity(0.20))
@@ -406,7 +411,12 @@ fn clause(
                     view()
                         .px(px(6.0))
                         .py(px(1.5))
-                        .rounded(px(5.0))
+                        .rounded(move || {
+                            theme()
+                                .number("radius-sm")
+                                .map(px)
+                                .unwrap_or(theme().radius)
+                        })
                         .bg(move || theme().primary.opacity(0.12))
                         .child(
                             text(move || index.to_owned())
