@@ -3,7 +3,6 @@
 - [项目总览](../README.md)
 - [NSH 桌面说明](../apps/desktop/README.md)
 - [版本约定](../VERSIONING.md)
-- [更新日志](../CHANGELOG.md)
 - [品牌规范](brand.md)
 - [开发环境指南](../devenv.md)
 - [循径设计系统](../apps/DESIGN.md)
