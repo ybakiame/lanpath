@@ -7,6 +7,7 @@ mod app_log;
 mod app_routing_logic;
 mod app_routing_view;
 mod app_state;
+mod appearance;
 mod backup_section;
 mod connections_cards;
 mod connections_logic;

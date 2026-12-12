@@ -64,6 +64,7 @@ impl AppLanguage {
 pub struct UiPrefs {
     pub style: Style,
     pub theme: Option<ThemeId>,
+    pub custom_theme: String,
     pub mode: AppearanceMode,
     pub language: AppLanguage,
 }
@@ -73,6 +74,7 @@ impl Default for UiPrefs {
         Self {
             style: Style::default(),
             theme: None,
+            custom_theme: String::new(),
             mode: AppearanceMode::System,
             language: AppLanguage::ZhCn,
         }
@@ -84,6 +86,7 @@ struct StoredUiSection {
     style: Option<String>,
     #[serde(default)]
     theme: Option<String>,
+    custom_theme: Option<String>,
     #[serde(default)]
     mode: Option<String>,
     #[serde(default)]
@@ -98,6 +101,7 @@ pub fn load_prefs(root: &Path) -> UiPrefs {
         .flatten()
         .unwrap_or_default();
     UiPrefs {
+        custom_theme: section.custom_theme.unwrap_or_default(),
         style: Style::from_id_name(section.style.as_deref().unwrap_or_default()),
         theme: section
             .theme
@@ -122,13 +126,18 @@ pub fn save_prefs(root: &Path, prefs: &UiPrefs) -> LanpathResult<()> {
         settings::load_app_section::<StoredUiSection>(root, "ui")?.unwrap_or_default();
     section.style = Some(prefs.style.id_name().to_owned());
     section.theme = Some(prefs.theme.map_or("auto", ThemeId::id_name).to_owned());
+    section.custom_theme = (!prefs.custom_theme.is_empty()).then(|| prefs.custom_theme.clone());
     section.mode = Some(prefs.mode.id_name().to_owned());
     section.language = Some(prefs.language.id_name().to_owned());
     settings::persist_app_section(root, "ui", &section)
 }
 
 pub fn apply_prefs(prefs: &UiPrefs) {
-    set_tokens(theme_tokens(prefs.style, prefs.theme));
+    set_tokens(seeded_tokens(
+        prefs.style,
+        prefs.theme,
+        lanpath_theme::CustomPalette::deserialize(&prefs.custom_theme),
+    ));
     set_color_scheme(match prefs.mode {
         AppearanceMode::System => Appearance::System,
         AppearanceMode::Light => Appearance::Light,
@@ -138,7 +147,7 @@ pub fn apply_prefs(prefs: &UiPrefs) {
     set_locale(Some(locale));
 }
 
-fn to_nsh(lanpath_theme::Color { r, g, b, a }: lanpath_theme::Color) -> Hsla {
+pub(crate) fn to_nsh(lanpath_theme::Color { r, g, b, a }: lanpath_theme::Color) -> Hsla {
     nsh_core::Rgba { r, g, b, a }.into()
 }
 
@@ -159,12 +168,20 @@ pub(crate) fn small_radius() -> nsh_core::Points {
 }
 
 pub fn theme_tokens(style: Style, choice: Option<ThemeId>) -> Tokens {
+    seeded_tokens(style, choice, Default::default())
+}
+
+pub(crate) fn seeded_tokens(
+    style: Style,
+    choice: Option<ThemeId>,
+    seed: lanpath_theme::CustomPalette,
+) -> Tokens {
     let mut tokens = nsh_base::Theme::default().into_tokens();
     let [radius, small, large] = style.radii();
     tokens.set_number("radius", radius);
     tokens.set_number("radius-sm", small);
     tokens.set_number("radius-lg", large);
-    for (name, light, dark) in lanpath_theme::resolve(style, choice, Default::default()) {
+    for (name, light, dark) in lanpath_theme::resolve(style, choice, seed) {
         tokens.set_color(
             name,
             AdaptiveColor {
@@ -234,6 +251,28 @@ mod tests {
         };
         assert_eq!(section("ui")["extra"], 42);
         assert_eq!(section("client")["port"], 1234);
+    }
+
+    #[test]
+    fn custom_palette_survives_restart_and_changes_both_schemes() {
+        let dir = tempfile::tempdir().unwrap();
+        let prefs = UiPrefs {
+            theme: Some(ThemeId::Custom),
+            custom_theme: "#aa3377,#5588ff,#ffffee,#121223".into(),
+            ..Default::default()
+        };
+        save_prefs(dir.path(), &prefs).unwrap();
+        let loaded = load_prefs(dir.path());
+        assert_eq!(prefs, loaded);
+        let seed = lanpath_theme::CustomPalette::deserialize(&loaded.custom_theme);
+        let colors = seeded_tokens(loaded.style, loaded.theme, seed)
+            .color("primary")
+            .unwrap();
+        let base = theme_tokens(loaded.style, loaded.theme)
+            .color("primary")
+            .unwrap();
+        assert_ne!(colors.light, base.light);
+        assert_ne!(colors.dark, base.dark);
     }
 
     #[test]

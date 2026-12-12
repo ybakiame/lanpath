@@ -1,0 +1,392 @@
+use crate::{
+    app_state::MobileState,
+    theme::{seeded_tokens, theme_tokens},
+    ui::{primary_button, secondary_button, text_field},
+};
+use lanpath_theme::{CustomPalette, Style as Look, ThemeId, oklch::parse_hex};
+use nsh_base::{button, theme};
+use nsh_core::prelude::*;
+
+fn miniature(style: Look) -> AnyElement {
+    let tokens = theme_tokens(style, None);
+    let ink = |key| {
+        let pair = tokens.color(key).unwrap_or(AdaptiveColor::TRANSPARENT);
+        if style == Look::Midnight {
+            pair.dark
+        } else {
+            pair.light
+        }
+    };
+    let primary = ink("primary");
+    let muted = ink("muted-foreground");
+    view()
+        .w_full()
+        .h(px(58.))
+        .rounded(px(style.radii()[1]))
+        .overflow_hidden()
+        .flex_row()
+        .bg(ink("background"))
+        .child(
+            view()
+                .w(px(19.))
+                .h_full()
+                .p(px(4.))
+                .flex_col()
+                .gap(px(5.))
+                .bg(ink("sidebar"))
+                .child(view().size(px(7.)).rounded(px(2.)).bg(primary))
+                .children((0..4).map(move |n| {
+                    view().h(px(3.)).rounded_full().bg(if n == 0 {
+                        primary
+                    } else {
+                        muted.opacity(0.3)
+                    })
+                })),
+        )
+        .child(
+            view()
+                .flex_1()
+                .p(px(6.))
+                .flex_col()
+                .gap(px(4.))
+                .justify_center()
+                .child(view().h(px(5.)).rounded_full().bg(primary.opacity(0.65)))
+                .child(
+                    view()
+                        .w(px(16.))
+                        .h(px(3.))
+                        .rounded_full()
+                        .bg(muted.opacity(0.4)),
+                )
+                .child(
+                    view()
+                        .h(px(13.))
+                        .rounded(px(style.radii()[1]))
+                        .bg(primary.opacity(0.16)),
+                ),
+        )
+        .into_element()
+}
+
+pub(super) fn choices(app: MobileState) -> AnyElement {
+    let editing = signal(false);
+    view()
+        .flex_col()
+        .gap_3()
+        .child(text(|| t!("more.appearance.style_label")).font_weight(FontWeight::SEMIBOLD))
+        .child(
+            view().flex_row().gap_2().children(
+                [
+                    (Look::Lanpath, "mobile-style-lanpath", "Lanpath"),
+                    (Look::Midnight, "mobile-style-midnight", "Midnight"),
+                    (Look::Minimal, "mobile-style-minimal", "Minimal"),
+                ]
+                .into_iter()
+                .map(move |(style, id, name)| {
+                    let active = move || app.prefs.get().style == style;
+                    button()
+                        .test_id(id)
+                        .selected(active)
+                        .on_press(move || {
+                            let mut p = app.prefs.get();
+                            p.style = style;
+                            app.update_prefs(p);
+                        })
+                        .flex_1()
+                        .flex_col()
+                        .items_center()
+                        .gap_1()
+                        .child(
+                            view()
+                                .w_full()
+                                .p(px(3.))
+                                .rounded(crate::theme::small_radius)
+                                .border(px(2.))
+                                .border_color(move || {
+                                    if active() {
+                                        theme().primary
+                                    } else {
+                                        theme().border
+                                    }
+                                })
+                                .child(miniature(style)),
+                        )
+                        .child(
+                            text(move || {
+                                if active() {
+                                    format!("✓ {name}")
+                                } else {
+                                    name.to_owned()
+                                }
+                            })
+                            .text_size(px(12.))
+                            .text_color(move || theme().foreground),
+                        )
+                }),
+            ),
+        )
+        .child(view().h(px(1.)).bg(move || theme().border))
+        .child(text(|| t!("more.appearance.theme_label")).font_weight(FontWeight::SEMIBOLD))
+        .child(
+            view().flex_row().children(
+                [
+                    (None, "mobile-theme-auto", "more.appearance.auto_short"),
+                    (
+                        Some(ThemeId::Lanpath),
+                        "mobile-theme-lanpath",
+                        "more.appearance.theme_lanpath",
+                    ),
+                    (
+                        Some(ThemeId::Ocean),
+                        "mobile-theme-ocean",
+                        "more.appearance.theme_ocean",
+                    ),
+                    (
+                        Some(ThemeId::Teal),
+                        "mobile-theme-teal",
+                        "more.appearance.theme_teal",
+                    ),
+                    (
+                        Some(ThemeId::Custom),
+                        "mobile-theme-custom",
+                        "more.appearance.custom",
+                    ),
+                ]
+                .into_iter()
+                .map(move |(choice, id, key)| {
+                    let active = move || app.prefs.get().theme == choice;
+                    let swatch = computed(move || {
+                        let prefs = app.prefs.get();
+                        let tokens = seeded_tokens(
+                            prefs.style,
+                            choice,
+                            CustomPalette::deserialize(&prefs.custom_theme),
+                        );
+                        ["primary", "primary-foreground"]
+                            .map(|k| tokens.color(k).unwrap_or(AdaptiveColor::TRANSPARENT))
+                    });
+                    button()
+                        .test_id(id)
+                        .selected(active)
+                        .on_press(move || {
+                            if choice == Some(ThemeId::Custom) {
+                                editing.set(true);
+                                return;
+                            }
+                            editing.set(false);
+                            let mut prefs = app.prefs.get();
+                            prefs.theme = choice;
+                            app.update_prefs(prefs);
+                        })
+                        .flex_1()
+                        .flex_col()
+                        .items_center()
+                        .gap_1()
+                        .min_h(px(52.))
+                        .child(
+                            view()
+                                .size(px(34.))
+                                .rounded_full()
+                                .p(px(2.))
+                                .border(px(2.))
+                                .border_color(move || {
+                                    if active() {
+                                        theme().primary
+                                    } else {
+                                        theme().card
+                                    }
+                                })
+                                .child(
+                                    view()
+                                        .flex_1()
+                                        .w_full()
+                                        .rounded_full()
+                                        .bg(move || swatch.get()[0])
+                                        .items_center()
+                                        .justify_center()
+                                        .child(
+                                            text(move || {
+                                                if active() {
+                                                    "✓"
+                                                } else if choice == Some(ThemeId::Custom) {
+                                                    "+"
+                                                } else {
+                                                    ""
+                                                }
+                                            })
+                                            .text_color(move || swatch.get()[1]),
+                                        ),
+                                ),
+                        )
+                        .child(
+                            text(move || t!(key))
+                                .text_size(px(12.))
+                                .text_color(move || theme().foreground),
+                        )
+                }),
+            ),
+        )
+        .child(when(move || editing.get(), move || editor(app, editing)))
+        .child(view().h(px(1.)).bg(move || theme().border))
+        .into_element()
+}
+
+fn field_color(field: Signal<String>) -> Option<lanpath_theme::Color> {
+    let raw = field.get();
+    let raw = raw.trim();
+    let digits = raw.strip_prefix('#').unwrap_or(raw);
+    if digits.len() != 6 || !digits.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    parse_hex(raw)
+}
+
+fn draft(fields: [Signal<String>; 4]) -> Option<CustomPalette> {
+    let [primary, accent, background, foreground] = fields.map(field_color);
+    Some(CustomPalette {
+        primary: primary?,
+        accent: accent?,
+        background: background?,
+        foreground: foreground?,
+    })
+}
+
+fn editor(app: MobileState, editing: Signal<bool>) -> AnyElement {
+    let initial = CustomPalette::deserialize(&app.prefs.get_untracked().custom_theme);
+    let fields = [
+        initial.primary,
+        initial.accent,
+        initial.background,
+        initial.foreground,
+    ]
+    .map(|c| signal(lanpath_theme::oklch::color_to_hex(c)));
+    let preview = computed(move || {
+        let tokens = seeded_tokens(
+            app.prefs.get().style,
+            Some(ThemeId::Custom),
+            draft(fields).unwrap_or(initial),
+        );
+        [
+            "background",
+            "foreground",
+            "primary",
+            "primary-foreground",
+            "accent",
+        ]
+        .map(|k| tokens.color(k).unwrap_or(AdaptiveColor::TRANSPARENT))
+    });
+    view()
+        .flex_col()
+        .gap_2()
+        .child(
+            view()
+                .rounded(crate::theme::small_radius)
+                .p_3()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .bg(move || preview.get()[0])
+                .child(
+                    text("Lanpath")
+                        .flex_1()
+                        .text_color(move || preview.get()[1]),
+                )
+                .child(
+                    view()
+                        .size(px(18.))
+                        .rounded_full()
+                        .bg(move || preview.get()[4]),
+                )
+                .child(
+                    view()
+                        .px_3()
+                        .py_2()
+                        .rounded(move || theme().radius)
+                        .bg(move || preview.get()[2])
+                        .child(text("Aa").text_color(move || preview.get()[3])),
+                ),
+        )
+        .children(
+            [
+                ("mobile-custom-primary", "more.appearance.primary"),
+                ("mobile-custom-accent", "more.appearance.accent"),
+                ("mobile-custom-background", "more.appearance.background"),
+                ("mobile-custom-foreground", "more.appearance.foreground"),
+            ]
+            .into_iter()
+            .zip(fields)
+            .map(|((id, key), field)| {
+                view()
+                    .flex_row()
+                    .gap_2()
+                    .items_center()
+                    .child(
+                        view()
+                            .size(px(20.))
+                            .rounded_full()
+                            .border(px(1.))
+                            .border_color(move || theme().input)
+                            .bg(move || {
+                                field_color(field)
+                                    .map(|c| {
+                                        let color = crate::theme::to_nsh(c);
+                                        AdaptiveColor {
+                                            light: color,
+                                            dark: color,
+                                        }
+                                    })
+                                    .unwrap_or(theme().card)
+                            })
+                            .items_center()
+                            .justify_center()
+                            .child(when(
+                                move || field_color(field).is_none(),
+                                || text("!").text_color(move || theme().destructive),
+                            )),
+                    )
+                    .child(
+                        text(move || t!(key))
+                            .flex_1()
+                            .text_color(move || theme().foreground),
+                    )
+                    .child(view().flex_1().child(text_field(
+                        id,
+                        field,
+                        || "#RRGGBB".to_owned(),
+                        false,
+                    )))
+            }),
+        )
+        .child(when(
+            move || draft(fields).is_none(),
+            || text(|| t!("more.appearance.invalid_hex")).text_color(move || theme().destructive),
+        ))
+        .child(
+            view()
+                .flex_row()
+                .gap_2()
+                .child(view().flex_1().child(secondary_button(
+                    "mobile-custom-cancel",
+                    || t!("more.appearance.cancel_colors"),
+                    || false,
+                    move || editing.set(false),
+                )))
+                .child(view().flex_1().child(primary_button(
+                    "mobile-custom-apply",
+                    || t!("more.appearance.apply_colors"),
+                    move || draft(fields).is_none(),
+                    move || {
+                        if let Some(seed) = draft(fields) {
+                            let mut p = app.prefs.get();
+                            p.theme = Some(ThemeId::Custom);
+                            p.custom_theme = seed.serialize();
+                            app.update_prefs(p.clone());
+                            if app.prefs.get_untracked() == p {
+                                editing.set(false);
+                            }
+                        }
+                    },
+                ))),
+        )
+        .into_element()
+}

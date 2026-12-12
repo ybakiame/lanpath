@@ -392,8 +392,35 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     };
     assert_eq!(saved()["style"], "midnight");
     assert_eq!(saved()["theme"], "ocean");
+    app.press("id:mobile-theme-custom").unwrap();
+    app.press("id:mobile-custom-cancel").unwrap();
+    assert_eq!(saved()["theme"], "ocean");
+    app.press("id:mobile-theme-custom").unwrap();
+    app.clear("id:mobile-custom-primary").unwrap();
+    app.wait_for("text:/请输入六位/").unwrap();
+    assert_eq!(saved()["theme"], "ocean");
+    app.type_text("id:mobile-custom-primary", "#aa3377")
+        .unwrap();
+    app.press("id:mobile-custom-apply").unwrap();
+    assert!(
+        saved()["custom_theme"]
+            .as_str()
+            .unwrap()
+            .starts_with("#aa3377,")
+    );
+    assert_eq!(saved()["theme"], "custom");
+    assert_eq!(
+        saved()["custom_theme"].as_str().unwrap().split(',').count(),
+        4
+    );
     app.press("id:mobile-theme-auto").unwrap();
     assert_eq!(saved()["theme"], "auto");
+    assert!(
+        saved()["custom_theme"]
+            .as_str()
+            .unwrap()
+            .starts_with("#aa3377,")
+    );
     app.press("id:mobile-lang-en").unwrap();
     app.wait_for_within("Appearance & Language", Duration::from_secs(5))
         .unwrap();
