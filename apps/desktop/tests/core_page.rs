@@ -555,10 +555,10 @@ fn cancelling_proxy_enable_confirmation_writes_nothing() {
     app.wait_for("启用系统代理接管？").unwrap();
     let seen = texts(&app);
     for expected in [
-        "授权仅本次有效",
+        "每次启动核心时",
         "恢复原设置",
-        "保留其他应用的更改",
-        "重新确认",
+        "保留其他应用后续设置的代理",
+        "直到关闭此开关",
     ] {
         assert!(
             seen.iter().any(|text| text.contains(expected)),
@@ -574,8 +574,7 @@ fn cancelling_proxy_enable_confirmation_writes_nothing() {
     app.wait_for("启用系统代理接管？").unwrap();
 }
 
-/// 确认后保存偏好并授予进程内一次性授权；授权不持久化（app.toml 字节
-/// 只反映偏好字段本身）。
+/// 确认后保存持续接管偏好。
 #[test]
 fn confirming_proxy_enable_saves_preference_only() {
     let (_dir, entries) = data_root();

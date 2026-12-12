@@ -29,10 +29,14 @@ impl CoreRuntime {
             _ => None,
         };
         let stage = self.stage.lock().ok().and_then(|slot| *slot);
-        let proxy = if self.proxy_supported() {
-            Some(self.proxy_ownership())
-        } else {
-            None
+        let proxy = |active: bool| {
+            self.proxy_supported().then(|| {
+                if active {
+                    self.proxy_ownership(false)
+                } else {
+                    Ok(lanpath_client::sysproxy::SystemProxyOwnership::Unowned)
+                }
+            })
         };
         let Ok(mut slot) = self.lifecycle.try_lock() else {
             let session = self.session_snapshot();
@@ -43,7 +47,7 @@ impl CoreRuntime {
                 session,
                 unexpected_exit: self.exit_snapshot(),
                 proxy_supported: self.proxy_supported(),
-                proxy_ownership: proxy,
+                proxy_ownership: proxy(false),
             };
         };
         if let Some(manager) = slot.as_ref()
@@ -65,6 +69,7 @@ impl CoreRuntime {
             self.stop_tracker().await;
         }
         let session = self.session_snapshot();
+        let proxy = proxy(session.is_some());
         CoreStatus {
             operation,
             stage,

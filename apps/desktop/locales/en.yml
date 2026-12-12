@@ -163,13 +163,13 @@ runtime.stage.wait_ready: waiting for the core to become ready
 runtime.stage.restore_proxy_and_stop: restoring the system proxy and stopping the core
 runtime.exit.exited: The core process exited.
 runtime.exit.failed: "The core exited unexpectedly: %{error}"
-runtime.command.restore_proxy: Restoring the system proxy…
-runtime.error.restore_proxy_failed: "Failed to restore the system proxy: %{error}"
+runtime.command.restore_proxy: "Reacquiring system proxy…"
+runtime.error.restore_proxy_failed: "Could not reacquire system proxy: %{error}"
 runtime.error.proxy_unsupported: "System proxy is available only on Windows"
 runtime.proxy.unowned: not taken over
 runtime.proxy.owned: Active
-runtime.proxy.recovery_required: recovery required
-runtime.proxy.restored: "System proxy restored"
+runtime.proxy.recovery_required: "Control lost"
+runtime.proxy.restored: "System proxy reacquired"
 
 core.proxy.change_busy: "Wait for the core to finish starting or stopping."
 core.proxy.save_failed: "Failed to save the system proxy preference: %{error}"
@@ -414,7 +414,7 @@ product.logs.clear_hint: "Only this process’s memory buffer is cleared. Disk f
 product.core.empty: "No local versions in this channel. Choose another channel or check for updates to download one."
 product.core.delete_hint: "This version and its core files will be permanently removed."
 product.proxy.consent_title: "Allow system proxy takeover?"
-product.proxy.consent_hint: "The system proxy will use the local port. A running core will restart. Stopping or quitting restores prior settings and preserves changes by other apps. Confirm again after reopening."
+product.proxy.consent_hint: "Lanpath will take over manual proxy settings each time the core starts until you turn this off. Stopping restores the original settings unless another app has replaced the proxy. A running core will restart."
 product.backup.confirm_title: "Restore this backup?"
 product.backup.confirm_hint: "The core will stop after restoring the system proxy. Current data is saved as an encrypted rollback backup before preparing the restore. Restart to complete it. Configuration changes remain blocked until then."
 product.backup.preview_hint: "This preview expires after five minutes. Changing the file or password requires a new preview. Confirmation prepares replacement; restart to complete the restore."
@@ -434,7 +434,7 @@ product.action.delete: "Delete"
 product.action.cancel: "Cancel"
 product.action.confirm_delete: "Delete"
 product.action.takeover: "Allow takeover"
-product.action.restore_proxy: "Restore system proxy"
+product.action.restore_proxy: "Reacquire"
 product.action.check_updates: "Check for updates"
 product.action.use: "Use"
 product.action.compose: "Generate preview"

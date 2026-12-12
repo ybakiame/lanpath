@@ -164,12 +164,7 @@ impl Guardian {
         self.rpc.request(request)
     }
 
-    pub(crate) fn acquire(&mut self, port: u16) -> LanpathResult<()> {
-        self.request(Request::Acquire(port)).map(|_| ())
-    }
-
-    /// 显式一次性接管：仅当 GUI 侧用户已确认（进程内授权）时发送；
-    /// 共享层按 ExplicitTakeover 策略接管受支持的手动代理基线并精确归还。
+    /// 系统代理偏好开启后，由守护接管并记录原始设置。
     pub(crate) fn acquire_takeover(&mut self, port: u16) -> LanpathResult<()> {
         self.request(Request::AcquireTakeover(port)).map(|_| ())
     }
@@ -186,6 +181,9 @@ impl Guardian {
         if self.process.exited()? {
             return Ok(SystemProxyOwnership::RecoveryRequired);
         }
+        self.live_status()
+    }
+    pub(crate) fn live_status(&mut self) -> LanpathResult<SystemProxyOwnership> {
         match self.request(Request::Status)? {
             Response::Status(status) => Ok(status),
             _ => Err(failure("guardian status response mismatch")),

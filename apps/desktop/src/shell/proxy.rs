@@ -1,4 +1,4 @@
-//! 全局底栏显示代理实际归属与保存的偏好。需要恢复时在原位显示恢复按钮。
+//! 全局底栏显示代理实际归属与保存的偏好。接管失效时在开关旁提供重新接管。
 use nsh_base::theme;
 use nsh_core::prelude::*;
 
@@ -26,7 +26,9 @@ pub(super) fn footer(
         .flex_none()
         .child(
             when(
-                move || status.with(app_state::proxy_recovery_visible),
+                move || {
+                    preference.get() == Some(true) && status.with(app_state::proxy_recovery_visible)
+                },
                 move || {
                     let state = recover.clone();
                     let command = state.command;
@@ -39,13 +41,12 @@ pub(super) fn footer(
                             command.get().busy || status.with(|s| s.operation.is_some())
                         })
                         .on_press(move || {
-                            let _ = app_state::spawn_restore_proxy(&state);
+                            let _ = app_state::spawn_reacquire_proxy(&state);
                         })
                         .into_element()
                 },
             )
             .otherwise(move || {
-                let toggle = toggle.clone();
                 view()
                     .flex_row()
                     .gap_2()
@@ -63,18 +64,16 @@ pub(super) fn footer(
                         .text_size(px(12.5))
                         .text_color(move || theme().foreground),
                     )
-                    .child(view().test_id("proxy-toggle").flex_none().child(
-                        crate::ui::select::switch_labeled(
-                            move || preference.get().unwrap_or(false),
-                            || t!("core.proxy.toggle_a11y").into(),
-                            move |enabled| {
-                                spawn_toggle_proxy(toggle.clone(), confirm, error, enabled)
-                            },
-                        ),
-                    ))
                     .into_element()
             }),
-        );
+        )
+        .child(view().test_id("proxy-toggle").flex_none().child(
+            crate::ui::select::switch_labeled(
+                move || preference.get().unwrap_or(false),
+                || t!("core.proxy.toggle_a11y").into(),
+                move |enabled| spawn_toggle_proxy(toggle.clone(), confirm, error, enabled),
+            ),
+        ));
     view()
         .test_id("app-status-panel")
         .flex_col()
@@ -183,11 +182,6 @@ fn apply_proxy_enabled(state: AppState, error: Signal<Option<String>>, enabled: 
         ));
         return;
     }
-    if enabled {
-        runtime.grant_takeover_consent();
-    } else {
-        runtime.clear_takeover_consent();
-    }
     app_state::refresh_proxy_preference(&state);
     error.set(None);
     if !state.status.get().running {
@@ -200,7 +194,6 @@ fn apply_proxy_enabled(state: AppState, error: Signal<Option<String>>, enabled: 
     }
     if !app_state::spawn_restart(&state) {
         let _ = runtime.save_proxy_preference(previous);
-        runtime.clear_takeover_consent();
         app_state::refresh_proxy_preference(&state);
         error.set(Some(t!("core.proxy.restart_unavailable").to_string()));
     }

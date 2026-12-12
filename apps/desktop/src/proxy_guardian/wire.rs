@@ -11,7 +11,7 @@ const MAX_FRAME: usize = 4096;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) enum Request {
     Acquire(u16),
-    /// 显式一次性接管授权：仅在 GUI 侧用户确认后发送；服务侧映射共享
+    /// 显式接管授权：仅在用户已开启接管偏好时发送；服务侧映射共享
     /// `AcquisitionPolicy::ExplicitTakeover`。普通 `Acquire` 绝不充当
     /// 接管授权（共享层仍按 RequireDirect 拒绝外来活动代理）。
     AcquireTakeover(u16),

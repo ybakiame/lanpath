@@ -9,7 +9,8 @@
 //! - 锁顺序：调用方持有 lifecycle（启停）时本模块只取 proxy_guardian
 //!   短临界区；守护 RPC 绝不持 business 锁（配置读取在 arm 之前完成）。
 
-use std::sync::atomic::Ordering;
+use lanpath_engine::CoreManager;
+use std::time::{Duration, Instant};
 
 use lanpath_client::sysproxy::SystemProxyOwnership;
 use lanpath_common::{LanpathError, LanpathResult};
@@ -65,10 +66,7 @@ impl CoreRuntime {
     /// `127.0.0.1:port`。未启用或平台不支持时不动作；失败时守护（若已
     /// arm）与核心全部保留，由停止/显式恢复完成精确恢复。
     ///
-    /// 普通 acquire 恒为共享 RequireDirect（外来活动代理拒绝）。仅当
-    /// 用户在本进程确认过一次（`grant_takeover_consent`）时，本次
-    /// acquire 以 ExplicitTakeover 发起；授权在发起前读取并消费，成功
-    /// 或失败都只影响这一次。
+    /// 开启偏好表示持续授权，每次启动均经守护接管受支持的手动代理。
     pub(super) fn acquire_proxy(&self, enabled: bool, port: u16) -> LanpathResult<()> {
         let spawner = self.proxy_spawner();
         if !spawner.supported() {
@@ -91,33 +89,14 @@ impl CoreRuntime {
             Self::client_error(format!("系统代理守护启动失败；未接管系统代理：{error}"))
         })?;
         let armed = guardian.insert(armed);
-        // 一次性接管授权：读取并消费。普通 Acquire 绝不因此升级——未确认
-        // 时外来活动代理仍由共享层 RequireDirect 拒绝。
-        let takeover = self.proxy_takeover_consent.swap(false, Ordering::AcqRel);
-        // 意图先于 RPC：超时/丢响应可能意味着独立守护已变更 WinINet。
-        // 任何失败都保留核心与守护，绝不在此 rollback 清证据。
-        let result = if takeover {
-            armed.acquire_takeover(port)
-        } else {
-            armed.acquire(port)
-        };
-        result.map_err(|error| {
+        armed.acquire_takeover(port).map_err(|error| {
             Self::client_error(format!(
                 "系统代理守护接管失败；已保留核心与恢复资源：{error}"
             ))
-        })
-    }
-
-    /// UI 确认框确认：授予进程内一次性接管授权（不持久化，重启即失效）。
-    pub(crate) fn grant_takeover_consent(&self) {
-        self.proxy_takeover_consent.store(true, Ordering::Release);
-        tracing::info!(target: "lanpath::core_runtime",
-            "已收到一次性显式接管授权（仅本进程，不持久化）");
-    }
-
-    /// 停用系统代理偏好时清除未消费的一次性授权。
-    pub(crate) fn clear_takeover_consent(&self) {
-        self.proxy_takeover_consent.store(false, Ordering::Release);
+        })?;
+        *self.proxy_probe.lock().unwrap_or_else(|e| e.into_inner()) =
+            Some((Instant::now(), Ok(SystemProxyOwnership::Owned)));
+        Ok(())
     }
 
     /// 停止路径的守护恢复：已装配守护 shutdown（restore + 退出确认）；
@@ -136,6 +115,7 @@ impl CoreRuntime {
                 ))
             })?;
             *guardian = None;
+            *self.proxy_probe.lock().unwrap_or_else(|e| e.into_inner()) = None;
         }
         // 无装配守护时仍可能有遗留日志（如 GUI 退出后守护留下的恢复记录）：
         // 只有本应用 owner 的精确记录才授权继任守护恢复。
@@ -180,6 +160,7 @@ impl CoreRuntime {
                 Self::client_error(format!("遗留守护会话恢复/退出未确认：{error}"))
             })?;
             *guardian = None;
+            *self.proxy_probe.lock().unwrap_or_else(|e| e.into_inner()) = None;
         }
         match spawner
             .ownership(&self.proxy_owner)
@@ -208,31 +189,49 @@ impl CoreRuntime {
         }
     }
 
-    /// 状态查询使用守护真实 ownership：已装配守护优先（守护已退出返回
-    /// RecoveryRequired，不是恢复证明）；无守护按 owner 查共享会话。
-    /// 无记录且当前直连按共享语义释放；外来代理/未知变化拒绝覆盖。
-    pub(crate) fn proxy_ownership(&self) -> ProxyOwnershipProbe {
-        let spawner = self.proxy_spawner();
-        if !spawner.supported() {
-            return Err("系统代理守护仅支持 Windows".to_owned());
-        }
-        if let Some(armed) = self.proxy_guardian_lock().as_mut() {
-            return armed
-                .status()
+    /// 和核心状态共用轮询时钟，仅已接管的会话每三秒查询一次守护。
+    pub(super) fn proxy_ownership(&self, force: bool) -> ProxyOwnershipProbe {
+        let mut guardian = self.proxy_guardian_lock();
+        let mut cache = self.proxy_probe.lock().unwrap_or_else(|e| e.into_inner());
+        let (Some(armed), Some((last, result))) = (guardian.as_mut(), cache.as_mut()) else {
+            return Ok(SystemProxyOwnership::Unowned);
+        };
+        if force || last.elapsed() >= Duration::from_secs(3) {
+            *result = armed
+                .live_status()
                 .map_err(|error| format!("系统代理守护状态未知：{error}"));
+            *last = Instant::now();
         }
-        spawner
-            .ownership(&self.proxy_owner)
-            .map_err(|error| error.to_string())
+        result.clone()
     }
 
-    /// 显式“恢复系统代理”操作（UI 入口，独立任务中执行）：只允许本应用
-    /// owner，绝无条件清空；未运行时也允许（idle 恢复）。
-    pub(crate) async fn restore_system_proxy(self: &std::sync::Arc<Self>) -> LanpathResult<()> {
+    /// 点击时重新核验，串行释放旧会话并以当前设置为新基线。核心不重启。
+    pub(crate) async fn reacquire_system_proxy(self: &std::sync::Arc<Self>) -> LanpathResult<()> {
         let this = self.clone();
-        tokio::spawn(async move { this.restore_proxy() })
-            .await
-            .map_err(|error| LanpathError::Core(format!("系统代理恢复任务异常中断:{error}")))?
+        tokio::spawn(async move {
+            let _activity = this.root.activity().read().await;
+            let slot = this.lifecycle.lock().await;
+            let Some(manager) = slot.as_ref() else {
+                return Err(Self::client_error("核心未运行"));
+            };
+            if !manager.is_running().await || !this.proxy_preference()? {
+                return Err(Self::client_error("当前未启用系统代理接管"));
+            }
+            let port = this
+                .session_snapshot()
+                .ok_or_else(|| Self::client_error("核心会话已结束"))?
+                .mixed_port;
+            match this.proxy_ownership(true).map_err(Self::client_error)? {
+                SystemProxyOwnership::Owned => Ok(()),
+                SystemProxyOwnership::Unowned => Err(Self::client_error("当前会话未接管代理")),
+                SystemProxyOwnership::RecoveryRequired => {
+                    this.restore_proxy()?;
+                    this.acquire_proxy(true, port)
+                }
+            }
+        })
+        .await
+        .map_err(|e| Self::client_error(format!("重新接管任务中断：{e}")))?
     }
 
     /// 读已保存的系统代理偏好（UI 入口；同一业务锁内读取）。

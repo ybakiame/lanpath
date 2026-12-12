@@ -33,7 +33,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
@@ -104,10 +104,8 @@ pub(crate) struct CoreRuntime {
     proxy_spawner: Arc<Mutex<Arc<dyn GuardianSpawner>>>,
     /// 已装配守护（接管失败也保留，直到停止/显式恢复确认）。
     proxy_guardian: Mutex<Option<Box<dyn ArmedGuardian>>>,
-    /// 一次性显式接管授权（仅进程内，绝不持久化）：仅用户在确认框确认
-    /// 后置位；启动 acquire 时读取并消费（成功或失败都消费），普通
-    /// Acquire 仍 RequireDirect，消费后仅当次 acquire 用 ExplicitTakeover。
-    proxy_takeover_consent: AtomicBool,
+    /// 只有本次成功接管后才缓存并定期刷新归属。
+    proxy_probe: Mutex<Option<(std::time::Instant, proxy::ProxyOwnershipProbe)>>,
     /// 连接实时追踪句柄（核心运行且启用 Clash API 时拉起，停止/退出时回收）。
     tracker: tokio::sync::Mutex<Option<lanpath_client::ConnectionTrackerHandle>>,
     /// 本地 SQLite 流量统计库（惰性打开 `<data_root>/runtime/db/stats.db`，不纳入备份）。
@@ -192,7 +190,7 @@ impl CoreRuntime {
             proxy_owner,
             proxy_spawner,
             proxy_guardian: Mutex::new(None),
-            proxy_takeover_consent: AtomicBool::new(false),
+            proxy_probe: Mutex::new(None),
             tracker: tokio::sync::Mutex::new(None),
             stats: tokio::sync::OnceCell::new(),
             #[cfg(test)]

@@ -121,7 +121,7 @@ pub(crate) fn command_pending_line(
         Some(CommandKind::Start) => t!("runtime.command.start"),
         Some(CommandKind::Stop) => t!("runtime.command.stop"),
         Some(CommandKind::Restart) => t!("runtime.command.restart"),
-        Some(CommandKind::RestoreProxy) => t!("runtime.command.restore_proxy"),
+        Some(CommandKind::ReacquireProxy) => t!("runtime.command.restore_proxy"),
         None => String::new(),
     }
 }
@@ -150,7 +150,7 @@ pub(crate) fn command_result_line(result: &Option<CommandResult>) -> String {
             lanpath_common::ProcessStopKind::Forced => t!("runtime.stop.forced"),
             lanpath_common::ProcessStopKind::AlreadyStopped => t!("runtime.stop.already"),
         },
-        Some(CommandResult::ProxyRestored) => t!("runtime.proxy.restored"),
+        Some(CommandResult::ProxyReacquired) => t!("runtime.proxy.restored"),
     }
 }
 
@@ -168,7 +168,7 @@ pub(crate) fn command_error_line(error: &Option<CommandError>) -> String {
         Some(CommandError::RestartStartFailed(detail)) => {
             t!("runtime.error.restart_start_failed", error = detail.clone())
         }
-        Some(CommandError::RestoreProxyFailed(detail)) => {
+        Some(CommandError::ReacquireProxyFailed(detail)) => {
             t!("runtime.error.restore_proxy_failed", error = detail.clone())
         }
         Some(CommandError::ProxyUnsupported) => t!("runtime.error.proxy_unsupported"),
@@ -204,9 +204,11 @@ pub(crate) fn summary_error_short_line() -> String {
     t!("status.summary_error_short")
 }
 
-/// 只有明确需要恢复时才用恢复按钮替代开关。
+/// 仅在运行中已成功接管的会话失去归属时显示。
 pub(crate) fn proxy_recovery_visible(status: &RuntimeView) -> bool {
-    status.proxy_supported
+    status.running
+        && status.operation.is_none()
+        && status.proxy_supported
         && matches!(
             status.proxy_ownership,
             Some(Ok(SystemProxyOwnership::RecoveryRequired))
@@ -237,6 +239,7 @@ mod tests {
         ownership: Option<Result<SystemProxyOwnership, String>>,
     ) -> RuntimeView {
         RuntimeView {
+            running: true,
             proxy_supported: supported,
             proxy_ownership: ownership,
             ..RuntimeView::default()
@@ -245,6 +248,9 @@ mod tests {
 
     #[test]
     fn recovery_entry_requires_supported_platform_and_confirmed_need() {
+        let mut idle = status(true, Some(Ok(SystemProxyOwnership::RecoveryRequired)));
+        idle.running = false;
+        assert!(!proxy_recovery_visible(&idle));
         assert!(proxy_recovery_visible(&status(
             true,
             Some(Ok(SystemProxyOwnership::RecoveryRequired))

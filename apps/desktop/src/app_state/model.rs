@@ -51,7 +51,7 @@ pub(crate) enum CommandKind {
     Start,
     Stop,
     Restart,
-    RestoreProxy,
+    ReacquireProxy,
 }
 
 /// 命令成功后的语义结果。
@@ -59,7 +59,7 @@ pub(crate) enum CommandKind {
 pub(crate) enum CommandResult {
     Started(StartOutcome),
     Stopped(ProcessStopKind),
-    ProxyRestored,
+    ProxyReacquired,
 }
 
 /// 命令失败的结构化原因；原始业务错误保持原样，前缀由展示层翻译。
@@ -69,7 +69,7 @@ pub(crate) enum CommandError {
     StartFailed(String),
     StopFailed(String),
     RestartStartFailed(String),
-    RestoreProxyFailed(String),
+    ReacquireProxyFailed(String),
     ProxyUnsupported,
     TaskInterrupted,
 }

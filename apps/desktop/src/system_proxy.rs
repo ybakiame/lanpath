@@ -30,15 +30,17 @@ fn unsupported() -> LanpathError {
 /// 已装配守护句柄：Guardian 侧 RPC 客户端（守护进程内才是会话 owner，
 /// GUI 侧绝不直接写注册表）。
 pub(crate) trait ArmedGuardian: Send {
-    /// 普通接管：共享 RequireDirect 策略，外来活动代理拒绝。
-    fn acquire(&mut self, port: u16) -> LanpathResult<()>;
-    /// 显式一次性接管（用户已确认）：共享 ExplicitTakeover 策略。
+    /// 用户开启接管偏好后，使用共享 ExplicitTakeover 策略。
     fn acquire_takeover(&mut self, port: u16) -> LanpathResult<()>;
     fn recover_abandoned(&mut self) -> LanpathResult<()>;
     /// 只恢复本应用 owner 的已认证日志；外来/继任记录拒绝覆盖。
     fn recover_watched(&mut self) -> LanpathResult<()>;
     /// 守护真实 ownership；守护已退出返回 RecoveryRequired（不是恢复证明）。
     fn status(&mut self) -> LanpathResult<SystemProxyOwnership>;
+    /// 运行期守护退出属于通信故障，不能当成外部接管。
+    fn live_status(&mut self) -> LanpathResult<SystemProxyOwnership> {
+        self.status()
+    }
     /// 恢复 + 确认守护退出；超时/断连不是恢复证明。
     fn shutdown(&mut self) -> LanpathResult<()>;
 }
@@ -87,9 +89,6 @@ impl GuardianSpawner for WindowsGuardianSpawner {
 
 #[cfg(windows)]
 impl ArmedGuardian for crate::proxy_guardian::Guardian {
-    fn acquire(&mut self, port: u16) -> LanpathResult<()> {
-        crate::proxy_guardian::Guardian::acquire(self, port)
-    }
     fn acquire_takeover(&mut self, port: u16) -> LanpathResult<()> {
         crate::proxy_guardian::Guardian::acquire_takeover(self, port)
     }
@@ -101,6 +100,9 @@ impl ArmedGuardian for crate::proxy_guardian::Guardian {
     }
     fn status(&mut self) -> LanpathResult<SystemProxyOwnership> {
         crate::proxy_guardian::Guardian::status(self)
+    }
+    fn live_status(&mut self) -> LanpathResult<SystemProxyOwnership> {
+        crate::proxy_guardian::Guardian::live_status(self)
     }
     fn shutdown(&mut self) -> LanpathResult<()> {
         crate::proxy_guardian::Guardian::shutdown(self)

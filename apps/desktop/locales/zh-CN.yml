@@ -163,13 +163,13 @@ runtime.stage.wait_ready: 等待核心就绪
 runtime.stage.restore_proxy_and_stop: 恢复系统代理并停止核心进程
 runtime.exit.exited: 核心进程已退出
 runtime.exit.failed: 核心进程异常退出：%{error}
-runtime.command.restore_proxy: 正在恢复系统代理…
-runtime.error.restore_proxy_failed: 恢复系统代理失败：%{error}
+runtime.command.restore_proxy: "正在重新接管系统代理…"
+runtime.error.restore_proxy_failed: "重新接管失败：%{error}"
 runtime.error.proxy_unsupported: "仅 Windows 支持系统代理"
 runtime.proxy.unowned: 未接管
 runtime.proxy.owned: 已接管
-runtime.proxy.recovery_required: 需要恢复
-runtime.proxy.restored: "系统代理已恢复"
+runtime.proxy.recovery_required: "已失去接管"
+runtime.proxy.restored: "已重新接管系统代理"
 
 core.proxy.change_busy: "核心正在启停，请稍后再试"
 core.proxy.save_failed: 保存系统代理偏好失败：%{error}
@@ -414,7 +414,7 @@ product.logs.clear_hint: "仅清空本次进程的日志缓冲，不删除磁盘
 product.core.empty: "此通道尚无本地版本，可切换通道或检查更新后下载。"
 product.core.delete_hint: "将删除该版本目录及其中的核心文件，无法撤销。"
 product.proxy.consent_title: "启用系统代理接管？"
-product.proxy.consent_hint: "系统代理将指向本地端口，运行中的核心会重启。停止核心或退出时恢复原设置，保留其他应用的更改。授权仅本次有效，重开应用需重新确认。"
+product.proxy.consent_hint: "每次启动核心时，Lanpath 都会接管系统手动代理，直到关闭此开关。停止时恢复原设置，保留其他应用后续设置的代理。运行中的核心会重启。"
 product.backup.confirm_title: "恢复此备份？"
 product.backup.confirm_hint: "将停止核心（系统代理按原值精确恢复），把当前配置加密保存为回滚备份，然后准备恢复所选备份。准备完成后需重启应用；重启前订阅、覆写、请求设置与核心库存的修改均被拒绝。"
 product.backup.preview_hint: "预览绑定一次性授权，300 秒后过期；改密码或换文件需重新解密。确认后不可撤销，准备完成需重启应用。"
@@ -434,7 +434,7 @@ product.action.delete: "删除"
 product.action.cancel: "取消"
 product.action.confirm_delete: "确认删除"
 product.action.takeover: "确认接管"
-product.action.restore_proxy: "恢复系统代理"
+product.action.restore_proxy: "重新接管"
 product.action.check_updates: "检查更新"
 product.action.use: "使用"
 product.action.compose: "生成配置预览"

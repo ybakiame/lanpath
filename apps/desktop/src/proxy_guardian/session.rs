@@ -9,7 +9,7 @@ use lanpath_common::LanpathResult;
 /// 不是 Windows 真实 WinINet。
 pub(super) trait GuardianSession {
     /// 共享 `acquire_with_policy` 直通：普通请求恒为 RequireDirect，
-    /// 显式接管授权（用户一次性确认）才使用 ExplicitTakeover。
+    /// 显式接管授权（已开启接管偏好）才使用 ExplicitTakeover。
     fn acquire(&self, port: u16, policy: AcquisitionPolicy) -> LanpathResult<()>;
     fn status(&self) -> LanpathResult<SystemProxyOwnership>;
     fn restore(&self) -> LanpathResult<()>;

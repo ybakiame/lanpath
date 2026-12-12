@@ -414,8 +414,8 @@ pub(crate) fn spawn_restart(state: &AppState) -> bool {
     })
 }
 
-/// 显式恢复系统代理：只按本应用 owner 的守护记录恢复，未运行时也允许。
-pub(crate) fn spawn_restore_proxy(state: &AppState) -> bool {
+/// 仅运行中失去接管的会话允许用户重新接管。
+pub(crate) fn spawn_reacquire_proxy(state: &AppState) -> bool {
     let status = state.status.get();
     if state.command.get().busy || status.operation.is_some() {
         return false;
@@ -426,17 +426,20 @@ pub(crate) fn spawn_restore_proxy(state: &AppState) -> bool {
         });
         return false;
     }
+    if !proxy_recovery_visible(&status) || state.proxy_preference.get() != Some(true) {
+        return false;
+    }
     let Some(runtime) = state.runtime.clone() else {
         state.command.update(|command| {
             command.error = Some(CommandError::RuntimeUnavailable);
         });
         return false;
     };
-    run_command(state, CommandKind::RestoreProxy, async move {
+    run_command(state, CommandKind::ReacquireProxy, async move {
         runtime
-            .restore_system_proxy()
+            .reacquire_system_proxy()
             .await
-            .map(|()| CommandResult::ProxyRestored)
-            .map_err(|error| CommandError::RestoreProxyFailed(error.to_string()))
+            .map(|()| CommandResult::ProxyReacquired)
+            .map_err(|error| CommandError::ReacquireProxyFailed(error.to_string()))
     })
 }

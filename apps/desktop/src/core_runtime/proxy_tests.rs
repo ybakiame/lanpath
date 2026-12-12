@@ -1,5 +1,5 @@
 //! CoreRuntime 系统代理守护编排测试：fake spanner 按共享 session 契约
-//! 建模启动/停止/异常路径与一次性接管授权（consent）语义。它是 fixture，
+//! 建模启动/停止/异常路径与持续接管偏好语义。它是 fixture，
 //! 不是 Windows 真实 WinINet（真实验收由主代理执行）。
 
 use std::path::{Path, PathBuf};
@@ -18,7 +18,6 @@ use crate::system_proxy::{ArmedGuardian, GuardianSpawner};
 struct ProxyProbe {
     calls: Vec<String>,
     arm_fail: bool,
-    acquire_fail: bool,
     takeover_acquire_fail: bool,
     shutdown_fail: bool,
     recover_fail: bool,
@@ -36,7 +35,6 @@ impl Default for ProxyProbe {
         Self {
             calls: Vec::new(),
             arm_fail: false,
-            acquire_fail: false,
             takeover_acquire_fail: false,
             shutdown_fail: false,
             recover_fail: false,
@@ -59,15 +57,6 @@ impl FakeArmed {
 }
 
 impl ArmedGuardian for FakeArmed {
-    fn acquire(&mut self, port: u16) -> LanpathResult<()> {
-        self.record(&format!("acquire:{port}"));
-        if self.probe.lock().unwrap().acquire_fail {
-            return Err(lanpath_common::LanpathError::Client(
-                "fixture foreign manual proxy refused".into(),
-            ));
-        }
-        Ok(())
-    }
     fn acquire_takeover(&mut self, port: u16) -> LanpathResult<()> {
         self.record(&format!("acquire_takeover:{port}"));
         if self.probe.lock().unwrap().takeover_acquire_fail {
@@ -264,10 +253,10 @@ async fn start_with_proxy_pref_arms_guardian_and_acquires_after_ready() {
         vec![
             format!("ownership:{owner}"),
             format!("arm:{owner}"),
-            "acquire:18241".to_owned()
+            "acquire_takeover:18241".to_owned()
         ]
     );
-    // 状态查询走守护真实 ownership。
+    // 成功后使用接管结果，短时间内不额外查询。
     core.probe.lock().unwrap().armed_status = SystemProxyOwnership::Owned;
     let status = core.runtime.status().await;
     assert!(status.proxy_supported);
@@ -281,8 +270,7 @@ async fn start_with_proxy_pref_arms_guardian_and_acquires_after_ready() {
     let expected = vec![
         format!("ownership:{owner}"),
         format!("arm:{owner}"),
-        "acquire:18241".to_owned(),
-        "status".to_owned(),
+        "acquire_takeover:18241".to_owned(),
         "shutdown".to_owned(),
         format!("has_journal:{owner}"),
     ];
@@ -292,7 +280,7 @@ async fn start_with_proxy_pref_arms_guardian_and_acquires_after_ready() {
 #[tokio::test]
 async fn acquire_failure_keeps_core_running_and_preserves_evidence() {
     let (core, _binary) = proxy_core_with_subscription(18251, 18252);
-    core.probe.lock().unwrap().acquire_fail = true;
+    core.probe.lock().unwrap().takeover_acquire_fail = true;
     let error = core.runtime.start().await.expect_err("acquire fails");
     assert!(
         error.to_string().contains("系统代理守护接管失败"),
@@ -305,8 +293,6 @@ async fn acquire_failure_keeps_core_running_and_preserves_evidence() {
         .await
         .expect("mixed listener still alive");
     // 停止完成精确恢复：shutdown + owner 精确检查，核心随后回收。
-    // （测试前面对 status() 的轮询也经守护真实 ownership；停止后最后的
-    // status() 回落到共享会话 ownership 查询。）
     let kind = core.runtime.stop().await.expect("stop restores");
     assert_eq!(kind, ProcessStopKind::Forced);
     assert!(!core.runtime.status().await.running);
@@ -316,11 +302,9 @@ async fn acquire_failure_keeps_core_running_and_preserves_evidence() {
         vec![
             format!("ownership:{owner}"),
             format!("arm:{owner}"),
-            "acquire:18251".to_owned(),
-            "status".to_owned(),
+            "acquire_takeover:18251".to_owned(),
             "shutdown".to_owned(),
             format!("has_journal:{owner}"),
-            format!("ownership:{owner}"),
         ]
     );
 }
@@ -339,7 +323,7 @@ async fn start_recovers_abandoned_journal_before_starting_core() {
         "recover_abandoned".to_owned(),
         "shutdown".to_owned(),
         format!("arm:{owner}"),
-        "acquire:18261".to_owned(),
+        "acquire_takeover:18261".to_owned(),
     ];
     assert_eq!(calls(&core.probe), expected);
     core.runtime.stop().await.expect("stop");
@@ -409,116 +393,78 @@ async fn drop_attempts_guardian_restore_before_terminating_core() {
 }
 
 #[tokio::test]
-async fn status_reports_probe_error_as_unknown_instead_of_unowned() {
-    let core = proxy_core();
+
+async fn idle_and_disabled_status_do_not_probe_external_proxy() {
+    let (core, _binary) = proxy_core_with_subscription(18301, 18302);
     core.probe.lock().unwrap().ownership_fail = true;
-    // 查询错误如实上屏（未知错误），绝不伪造成“未接管”。
     let status = core.runtime.status().await;
-    assert!(status.proxy_supported);
-    let ownership = status.proxy_ownership.expect("supported");
-    let error = ownership.expect_err("probe error surfaces");
-    assert!(error.contains("fixture ownership query failed"), "{error}");
+    assert_eq!(
+        status.proxy_ownership,
+        Some(Ok(SystemProxyOwnership::Unowned))
+    );
+    assert!(calls(&core.probe).is_empty());
+    core.probe.lock().unwrap().ownership_fail = false;
+    core.runtime.save_proxy_preference(false).unwrap();
+    core.runtime.start().await.unwrap();
+    let before = calls(&core.probe);
+    assert!(acquire_kinds(&core.probe).is_empty());
+    core.runtime.status().await;
+    assert_eq!(calls(&core.probe), before);
+    assert!(core.runtime.reacquire_system_proxy().await.is_err());
+    core.runtime.stop().await.unwrap();
 }
 
 #[tokio::test]
-async fn explicit_restore_uses_only_owner_exact_recovery() {
-    let (core, _binary) = proxy_core_with_subscription(18301, 18302);
-    core.runtime.start().await.expect("start");
-    core.runtime.stop().await.expect("stop");
-    // 显式恢复：无装配守护时先查 owner 精确记录，有才 arm 继任守护恢复。
+async fn lost_ownership_requires_manual_reacquisition_and_keeps_core() {
+    let (core, _binary) = proxy_core_with_subscription(18311, 18312);
+    core.runtime.start().await.unwrap();
+    core.probe.lock().unwrap().armed_status = SystemProxyOwnership::RecoveryRequired;
+    assert_eq!(
+        core.runtime.proxy_ownership(true),
+        Ok(SystemProxyOwnership::RecoveryRequired)
+    );
+    let before = calls(&core.probe);
+    for _ in 0..3 {
+        assert_eq!(
+            core.runtime.status().await.proxy_ownership,
+            Some(Ok(SystemProxyOwnership::RecoveryRequired))
+        );
+    }
+    assert_eq!(before, calls(&core.probe));
+    core.runtime.reacquire_system_proxy().await.unwrap();
+    assert_eq!(
+        acquire_kinds(&core.probe),
+        vec!["acquire_takeover:18311"; 2]
+    );
+    let status = core.runtime.status().await;
+    assert!(status.running);
+    assert_eq!(
+        status.proxy_ownership,
+        Some(Ok(SystemProxyOwnership::Owned))
+    );
+    core.probe.lock().unwrap().armed_status = SystemProxyOwnership::Owned;
+    core.runtime.reacquire_system_proxy().await.unwrap();
+    assert_eq!(acquire_kinds(&core.probe).len(), 2);
+    core.runtime.stop().await.unwrap();
+    assert!(core.runtime.reacquire_system_proxy().await.is_err());
+    core.runtime.start().await.unwrap();
+    assert_eq!(acquire_kinds(&core.probe).len(), 3);
+    core.runtime.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn idle_stop_recovers_only_exact_owner_journal() {
+    let core = proxy_core();
     core.probe.lock().unwrap().journal = true;
-    let probe = core.probe.clone();
-    let before = calls(&probe).len();
-    core.runtime
-        .restore_system_proxy()
-        .await
-        .expect("explicit restore");
+    core.runtime.restore_proxy().unwrap();
     let owner = core.runtime.proxy_owner_for_test();
     assert_eq!(
-        calls(&probe)[before..],
+        calls(&core.probe),
         vec![
             format!("has_journal:{owner}"),
             format!("arm:{owner}"),
-            "recover_watched".to_owned(),
-            "shutdown".to_owned(),
+            "recover_watched".into(),
+            "shutdown".into()
         ]
     );
-}
-
-// ---------- 一次性显式接管授权（consent） ----------
-
-/// 未确认：外来活动代理仍被共享 RequireDirect 拒绝（fixture 以普通
-/// acquire 失败建模），绝不升级为 takeover。
-#[tokio::test]
-async fn unconfirmed_foreign_proxy_is_refused_via_plain_acquire() {
-    let (core, _binary) = proxy_core_with_subscription(18311, 18312);
-    core.probe.lock().unwrap().acquire_fail = true;
-    let error = core.runtime.start().await.expect_err("foreign refused");
-    assert!(
-        error.to_string().contains("系统代理守护接管失败"),
-        "{error}"
-    );
-    assert!(
-        error
-            .to_string()
-            .contains("fixture foreign manual proxy refused")
-    );
-    assert_eq!(acquire_kinds(&core.probe), vec!["acquire:18311"]);
-    // 核心与证据保留，可停止恢复。
-    assert!(core.runtime.status().await.running);
-    core.runtime.stop().await.expect("stop");
-}
-
-/// 确认一次只影响一次：首次 acquire 为 takeover，之后回到普通 Acquire。
-#[tokio::test]
-async fn one_consent_enables_exactly_one_takeover() {
-    let (core, _binary) = proxy_core_with_subscription(18321, 18322);
-    core.runtime.grant_takeover_consent();
-    core.runtime.start().await.expect("takeover start");
-    core.runtime.stop().await.expect("stop");
-    core.runtime.start().await.expect("plain start");
-    core.runtime.stop().await.expect("stop");
-    assert_eq!(
-        acquire_kinds(&core.probe),
-        vec!["acquire_takeover:18321", "acquire:18321"]
-    );
-}
-
-/// 授权在成功或失败时都消费：takeover 失败后再次启动不再携带授权。
-#[tokio::test]
-async fn consent_is_consumed_even_when_takeover_fails() {
-    let (core, _binary) = proxy_core_with_subscription(18331, 18332);
-    core.runtime.grant_takeover_consent();
-    core.probe.lock().unwrap().takeover_acquire_fail = true;
-    core.runtime.start().await.expect_err("takeover refused");
-    core.runtime.stop().await.expect("stop retains evidence");
-    // 授权已消费：再次启动走普通 Acquire 并成功。
-    core.runtime.start().await.expect("plain start");
-    core.runtime.stop().await.expect("stop");
-    assert_eq!(
-        acquire_kinds(&core.probe),
-        vec!["acquire_takeover:18331", "acquire:18331"]
-    );
-}
-
-/// 停用清授权：clear 后即使曾确认也回到普通 Acquire。
-#[tokio::test]
-async fn disabling_clears_takeover_consent() {
-    let (core, _binary) = proxy_core_with_subscription(18341, 18342);
-    core.runtime.grant_takeover_consent();
-    core.runtime.clear_takeover_consent();
-    core.runtime.start().await.expect("plain start");
-    core.runtime.stop().await.expect("stop");
-    assert_eq!(acquire_kinds(&core.probe), vec!["acquire:18341"]);
-}
-
-/// 授权不持久化：授予 consent 不触碰任何配置文件（新进程天然无授权，
-/// 由 build() 的 AtomicBool::new(false) 保证）。
-#[test]
-fn consent_is_process_local_and_never_persisted() {
-    let (core, _binary) = proxy_core_with_subscription(18351, 18352);
-    let path = core.root.join("app.toml");
-    let before = std::fs::read(&path).expect("read app.toml");
-    core.runtime.grant_takeover_consent();
-    assert_eq!(std::fs::read(&path).expect("reread"), before);
 }
