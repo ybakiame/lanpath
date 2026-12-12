@@ -2,7 +2,7 @@
 //! 仅保存自定义规则列表，不包含最终覆写切片；合成时注入 sing-box 配置。
 pub(crate) mod builtins;
 pub(crate) mod dns;
-pub(crate) mod syntax;
+pub(crate) use lanpath_client::rules::{normalize_singbox_ports, syntax};
 mod trace;
 
 pub(crate) use syntax::{parse_lines, rule_line};
@@ -19,30 +19,6 @@ use std::{path::Path, sync::Arc};
 /// 将启用规则按序注入 sing-box `route.rules`。
 pub(crate) fn apply_singbox_rules(config: &mut Value, rules: &[LocalRule]) {
     lanpath_client::rules::apply_singbox_rules(config, rules);
-}
-
-/// 共享旧模型使用字符串端口；核心要求单端口为数字、范围为 port_range。
-pub(crate) fn normalize_singbox_ports(config: &mut Value) {
-    if let Some(rules) = config
-        .pointer_mut("/route/rules")
-        .and_then(Value::as_array_mut)
-    {
-        for rule in rules {
-            if let Some(port) = rule.get("port").and_then(Value::as_str).map(str::to_owned) {
-                if let Ok(number) = port.parse::<u16>() {
-                    rule["port"] = number.into();
-                } else if syntax::validate_port(&port).is_ok()
-                    && let Some(object) = rule.as_object_mut()
-                {
-                    object.remove("port");
-                    object.insert(
-                        "port_range".into(),
-                        serde_json::json!([port.replace('-', ":")]),
-                    );
-                }
-            }
-        }
-    }
 }
 
 #[derive(Clone)]

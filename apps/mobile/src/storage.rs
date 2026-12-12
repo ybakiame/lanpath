@@ -57,6 +57,7 @@ pub fn ensure_initialized(root: &Path) -> LanpathResult<PathBuf> {
         resource_storage::persist_subscriptions(root, &[])?;
     }
     SingboxOverwriteStore::new(root.to_path_buf()).ensure_initialized()?;
+    lanpath_client::rules::builtins::initialize(root, rule_version())?;
     Ok(root.to_path_buf())
 }
 
@@ -84,4 +85,76 @@ pub fn save_config(cfg: &ClientConfig) -> LanpathResult<()> {
         ));
     }
     cfg.save()
+}
+
+pub(crate) fn rule_version() -> u64 {
+    let version = crate::platform::current_platform()
+        .vpn_status()
+        .core_version;
+    lanpath_client::rules::builtins::format_version(&version)
+}
+
+use lanpath_client::rulesets::{RuleSetEntry, RuleSetSource, RuleSetStore};
+
+/// 下载期间可能有新的本地条件写入。只合并来源未变的远程缓存状态。
+pub(crate) fn merge_updates(
+    store: &RuleSetStore,
+    updated: &[RuleSetEntry],
+) -> LanpathResult<Vec<RuleSetEntry>> {
+    let _guard = lock();
+    let mut latest = store.load_manifest()?;
+    for item in &mut latest.items {
+        if matches!(item.source, RuleSetSource::Remote { .. })
+            && let Some(remote) = updated
+                .iter()
+                .find(|e| e.id == item.id && e.source == item.source)
+        {
+            item.remote_state = remote.remote_state.clone();
+        }
+    }
+    store.save_manifest(&latest)?;
+    Ok(latest.items)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lanpath_client::rules::{builtins, load_rules, persist_rules, syntax::parse_lines};
+
+    #[test]
+    fn repair_preserves_old_rules_and_secret_and_only_groups_new_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let old = parse_lines("domain old.example -> direct").unwrap();
+        persist_rules(root, &old).unwrap();
+        ensure_initialized(root).unwrap();
+        let mut cfg = load_config(root).unwrap();
+        assert!(!cfg.clash_api_secret.is_empty());
+        cfg.clash_api_secret = "  ".into();
+        assert!(save_config(&cfg).is_err());
+        cfg.save().unwrap();
+        ensure_initialized(root).unwrap();
+        cfg = load_config(root).unwrap();
+        assert!(!cfg.clash_api_secret.trim().is_empty());
+        cfg.clash_api_secret = "custom-value".into();
+        save_config(&cfg).unwrap();
+        let store = RuleSetStore::new(root.to_owned());
+        let initial = store.load().unwrap();
+        assert_eq!(initial.len(), 3);
+        let path = store.backing_file_path("lanpath-direct", initial[0].file_format());
+        let input=parse_lines("suffix kimi.com -> direct\ndomain ads.example -> block\nkeyword cloud -> proxy\nruleset geosite-cn -> direct\ndomain game.example -> games").unwrap();
+        builtins::insert(root, rule_version(), input, true).unwrap();
+        merge_updates(&store, &initial).unwrap();
+        fs::remove_file(&path).unwrap();
+        ensure_initialized(root).unwrap();
+        assert_eq!(load_config(root).unwrap().clash_api_secret, "custom-value");
+        let rules = load_rules(root).unwrap();
+        assert_eq!(rules.len(), 6);
+        assert_eq!(rules[2].id, old[0].id);
+        assert!(fs::read_to_string(path).unwrap().contains("kimi.com"));
+        assert_eq!(
+            builtins::texts(root).unwrap(),
+            ["suffix kimi.com", "keyword cloud", "domain ads.example"]
+        );
+    }
 }

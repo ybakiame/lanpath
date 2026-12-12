@@ -68,17 +68,15 @@ pub async fn compose_active_singbox_config(root: &Path) -> LanpathResult<Compose
 
     let features = mobile_panel_features(root, &overwrite, &cfg);
     apply_panel_features(&mut value, &features);
-    if let Ok(rules) = lanpath_client::rules::load_rules(root)
-        && !rules.is_empty()
-    {
+    let rules = lanpath_client::rules::load_rules(root)?;
+    if !rules.is_empty() {
         lanpath_client::rules::apply_singbox_rules(&mut value, &rules);
     }
 
     // 同步展开规则集分组（含 rules.toml 中的 @group）与本地受管规则集引用。
     let ruleset_store = lanpath_client::rulesets::RuleSetStore::new(root.to_path_buf());
-    if let Ok(mut manifest) = ruleset_store.load_manifest()
-        && (!manifest.groups.is_empty() || !manifest.items.is_empty())
-    {
+    let mut manifest = ruleset_store.load_manifest()?;
+    if !manifest.groups.is_empty() || !manifest.items.is_empty() {
         let _ = lanpath_client::rulesets::expand_rule_set_groups(&mut value, &manifest.groups);
         if !manifest.items.is_empty() {
             let requests = if cfg.request_proxy_mode == RequestProxyMode::Core {
@@ -95,7 +93,7 @@ pub async fn compose_active_singbox_config(root: &Path) -> LanpathResult<Compose
             )
             .await;
             if changed {
-                let _ = ruleset_store.save_manifest(&manifest);
+                manifest.items = crate::storage::merge_updates(&ruleset_store, &manifest.items)?;
             }
             let missing_tags = lanpath_client::rulesets::apply_managed_rule_sets(
                 root,

@@ -2,9 +2,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use lanpath_client::rules::{
-    LocalRule, RuleAction, RuleAdvancedOptions, RuleMatchType, load_rules, persist_rules,
-};
+use lanpath_client::rules::{LocalRule, RuleAction, RuleAdvancedOptions, RuleMatchType, builtins};
 use nsh_base::theme;
 use nsh_core::prelude::*;
 use uuid::Uuid;
@@ -211,26 +209,28 @@ fn add_rule(app: MobileState, ui: RulesUiState) {
     let now_secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    let mut rules = load_rules(&app.data_dir()).unwrap_or_default();
-    let min_order = rules.iter().map(|r| r.sort_order).min().unwrap_or(0);
-    rules.insert(
-        0,
-        LocalRule {
-            id: Uuid::new_v4().to_string(),
-            name: String::new(),
-            enabled: true,
-            match_type,
-            target,
-            action,
-            advanced: RuleAdvancedOptions::default(),
-            note: String::new(),
-            created_at: now_secs,
-            sort_order: min_order.saturating_sub(1),
-            builtin: false,
-        },
-    );
-    match persist_rules(&app.data_dir(), &rules) {
-        Ok(()) => {
+    let rule = LocalRule {
+        id: Uuid::new_v4().to_string(),
+        name: String::new(),
+        enabled: true,
+        match_type,
+        target,
+        action,
+        advanced: RuleAdvancedOptions::default(),
+        note: String::new(),
+        created_at: now_secs,
+        sort_order: 0,
+        builtin: false,
+    };
+    let result = {
+        let version = crate::storage::rule_version();
+        let _guard = crate::storage::lock();
+        builtins::insert(&app.data_dir(), version, vec![rule], true)
+            .and_then(|(rules, _)| Ok((rules, builtins::texts(&app.data_dir())?)))
+    };
+    match result {
+        Ok((rules, lists)) => {
+            ui.lists.set(lists);
             ui.items.set(rules);
             ui.draft_target.set(String::new());
             ui.form_open.set(false);

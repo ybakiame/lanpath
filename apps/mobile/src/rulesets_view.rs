@@ -144,6 +144,7 @@ fn entry_card(
     let initial = entry_sig.get();
     let id_upd = initial.id.clone();
     let id_upd_busy = initial.id.clone();
+    let builtin = lanpath_client::rules::builtins::index(&initial.id).is_some();
     let edit_entry = initial.clone();
     let id_del = initial.id;
     let is_remote = matches!(initial.source, RuleSetSource::Remote { .. });
@@ -245,7 +246,7 @@ fn entry_card(
                     "mobile-ruleset-delete",
                     Tone::Danger,
                     || t!("common.delete"),
-                    move || ui.busy.get(),
+                    move || builtin || ui.busy.get(),
                     move || remove_entry(app, ui, &id_del),
                 )),
         )
@@ -328,7 +329,7 @@ pub fn run_update_one(app: MobileState, ui: RuleSetsUiState, id: String) {
                 .ok_or_else(|| lanpath_common::LanpathError::Client("规则集不存在".into()))?;
             let status = update_one(&root, entry, cfg.as_ref()).await?;
             let tag = entry.tag.clone();
-            store.save_manifest(&manifest)?;
+            manifest.items = crate::storage::merge_updates(&store, &manifest.items)?;
             Ok::<(String, RuleSetUpdateStatus, Vec<RuleSetEntry>), lanpath_common::LanpathError>((
                 tag,
                 status,
@@ -370,7 +371,7 @@ fn run_update_all(app: MobileState, ui: RuleSetsUiState) {
             let mut manifest = store.load_manifest()?;
             let cfg = load_config(&root).ok();
             let outcome = update_all(&root, &mut manifest.items, cfg.as_ref()).await;
-            store.save_manifest(&manifest)?;
+            manifest.items = crate::storage::merge_updates(&store, &manifest.items)?;
             Ok::<_, lanpath_common::LanpathError>((outcome, manifest.items))
         },
         move |res| {

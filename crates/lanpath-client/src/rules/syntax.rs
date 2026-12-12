@@ -1,8 +1,8 @@
 //! 简短的批量规则输入，先整批解析，任一错误不写盘。
-use lanpath_client::{LocalRule, RuleAction, RuleAdvancedOptions, RuleMatchType};
+use crate::{LocalRule, RuleAction, RuleAdvancedOptions, RuleMatchType};
 use lanpath_common::{LanpathError, LanpathResult};
 
-pub(crate) fn parse_lines(source: &str) -> LanpathResult<Vec<LocalRule>> {
+pub fn parse_lines(source: &str) -> LanpathResult<Vec<LocalRule>> {
     let mut rules = Vec::new();
     for (number, line) in source.lines().enumerate() {
         let line = line.trim();
@@ -39,6 +39,9 @@ pub(super) fn parse_line(line: &str) -> Result<LocalRule, String> {
             validate_cidr(target)?;
             RuleMatchType::IpCidr
         }
+        #[cfg(target_os = "android")]
+        "package" => RuleMatchType::AppPackage,
+        #[cfg(not(target_os = "android"))]
         "process" => RuleMatchType::ProcessName,
         "port" => {
             validate_port(target)?;
@@ -90,7 +93,7 @@ pub(super) fn parse_line(line: &str) -> Result<LocalRule, String> {
         builtin: false,
     })
 }
-pub(crate) fn normalize_domain(value: &str) -> Result<String, String> {
+pub fn normalize_domain(value: &str) -> Result<String, String> {
     let value = value.trim().trim_end_matches('.').to_ascii_lowercase();
     if value.is_empty()
         || value.len() > 253
@@ -129,24 +132,27 @@ pub(super) fn validate_port(target: &str) -> Result<(), String> {
     Ok(())
 }
 pub(super) fn validate_ruleset_target(target: &str) -> Result<(), String> {
-    let tags = lanpath_client::rules::parse_rule_set_tags(target);
+    let tags = crate::rules::parse_rule_set_tags(target);
     if tags.is_empty() {
         return Err("请输入规则集标签或 @分组（多个用逗号分隔）".into());
     }
     for token in &tags {
         let raw = token
-            .strip_prefix(lanpath_client::rulesets::GROUP_REF_PREFIX)
+            .strip_prefix(crate::rulesets::GROUP_REF_PREFIX)
             .unwrap_or(token);
-        lanpath_client::rulesets::validate_rule_set_tag(raw).map_err(|e| e.to_string())?;
+        crate::rulesets::validate_rule_set_tag(raw).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
-pub(crate) fn rule_line(rule: &LocalRule) -> String {
+pub fn rule_line(rule: &LocalRule) -> String {
     let kind = match rule.match_type {
         RuleMatchType::Domain => "domain",
         RuleMatchType::DomainSuffix => "suffix",
         RuleMatchType::DomainKeyword => "keyword",
         RuleMatchType::IpCidr => "cidr",
+        #[cfg(target_os = "android")]
+        RuleMatchType::AppPackage => "package",
+        #[cfg(not(target_os = "android"))]
         RuleMatchType::ProcessName => "process",
         RuleMatchType::Port => "port",
         RuleMatchType::Final => "final",
@@ -155,17 +161,22 @@ pub(crate) fn rule_line(rule: &LocalRule) -> String {
     };
     format!("{kind} {} -> {}", rule.target, rule.action.outbound_tag())
 }
-pub(crate) fn editable(rule: &LocalRule) -> bool {
+pub fn editable(rule: &LocalRule) -> bool {
     !rule.advanced.invert
         && !rule.advanced.no_resolve
-        && matches!(
-            rule.match_type,
-            RuleMatchType::Domain
-                | RuleMatchType::DomainSuffix
-                | RuleMatchType::DomainKeyword
-                | RuleMatchType::IpCidr
-                | RuleMatchType::ProcessName
-                | RuleMatchType::Port
-                | RuleMatchType::RuleSet
-        )
+        && match rule.match_type {
+            #[cfg(target_os = "android")]
+            RuleMatchType::AppPackage => true,
+            #[cfg(not(target_os = "android"))]
+            RuleMatchType::ProcessName => true,
+            _ => matches!(
+                rule.match_type,
+                RuleMatchType::Domain
+                    | RuleMatchType::DomainSuffix
+                    | RuleMatchType::DomainKeyword
+                    | RuleMatchType::IpCidr
+                    | RuleMatchType::Port
+                    | RuleMatchType::RuleSet
+            ),
+        }
 }

@@ -291,6 +291,32 @@ fn build_singbox_rule_entry(rule: &LocalRule) -> Value {
     Value::Object(map)
 }
 
+pub mod builtins;
+pub mod syntax;
+/// 共享旧模型使用字符串端口；核心要求单端口为数字、范围为 port_range。
+pub fn normalize_singbox_ports(config: &mut Value) {
+    if let Some(rules) = config
+        .pointer_mut("/route/rules")
+        .and_then(Value::as_array_mut)
+    {
+        for rule in rules {
+            if let Some(port) = rule.get("port").and_then(Value::as_str).map(str::to_owned) {
+                if let Ok(number) = port.parse::<u16>() {
+                    rule["port"] = number.into();
+                } else if syntax::validate_port(&port).is_ok()
+                    && let Some(object) = rule.as_object_mut()
+                {
+                    object.remove("port");
+                    object.insert(
+                        "port_range".into(),
+                        serde_json::json!([port.replace('-', ":")]),
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
