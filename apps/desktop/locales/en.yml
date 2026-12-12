@@ -843,3 +843,11 @@ logs.search: Search visible logs
 logs.no_match: No matching logs. Change the search or filters.
 logs.matches: "%{count} of %{total} entries match"
 connections.no_match: No matching connections. Change the search or outbound filter.
+rules.domains.title: Domain lists
+rules.domains.hint: One domain per line, including subdomains. Saving an empty list removes its rule.
+rules.domains.managed: Edit on Rules
+rules.domains.delete: This deletes the entire domain list and its rule.
+rules.domains.direct: Direct
+rules.domains.proxy: Proxy
+rules.domains.block: Block
+rules.domains.count: "%{name} · %{count} domains"

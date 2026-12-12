@@ -63,6 +63,9 @@ impl RuleSetsService {
     }
 
     pub(crate) fn upsert(&self, mut entry: RuleSetEntry) -> LanpathResult<RuleSetsSnapshot> {
+        if crate::rules::domains::index(&entry.id).is_some() {
+            return Err(LanpathError::Validation("请在规则页编辑域名清单".into()));
+        }
         let _guard = self.root.business_guard();
         self.root.ensure_writable()?;
         let store = self.store();
@@ -107,6 +110,9 @@ impl RuleSetsService {
     }
 
     pub(crate) fn delete(&self, id: &str) -> LanpathResult<RuleSetsSnapshot> {
+        if crate::rules::domains::index(id).is_some() {
+            return Err(LanpathError::Validation("请在规则页编辑域名清单".into()));
+        }
         let _guard = self.root.business_guard();
         self.root.ensure_writable()?;
         let store = self.store();

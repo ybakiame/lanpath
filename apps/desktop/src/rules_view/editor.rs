@@ -14,6 +14,7 @@ use nsh_base::{SelectItem, theme};
 use nsh_core::prelude::*;
 
 pub(super) fn editor(state: State) -> impl IntoElement {
+    let lists = state.lists;
     let form = state.clone();
     let enter = state.clone();
     let batch = state.batch;
@@ -48,6 +49,7 @@ pub(super) fn editor(state: State) -> impl IntoElement {
                     ],
                     mode,
                 ))
+                .child(button(ButtonVariant::Outline).size(ButtonSize::Sm).test_id("rules-open-domains").label(||t!("rules.domains.title")).on_press(move||lists.set(Some(0))))
                 .child(
                     button(ButtonVariant::Outline)
                         .test_id("rules-open-groups")

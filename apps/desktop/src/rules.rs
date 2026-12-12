@@ -1,5 +1,6 @@
 //! 快速规则业务：将用户规则持久化在 `<data_root>/rules.toml`（与订阅/备份共用业务锁），
 //! 仅保存自定义规则列表，不包含最终覆写切片；合成时注入 sing-box 配置。
+pub(crate) mod domains;
 pub(crate) mod syntax;
 mod trace;
 
@@ -114,6 +115,12 @@ impl Rules {
     }
 
     pub(crate) fn remove(&self, id: &str) -> LanpathResult<Vec<LocalRule>> {
+        if let Some(index) = domains::index(id) {
+            let before = self.domain_lists()?;
+            let mut draft = before.clone();
+            draft[index].clear();
+            return self.save_domains(&before, draft);
+        }
         self.mutate(|rules| {
             rules.retain(|r| r.id != id);
             Ok(())

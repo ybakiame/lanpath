@@ -15,6 +15,7 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<(usize, LocalRule)>>) -> imp
             let priority =
                 move || entry.with(|pair| pair.as_ref().map(|(i, _)| i + 1).unwrap_or_default());
             let all = state.rules;
+            let sets = state.ruleset_items;
             let edit = state.clone();
             let toggle = state.clone();
             let up = state.clone();
@@ -65,17 +66,21 @@ pub(super) fn rows(state: State, filtered: Memo<Vec<(usize, LocalRule)>>) -> imp
                                 ),
                         )
                         .child(
-                            text(move || row.get().map(|r| rule_line(&r)).unwrap_or_default())
-                                .text_size(px(13.5))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(move || {
-                                    if row.get().is_some_and(|r| r.enabled) {
-                                        theme().foreground
-                                    } else {
-                                        theme().muted_foreground
-                                    }
-                                })
-                                .selectable(true),
+                            text(move || {
+                                row.get()
+                                    .map(|r| domains::summary(&r, sets))
+                                    .unwrap_or_default()
+                            })
+                            .text_size(px(13.5))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(move || {
+                                if row.get().is_some_and(|r| r.enabled) {
+                                    theme().foreground
+                                } else {
+                                    theme().muted_foreground
+                                }
+                            })
+                            .selectable(true),
                         ),
                 )
                 .child(

@@ -843,3 +843,11 @@ logs.search: 搜索当前日志
 logs.no_match: 没有匹配的日志，请修改关键词或筛选条件。
 logs.matches: "匹配 %{count} / %{total} 条"
 connections.no_match: 没有匹配的连接，请修改关键词或出站筛选。
+rules.domains.title: 域名清单
+rules.domains.hint: 每行一个域名，包含子域名。清空并保存会移除对应规则。
+rules.domains.managed: 在规则页编辑
+rules.domains.delete: 将删除整个域名清单及对应规则。
+rules.domains.direct: Direct
+rules.domains.proxy: Proxy
+rules.domains.block: Block
+rules.domains.count: "%{name} · %{count} 个域名"

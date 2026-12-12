@@ -109,3 +109,25 @@ fn override_editor_exposes_only_typescript() {
     app.press("保存").unwrap();
     app.wait_for("覆写模板已校验并保存").unwrap();
 }
+
+#[test]
+fn domain_lists_keep_drafts_across_tabs_and_use_one_rule_each() {
+    let (dir, entries) = data_root();
+    let mut app = start_app(entries).0;
+    common::wait_ready(&mut app);
+    common::navigate(&mut app, "规则");
+    app.press("id:rules-open-domains").unwrap();
+    app.type_text("id:domains-input", "kimi.com\ncodebuddy.cn")
+        .unwrap();
+    app.press("id:domains-block >> role:tab").unwrap();
+    app.type_text("id:domains-input", "ads.example").unwrap();
+    app.press("id:domains-save").unwrap();
+    app.wait_for("规则已保存，下次启动或重启核心时应用。")
+        .unwrap();
+    let rules = lanpath_client::rules::load_rules(dir.path()).unwrap();
+    assert_eq!(rules.len(), 2);
+    assert_eq!(rules[0].target, "lanpath-domains-direct");
+    assert_eq!(rules[1].target, "lanpath-domains-block");
+    app.type_text("id:rules-search", "codebuddy.cn").unwrap();
+    app.wait_for("Direct · 2 个域名").unwrap();
+}
