@@ -389,7 +389,6 @@ request.direct: Direct (no proxy)
 request.system: System proxy
 request.core: Core proxy
 request.custom: Custom HTTP(S) / SOCKS5 proxy
-config.subtitle: "This preview uses saved settings and may differ from the running configuration."
 subscription.search: Filter subscriptions by name
 subscription.no_match: No matching subscriptions. Try another name or clear the filter.
 overview.welcome: Start with a subscription
@@ -490,12 +489,12 @@ profiles.count: "%{count} override scripts"
 
 sidebar.hide: "Hide sidebar"
 sidebar.show: "Show sidebar"
-config.metadata: "%{format} · %{count} lines"
 config.raw: "Subscription source"
-config.final: "Final configuration with overrides"
+config.final: "Composed"
+config.nodes: "Nodes %{count}"
+config.rules: "Route rules %{count}"
 config.refresh: "Reload"
 config.no_selection: "Select an enabled subscription first"
-config.loading: "Reading the selected subscription…"
 
 # sing-box overwrite slices & managed bindings
 nav.overwrite: "Config Slices"

@@ -108,6 +108,8 @@ fn no_script_shows_exact_saved_source_without_network_or_composition() {
     preview(&mut app);
     app.wait_for("订阅原文").unwrap();
     app.wait_for("id:config-metadata").unwrap();
+    app.wait_for("节点 1").unwrap();
+    app.wait_for("路由规则 0").unwrap();
     assert_eq!(content(&app), YAML);
     assert!(server.recorded().is_empty());
     assert!(!content(&app).contains("listen_port"));
@@ -120,16 +122,15 @@ fn bound_script_generates_final_json_and_labels_its_scope() {
     seed(dir.path(), "http://127.0.0.1:9/unreachable", true, true);
     let mut app = start_app(entries).0;
     preview(&mut app);
-    app.wait_for_within("覆写后的最终配置", Duration::from_secs(10))
+    app.wait_for_within("合成配置", Duration::from_secs(10))
         .unwrap();
     let document: serde_json::Value = serde_json::from_str(&content(&app)).unwrap();
     assert_eq!(document["log"]["level"], "debug");
     assert!(content(&app).contains("节点甲"));
     assert!(content(&app).contains("listen_port"));
-    assert!(
-        app.screen()
-            .shows("预览基于已保存的设置，可能与运行中的配置不同。")
-    );
+    let count = document["route"]["rules"].as_array().unwrap().len();
+    assert!(app.screen().shows(&format!("路由规则 {count}")));
+    assert!(app.screen().shows("节点 1"));
 }
 #[test]
 fn missing_saved_source_is_an_actionable_error_and_does_not_fetch() {

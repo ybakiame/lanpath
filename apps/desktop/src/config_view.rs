@@ -1,4 +1,4 @@
-//! Overview preview panel. A source document is read directly; only bound scripts invoke composition.
+//! 概览配置预览：原文与合成结果共用一行摘要。
 use crate::config_composer::{ConfigComposer, SelectedPreview};
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::layout::{AlertTone, alert_banner};
@@ -46,94 +46,66 @@ pub(crate) fn config_page() -> AnyElement {
         .gap_3()
         .child(
             view()
-                .flex_col()
+                .flex_none()
+                .flex_row()
+                .items_center()
                 .gap_2()
-                .p_3()
-                .rounded(move || {
-                    theme()
-                        .number("radius-lg")
-                        .map(px)
-                        .unwrap_or(theme().radius)
-                })
-                .bg(move || theme().card)
                 .child(
                     view()
-                        .flex_row()
-                        .items_center()
-                        .gap_3()
-                        .child(
-                            text(move || {
-                                document.with(|doc| {
-                                    doc.as_ref().map(|p| p.name.clone()).unwrap_or_default()
-                                })
-                            })
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .truncate()
-                            .text_size(px(17.0))
-                            .font_weight(FontWeight::SEMIBOLD),
-                        )
-                        .child(
-                            crate::ui::button(crate::ui::ButtonVariant::Outline)
-                                .size(crate::ui::ButtonSize::Sm)
-                                .prefix(|| icon_sized(Icon::Refresh, Tone::Muted, 13.0))
-                                .test_id("config-compose")
-                                .label(|| t!("config.refresh"))
-                                .loading(move || busy.get())
-                                .on_press(move || refresh_preview(refresh.clone())),
-                        ),
-                )
-                .child(
-                    view()
+                        .flex_1()
+                        .min_w(px(0.))
                         .flex_row()
                         .flex_wrap()
                         .items_center()
                         .gap_2()
+                        .child(when(move || busy.get(), crate::ui::spinner))
                         .child(when(has_document, move || {
-                            text(move || {
-                                let lines = text_value.with(|body| body.lines().count());
-                                t!(
-                                    "config.metadata",
-                                    format = language.get().to_ascii_uppercase(),
-                                    count = lines
-                                )
-                            })
-                            .test_id("config-metadata")
-                            .text_size(px(12.5))
-                            .text_color(move || theme().muted_foreground)
-                        }))
-                        .child(when(
-                            move || busy.get() || has_document(),
-                            move || {
-                                crate::ui::badge(crate::ui::BadgeVariant::Outline, move || {
-                                    if busy.get() {
-                                        t!("config.loading")
-                                    } else {
-                                        document.with(|doc| {
-                                            doc.as_ref()
-                                                .map(|p| {
-                                                    if p.generated {
-                                                        t!("config.final")
-                                                    } else {
-                                                        t!("config.raw")
-                                                    }
-                                                })
-                                                .unwrap_or_default()
-                                        })
-                                    }
-                                })
-                            },
-                        )),
+                            let Some((generated, nodes, rules)) = document
+                                .with(|doc| doc.as_ref().map(|v| (v.generated, v.nodes, v.rules)))
+                            else {
+                                return view().into_element();
+                            };
+                            let mut tags = view()
+                                .test_id("config-metadata")
+                                .flex_row()
+                                .flex_wrap()
+                                .items_center()
+                                .gap_2()
+                                .child(crate::ui::badge(
+                                    crate::ui::BadgeVariant::Outline,
+                                    move || {
+                                        if generated {
+                                            t!("config.final")
+                                        } else {
+                                            t!("config.raw")
+                                        }
+                                    },
+                                ));
+                            if let Some(count) = nodes {
+                                tags = tags.child(crate::ui::badge(
+                                    crate::ui::BadgeVariant::Default,
+                                    move || t!("config.nodes", count = count),
+                                ));
+                            }
+                            if let Some(count) = rules {
+                                tags = tags.child(crate::ui::badge(
+                                    crate::ui::BadgeVariant::Default,
+                                    move || t!("config.rules", count = count),
+                                ));
+                            }
+                            tags.into_element()
+                        })),
+                )
+                .child(
+                    crate::ui::icon_button()
+                        .tool_size()
+                        .test_id("config-compose")
+                        .accessibility_label(|| t!("config.refresh").into())
+                        .disabled(move || busy.get())
+                        .child(icon_sized(Icon::Refresh, Tone::Muted, 15.))
+                        .on_press(move || refresh_preview(refresh.clone())),
                 ),
         )
-        .child(when(
-            move || document.with(|doc| doc.as_ref().is_some_and(|p| p.generated)),
-            || {
-                text(|| t!("config.subtitle"))
-                    .text_size(px(12.0))
-                    .text_color(move || theme().muted_foreground)
-            },
-        ))
         .child(when(
             move || error.get().is_some(),
             move || {
@@ -175,6 +147,7 @@ fn refresh_preview(state: PreviewState) {
     let Some(service) = state.service.clone() else {
         return;
     };
+    state.document.set(None);
     state.busy.set(true);
     state.error.set(None);
     let app_state = crate::app_state::current();

@@ -389,7 +389,6 @@ request.direct: 直连（不使用代理）
 request.system: 跟随系统代理
 request.core: 核心代理
 request.custom: 自定义 HTTP(S) / SOCKS5 代理
-config.subtitle: "预览基于已保存的设置，可能与运行中的配置不同。"
 subscription.search: 筛选订阅名称
 subscription.no_match: 没有匹配的订阅，试试其他名称或清空筛选。
 overview.welcome: 从一个订阅开始
@@ -490,12 +489,12 @@ profiles.count: "共 %{count} 个覆写脚本"
 
 sidebar.hide: "隐藏侧栏"
 sidebar.show: "显示侧栏"
-config.metadata: "%{format} · %{count} 行"
 config.raw: "订阅原文"
-config.final: "覆写后的最终配置"
+config.final: "合成配置"
+config.nodes: "节点 %{count}"
+config.rules: "路由规则 %{count}"
 config.refresh: "重新读取"
 config.no_selection: "请先选择一个启用的订阅"
-config.loading: "正在读取当前订阅…"
 
 # sing-box overwrite slices & managed bindings
 nav.overwrite: "配置切片"
