@@ -203,7 +203,18 @@ fn custom_editor() -> AnyElement {
             view()
                 .grid()
                 .w_full()
-                .grid_cols(move || if window().width.0 < 860.0 { 2_u16 } else { 4 })
+                .grid_cols(move || {
+                    let content = (window().width.0 - crate::shell::sidebar_width() - 88.)
+                        .min(928.)
+                        / font_scale().max(1.);
+                    if content >= 700. {
+                        4u16
+                    } else if content >= 350. {
+                        2
+                    } else {
+                        1
+                    }
+                })
                 .gap_3()
                 .children(
                     ColorSlot::ALL

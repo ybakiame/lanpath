@@ -221,6 +221,25 @@ fn custom_oklch_palette_imports_opens_popover_and_persists() {
     app.press("id:custom-import-ocean").unwrap();
     assert_eq!(storage.get("theme"), None, "导入预设到草稿不应立即写盘");
 
+    app.set_viewport(nsh_core::Size::new(
+        nsh_core::Points(860.),
+        nsh_core::Points(680.),
+    ))
+    .unwrap();
+    app.set_environment("large text", |env| env.font_scale = 1.5)
+        .unwrap();
+    let nodes = app.screen().layout_nodes();
+    let bounds = |id: &str| {
+        nodes
+            .iter()
+            .find(|node| node.test_id.as_deref() == Some(id))
+            .unwrap()
+            .bounds
+    };
+    let primary = bounds("custom-color-primary");
+    assert!(
+        bounds("custom-color-background").origin.y.0 >= primary.origin.y.0 + primary.size.height.0
+    );
     app.press("id:custom-color-primary").unwrap();
     app.wait_for("id:custom-picker-primary").unwrap();
     app.press_key("escape").unwrap();
