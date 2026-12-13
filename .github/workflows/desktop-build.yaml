@@ -33,9 +33,20 @@ jobs:
         run: rustup show
       - name: Build Desktop
         run: cargo build --locked --release --manifest-path apps/desktop/Cargo.toml
-      - name: Upload Windows executable
+      - name: Build current-user installer
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          $version = (Get-Content VERSION -Raw).Trim()
+          $fileVersion = $version.Replace('-rc.', '.')
+          & $compiler /Qp "/DAppVersion=$version" "/DFileVersion=$fileVersion" apps/desktop/windows/lanpath.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item apps/desktop/target/release/Lanpath-setup.exe
+      - name: Upload Windows executable and installer
         uses: actions/upload-artifact@v5
         with:
           name: lanpath-desktop-windows-x64
-          path: apps/desktop/target/release/lanpath.exe
+          path: |
+            apps/desktop/target/release/lanpath.exe
+            apps/desktop/target/release/Lanpath-setup.exe
           if-no-files-found: error

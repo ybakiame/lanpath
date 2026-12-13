@@ -1,10 +1,16 @@
 # Lanpath Desktop
 
-`apps/desktop` 是 Lanpath 的纯 Rust 原生桌面应用（NSH 0.9.0，当前候选版本 `0.2.1-rc.4`），程序名为 `lanpath.exe`（Linux/macOS 为 `lanpath`），应用标识为 `com.ybakiame.lanpath`。
+`apps/desktop` 是 Lanpath 的纯 Rust 原生桌面应用（NSH 0.9.0），程序名为 `lanpath.exe`（Linux/macOS 为 `lanpath`），应用标识为 `com.ybakiame.lanpath`。
 
 Lanpath 帮助你将可信订阅转化为可用的本地代理：准备订阅与核心，经校验后启动，并独立查看核心运行状态与系统代理接管状态；排查问题时可结合策略、连接监控、规则、配置切片、诊断与日志快速定位。
 
 产品与界面规范见 [循径设计系统](../DESIGN.md)。新用户默认使用 Lanpath 风格。可在外观页切换 Midnight 或 Minimal，并选择随风格配色或固定配色。展开「自定义配色」可编辑四色并预览，点击「应用自定义配色」保存。「外观配置」集中设置明暗模式、动效、语言、窗口材质与背景不透明度。明暗模式与语言默认跟随系统。
+
+## Windows 安装与更新
+
+在 [Releases](https://github.com/ybakiame/lanpath/releases) 下载桌面版的 `windows_x64-setup.exe` 安装包。安装包默认写入当前用户的 `%LOCALAPPDATA%\Programs\Lanpath`，并添加开始菜单入口。更新前请在概览页停止核心并退出应用，然后运行新版安装包。可通过 Windows「已安装的应用」卸载，用户数据会保留。
+
+需要便携模式时，下载 `windows_x64-portable.zip` 并完整解压。安装包不会创建便携模式的 `data/` 目录。如果安装位置已有可写的 `data/`，程序仍会使用它。
 
 ## 运行
 

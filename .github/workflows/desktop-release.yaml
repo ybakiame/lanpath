@@ -35,14 +35,16 @@ jobs:
         with:
           name: lanpath-desktop-windows-x64
           path: windows
-      - name: Package Windows Portable
+      - name: Package Windows installer and portable archive
         env:
           DESKTOP_VERSION: ${{ needs.version.outputs.version }}
         run: |
           mkdir -p dist windows/data
           archive="Lanpath_${DESKTOP_VERSION}_windows_x64-portable.zip"
           (cd windows && zip -r "../dist/$archive" lanpath.exe data)
-          (cd dist && sha256sum -- "$archive" > SHA256SUMS)
+          installer="Lanpath_${DESKTOP_VERSION}_windows_x64-setup.exe"
+          cp windows/Lanpath-setup.exe "dist/$installer"
+          (cd dist && sha256sum -- "$archive" "$installer" > SHA256SUMS)
       - name: Publish Desktop release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,4 +52,4 @@ jobs:
         run: |
           gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" \
             --verify-tag --prerelease --latest=false --title "Lanpath Desktop $RELEASE_TAG" \
-            --notes "Windows x64 portable build from commit $GITHUB_SHA."
+            --notes-from-tag
