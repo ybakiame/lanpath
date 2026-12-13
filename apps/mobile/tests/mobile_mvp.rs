@@ -621,6 +621,18 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
 
     app.press("id:mobile-more-tab-appearance").unwrap();
     assert!(!app.screen().matches("id:mobile-about-card").unwrap());
+    let layout = app.screen().layout_nodes();
+    let rect = |id: &str| {
+        layout
+            .iter()
+            .find(|n| n.test_id.as_deref() == Some(id))
+            .unwrap()
+            .bounds
+    };
+    let appearance = rect("mobile-appearance-card");
+    let network = rect("mobile-settings-network");
+    assert!(network.origin.y.0 >= appearance.origin.y.0 + appearance.size.height.0);
+    assert!(network.size.height.0 >= 48.);
     app.press("id:mobile-settings-network").unwrap();
     app.wait_for("id:mobile-switch-ipv6").unwrap();
     app.type_text("id:mobile-github-proxy-input", "bad")

@@ -15,13 +15,18 @@ pub fn settings_section(app: MobileState) -> impl IntoElement {
     view()
         .flex_col()
         .gap_3()
-        .child(crate::ui::secondary_button(
-            "mobile-settings-network",
-            || t!("more.settings.network"),
-            || false,
-            move || network_open.set(true),
-        ))
         .child(appearance_card(app))
+        .child(
+            card()
+                .p_0()
+                .overflow_hidden()
+                .child(crate::ui_compact::navigation_cell(
+                    "mobile-settings-network",
+                    crate::ui_motion::ICON_GLOBE,
+                    || t!("more.settings.network"),
+                    move || network_open.set(true),
+                )),
+        )
         .child(when(
             move || network_open.get(),
             move || {

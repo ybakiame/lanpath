@@ -1,6 +1,6 @@
 //! 更多页的分组入口与二级页面。日志和备份状态在进入对应页面时初始化。
 
-use nsh_base::{button, theme};
+use nsh_base::theme;
 use nsh_core::prelude::*;
 
 use crate::about_section::{about_section, disclaimer_section};
@@ -17,7 +17,7 @@ use crate::subscriptions_view::subscriptions_section;
 use crate::ui::subpage_header;
 use crate::ui_motion::{
     ICON_ACTIVITY, ICON_APPS, ICON_ARCHIVE, ICON_CHECK_CIRCLE, ICON_CODE, ICON_FILE_TEXT,
-    ICON_INFO, ICON_PALETTE, ICON_RULES, ICON_SHIELD, ICON_SHIELD_ALERT, INSTANT_MS, duration,
+    ICON_INFO, ICON_PALETTE, ICON_RULES, ICON_SHIELD, ICON_SHIELD_ALERT,
 };
 
 pub fn more_page(app: MobileState, offset: Signal<Point<Points>>) -> AnyElement {
@@ -37,7 +37,7 @@ pub fn more_page(app: MobileState, offset: Signal<Point<Points>>) -> AnyElement 
 }
 fn menu_hub(app: MobileState, offset: Signal<Point<Points>>) -> impl IntoElement {
     let row = move |id, icon, section| {
-        menu_row(
+        crate::ui_compact::navigation_cell(
             id,
             icon,
             move || section_title(section),
@@ -156,45 +156,6 @@ fn menu_group(title: impl Fn() -> String + 'static, rows: Vec<AnyElement>) -> im
                 .border_color(move || theme().border.opacity(0.32_f32))
                 .children(children),
         )
-}
-
-fn menu_row(
-    test_id: &'static str,
-    icon: nsh_icon_lucide::Icon,
-    title: impl Fn() -> String + 'static,
-    on_press: impl Fn() + 'static,
-) -> AnyElement {
-    button()
-        .test_id(test_id)
-        .on_press(on_press)
-        .w_full()
-        .flex_row()
-        .items_center()
-        .justify_between()
-        .gap_3()
-        .min_h(px(52.0))
-        .px_4()
-        .py_1()
-        .transition_colors()
-        .duration(move || duration(INSTANT_MS))
-        .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
-        .child(crate::ui_motion::vector_icon(icon, 20., move || {
-            theme().primary
-        }))
-        .child(
-            text(title)
-                .flex_1()
-                .min_w(px(0.))
-                .text_size(px(15.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(move || theme().foreground),
-        )
-        .child(crate::ui_motion::vector_icon(
-            nsh_icon_lucide::Lucide::ChevronRight,
-            20.0,
-            move || theme().muted_foreground,
-        ))
-        .into_element()
 }
 
 fn subpage_shell(app: MobileState) -> impl IntoElement {

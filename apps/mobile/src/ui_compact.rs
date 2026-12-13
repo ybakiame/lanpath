@@ -204,6 +204,45 @@ pub fn empty_state(
     box_el.into_element()
 }
 
+pub(crate) fn navigation_cell(
+    test_id: &'static str,
+    icon: nsh_icon_lucide::Icon,
+    title: impl Fn() -> String + 'static,
+    on_press: impl Fn() + 'static,
+) -> AnyElement {
+    button()
+        .test_id(test_id)
+        .on_press(on_press)
+        .w_full()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .gap_3()
+        .min_h(px(52.0))
+        .px_4()
+        .py_1()
+        .transition_colors()
+        .duration(move || duration(INSTANT_MS))
+        .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
+        .child(crate::ui_motion::vector_icon(icon, 20., move || {
+            theme().primary
+        }))
+        .child(
+            text(title)
+                .flex_1()
+                .min_w(px(0.))
+                .text_size(px(15.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(move || theme().foreground),
+        )
+        .child(crate::ui_motion::vector_icon(
+            nsh_icon_lucide::Lucide::ChevronRight,
+            20.0,
+            move || theme().muted_foreground,
+        ))
+        .into_element()
+}
+
 /// 弹出菜单行按文字高度自适应，保留紧凑的上下留白。
 pub(crate) fn menu_action(
     id: &str,
