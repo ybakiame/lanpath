@@ -3021,7 +3021,7 @@ dependencies = [
 
 [[package]]
 name = "nsh-ui-color"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "num-conv"

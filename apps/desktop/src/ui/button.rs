@@ -327,13 +327,7 @@ impl IntoElement for Button {
             })
             .disabled_style(|s| s.opacity(0.5))
             .focus_visible(|s| s.outline(px(2.0)).outline_color(move || theme().ring))
-            .scale(move || {
-                if scaled.get() && !reduced.get() {
-                    PRESS_SCALE
-                } else {
-                    1.0
-                }
-            })
+            .scale(move || motion::press_scale(PRESS_SCALE, scaled.get(), reduced.get()))
             .transition_transform()
             .duration(move || motion::motion_duration(motion::FAST_MS, reduced.get()));
         if surface.bordered {

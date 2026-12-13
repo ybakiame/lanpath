@@ -44,30 +44,19 @@ pub fn color_to_oklch(color: Color) -> Oklch {
 
 /// 24-bit hex (`0xRRGGBB`) 转 `Color`。
 pub fn rgb_hex(value: u32) -> Color {
-    srgb_to_color(
-        ((value >> 16) & 255) as f32 / 255.,
-        ((value >> 8) & 255) as f32 / 255.,
-        (value & 255) as f32 / 255.,
-    )
+    let [r, g, b] = nsh_ui_color::channels(value);
+    srgb_to_color(r as f32, g as f32, b as f32)
 }
 
 /// `Color` 格式化为 `#rrggbb`（小写）。
 pub fn color_to_hex(color: Color) -> String {
-    let rgba = color;
-    let r = (rgba.r.clamp(0.0, 1.0) * 255.0).round() as u8;
-    let g = (rgba.g.clamp(0.0, 1.0) * 255.0).round() as u8;
-    let b = (rgba.b.clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!("#{r:02x}{g:02x}{b:02x}")
+    nsh_ui_color::hex(nsh_ui_color::pack(channels(color)))
 }
 
 /// 解析 `#RRGGBB` 或 `RRGGBB` 字符串为 `Color`。
 pub fn parse_hex(raw: &str) -> Option<Color> {
-    let trimmed = raw.trim().trim_start_matches('#');
-    if trimmed.len() != 6 {
-        return None;
-    }
-    let value = u32::from_str_radix(trimmed, 16).ok()?;
-    Some(rgb_hex(value))
+    let value = raw.trim();
+    nsh_ui_color::parse_digits(value.strip_prefix('#').unwrap_or(value)).map(rgb_hex)
 }
 
 /// WCAG 2.1 相对亮度（0..=1）。

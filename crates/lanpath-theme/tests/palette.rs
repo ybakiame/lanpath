@@ -106,3 +106,14 @@ fn style_changes_geometry_and_only_changes_automatic_colors() {
         assert!(!resolve(a, None, seed).eq(resolve(b, None, seed)));
     }
 }
+
+#[test]
+fn custom_hex_accepts_one_optional_prefix_and_six_digits() {
+    use lanpath_theme::oklch::parse_hex;
+    for input in ["  #aBc123 ", "abc123"] {
+        assert_eq!(color_to_hex(parse_hex(input).unwrap()), "#abc123");
+    }
+    for invalid in ["##abc123", "+12345", "#abcdef00"] {
+        assert_eq!(parse_hex(invalid), None);
+    }
+}
