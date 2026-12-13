@@ -1,15 +1,10 @@
-//! 3 套精选预设主题（全 OKLCH 感知均匀派生）：
-//!
-//! - `ocean`：清澈海蓝
-//! - `teal`：深海青绿（主按钮在浅/深模式均保持高对比度纯白文字）
-//! - `lanpath`：基于应用图标品牌色 `#292D63` 与深海暮蓝/雾紫配色（`#232946 / #292D63 / #b8c1ec / #fffffe`）
+//! Three curated palettes with mode-specific surfaces and brand colors.
 
 use super::ThemeId;
 use super::assemble::{PaletteSpec, charts_from};
 use super::custom::CustomPalette;
 use super::oklch::rgb_hex;
 
-/// 每个预设对应的 4 色种子，用于自定义配色器“从预设导入微调”。
 pub fn preset_seed(id: ThemeId) -> CustomPalette {
     match id {
         ThemeId::Lanpath | ThemeId::Custom => CustomPalette {
@@ -97,7 +92,6 @@ fn ocean_spec(dark: bool) -> PaletteSpec {
     }
 }
 
-/// Teal：浅/深色主按钮均采用饱和深青绿配纯白文字（contrast >= 5.0:1），告别黑字违和感。
 fn teal_spec(dark: bool) -> PaletteSpec {
     if dark {
         PaletteSpec {
@@ -154,8 +148,6 @@ fn teal_spec(dark: bool) -> PaletteSpec {
     }
 }
 
-/// Lanpath 图标品牌主题：融合应用图标靛蓝 `#292D63` 与暮蓝/雾紫配色
-/// （`#232946 / #292D63 / #a8b4f4 / #b8c1ec / #fffffe`），整体克制统一。
 fn lanpath_spec(dark: bool) -> PaletteSpec {
     if dark {
         PaletteSpec {

@@ -406,6 +406,43 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     assert_eq!(saved()["style"], "midnight");
     assert_eq!(saved()["theme"], "ocean");
     app.press("id:mobile-theme-custom").unwrap();
+    app.press("id:mobile-pick-primary").unwrap();
+    app.wait_for("id:color-picker-lightness").unwrap();
+    let channel = "id:color-picker-lightness";
+    assert!(
+        app.screen()
+            .layout(channel)
+            .unwrap()
+            .unwrap()
+            .bounds
+            .size
+            .height
+            .0
+            >= 48.0
+    );
+    let before = app
+        .screen()
+        .input_text("id:mobile-custom-primary")
+        .unwrap()
+        .unwrap()
+        .to_owned();
+    app.drag(
+        channel,
+        nsh_core::geometry::point(Points(36.), Points(0.)),
+        nsh_testing::DragOptions::default(),
+    )
+    .unwrap();
+    assert_ne!(
+        app.screen()
+            .input_text("id:mobile-custom-primary")
+            .unwrap()
+            .unwrap(),
+        before
+    );
+    assert_eq!(saved()["theme"], "ocean");
+    app.press("id:mobile-pick-primary").unwrap();
+    app.wait_for_gone("id:mobile-custom-picker", Duration::from_secs(3))
+        .unwrap();
     app.press("id:mobile-custom-cancel").unwrap();
     assert_eq!(saved()["theme"], "ocean");
     app.press("id:mobile-theme-custom").unwrap();

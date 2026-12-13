@@ -1,4 +1,4 @@
-use lanpath_theme::{
+use nsh_ui_palette::{
     CustomPalette, Style, ThemeId,
     oklch::{color_to_hex, color_to_oklch, contrast, oklch, rgb_hex},
     palette, resolve,
@@ -109,11 +109,42 @@ fn style_changes_geometry_and_only_changes_automatic_colors() {
 
 #[test]
 fn custom_hex_accepts_one_optional_prefix_and_six_digits() {
-    use lanpath_theme::oklch::parse_hex;
+    use nsh_ui_palette::oklch::parse_hex;
     for input in ["  #aBc123 ", "abc123"] {
         assert_eq!(color_to_hex(parse_hex(input).unwrap()), "#abc123");
     }
     for invalid in ["##abc123", "+12345", "#abcdef00"] {
         assert_eq!(parse_hex(invalid), None);
+    }
+}
+
+#[test]
+fn styles_and_operator_palettes_have_independent_stable_ids() {
+    use nsh_ui_palette::{
+        VisualStyle,
+        operator::{CustomTheme, ThemeId, oklch::ratio},
+    };
+    for style in VisualStyle::ALL {
+        assert_eq!(VisualStyle::from_id(style.id()), Some(style));
+        let shape = style.radii();
+        assert!(shape.control >= shape.small && shape.container >= 0.);
+    }
+    for theme in ThemeId::ALL {
+        assert_eq!(ThemeId::from_id(theme.id()), Some(theme));
+        for dark in [false, true] {
+            let p = theme.colors(&CustomTheme::default(), dark, false);
+            for surface in [p.background, p.sidebar, p.panel, p.inset, p.raised] {
+                for fg in [
+                    p.text, p.muted, p.accent, p.warning, p.error, p.success, p.danger,
+                ] {
+                    assert!(ratio(fg, surface) >= 4.5, "{theme:?} dark={dark}");
+                }
+                assert!(ratio(p.border, surface) >= 3.0);
+            }
+            assert!(
+                (1.15..ratio(p.border, p.panel)).contains(&ratio(p.hairline, p.panel)),
+                "{theme:?} dark={dark}"
+            );
+        }
     }
 }

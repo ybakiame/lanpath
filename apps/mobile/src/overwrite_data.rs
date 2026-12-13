@@ -297,12 +297,8 @@ pub fn overwrite_more_menu(
         .transition_colors()
         .duration(move || duration(INSTANT_MS))
         .active(|s| {
-            s.scale(if reduce_motion() {
-                1.0
-            } else {
-                PRESS_SCALE_COMPACT
-            })
-            .bg(move || theme().accent.opacity(0.45_f32))
+            s.scale(crate::ui_motion::pressed(PRESS_SCALE_COMPACT))
+                .bg(move || theme().accent.opacity(0.45_f32))
         })
         .child(vector_icon(ICON_MORE_HORIZONTAL, 20.0, move || {
             if menu_open.get() {

@@ -415,7 +415,7 @@ fn motion_section() -> AnyElement {
 }
 
 fn style_selector(error: Signal<Option<String>>) -> AnyElement {
-    use lanpath_theme::Style as VisualStyle;
+    use nsh_ui_palette::Style as VisualStyle;
     let prefs = prefs::prefs();
     let styles = [
         (VisualStyle::Lanpath, "style-lanpath", "Lanpath"),

@@ -8,21 +8,16 @@ use nsh_core::prelude::*;
 use nsh_core::shader::Shader;
 use nsh_icon_lucide::{Icon, Lucide};
 
-/// 颜色/按压底色反馈时长（ms）。
-pub const INSTANT_MS: f32 = 120.0;
-/// 按钮、开关与导航切换时长（ms）。
-pub const FAST_MS: f32 = 180.0;
-/// 弹窗入场与过渡时长（ms）。
-pub const BASE_MS: f32 = 240.0;
+pub use shared_ui::motion::{
+    BASE_MS, FAST_MS, ICON_PRESS as PRESS_SCALE_COMPACT, INSTANT_MS, PRESS as PRESS_SCALE,
+};
 
-/// 按钮按压缩放比例。
-pub const PRESS_SCALE: f32 = 0.97;
-/// 紧凑导航/图标按压缩放比例。
-pub const PRESS_SCALE_COMPACT: f32 = 0.95;
-
-/// 按系统「减少动效」偏好解析最终过渡时长。
 pub fn duration(ms: f32) -> f32 {
-    if reduce_motion() { 0.0 } else { ms }
+    shared_ui::motion::duration(ms, reduce_motion())
+}
+
+pub fn pressed(scale: f32) -> f32 {
+    shared_ui::motion::press_scale(scale, true, reduce_motion())
 }
 
 /// 渲染随主题着色的 Lucide 图标。
@@ -78,7 +73,7 @@ fn compiled_hero_aura() -> Option<Shader> {
 
 /// 挂载在概览主卡底层的静态氛围光效（移动端保持暂停态避免持续 120fps 着色器与滚动抢占 GPU）。
 pub fn hero_aura_shader(
-    style: impl Fn() -> lanpath_theme::Style + 'static,
+    style: impl Fn() -> nsh_ui_palette::Style + 'static,
     running: impl Fn() -> bool + Copy + 'static,
 ) -> AnyElement {
     if !shaders_available() {

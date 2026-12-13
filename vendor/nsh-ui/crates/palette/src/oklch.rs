@@ -1,11 +1,7 @@
-//! OKLCH 感知均匀色彩空间与 WCAG 对比度辅助。
-//!
-//! 相比 HSL，OKLCH 的亮度通道 `l`（0..1）与人眼感知一致，跨色相（蓝/青/绿/暖棕/黄）
-//! 派生浅深背景、按钮 hover/active 阶梯和聚焦环时不会出现“同 L 值明暗悬殊”或色相偏移。
+//! Floating-point color adapters and contrast-corrected interaction states.
 
 use crate::Color;
 
-/// OKLCH 色彩（`l` 0..=1，`c` >= 0，`h` 0..360 度）。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Oklch {
     pub l: f32,
@@ -26,7 +22,6 @@ fn srgb_to_color(r: f32, g: f32, b: f32) -> Color {
     }
 }
 
-/// 从 OKLCH 构造 sRGB 色域内 `Color`：超色域时固定 `l`/`h` 二分压低彩度 `c`，避免色相偏移。
 pub fn oklch(l: f32, c: f32, h_deg: f32) -> Color {
     let [r, g, b] = nsh_ui_color::srgb(l.into(), c.into(), h_deg.into());
     srgb_to_color(r as f32, g as f32, b as f32)
@@ -42,24 +37,20 @@ pub fn color_to_oklch(color: Color) -> Oklch {
     }
 }
 
-/// 24-bit hex (`0xRRGGBB`) 转 `Color`。
 pub fn rgb_hex(value: u32) -> Color {
     let [r, g, b] = nsh_ui_color::channels(value);
     srgb_to_color(r as f32, g as f32, b as f32)
 }
 
-/// `Color` 格式化为 `#rrggbb`（小写）。
 pub fn color_to_hex(color: Color) -> String {
     nsh_ui_color::hex(nsh_ui_color::pack(channels(color)))
 }
 
-/// 解析 `#RRGGBB` 或 `RRGGBB` 字符串为 `Color`。
 pub fn parse_hex(raw: &str) -> Option<Color> {
     let value = raw.trim();
     nsh_ui_color::parse_digits(value.strip_prefix('#').unwrap_or(value)).map(rgb_hex)
 }
 
-/// WCAG 2.1 相对亮度（0..=1）。
 pub fn luminance(color: Color) -> f32 {
     nsh_ui_color::srgb_luminance(channels(color)) as f32
 }
@@ -68,7 +59,6 @@ pub fn contrast(a: Color, b: Color) -> f32 {
     nsh_ui_color::contrast(channels(a), channels(b)) as f32
 }
 
-/// 选择与 `bg` 对比度达标（≥4.5:1）的柔和白/深墨前景色。
 pub fn foreground_on(bg: Color) -> Color {
     let white = oklch(0.995, 0.0, 0.0);
     let dark = oklch(0.18, 0.01, color_to_oklch(bg).h);
@@ -89,7 +79,6 @@ pub fn foreground_on(bg: Color) -> Color {
     }
 }
 
-/// 沿 OKLCH 亮度轴逐步微调，保持色相稳定直到相对全部背景达到最小对比度。
 pub fn meet_contrast(color: Color, backgrounds: &[Color], minimum: f32, lighter: bool) -> Color {
     if backgrounds.iter().all(|bg| contrast(color, *bg) >= minimum) {
         return color;
@@ -113,15 +102,13 @@ pub fn meet_contrast(color: Color, backgrounds: &[Color], minimum: f32, lighter:
     }
 }
 
-/// 在 OKLCH 空间内生成按钮 hover/active 状态色：沿同一方向单调拉开亮度，
-/// 保持 `active` 的亮度变化严格大于 `hover`，且优先沿用 normal 前景。
 pub fn action_states(
     base: Color,
     preferred_fg: Color,
     dark: bool,
 ) -> ((Color, Color), (Color, Color)) {
     let base_ok = color_to_oklch(base);
-    // 若颜色本身接近明暗极值，反向拉开确保 hover < active 单调可区分。
+
     let lighter = if dark {
         base_ok.l < 0.86
     } else {

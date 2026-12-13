@@ -1,9 +1,4 @@
-//! 用户自定义 4 色种子（主色 / 强调色 / 背景 / 文字）在 OKLCH 空间内派生全部 60 个语义 token。
-//!
-//! 无论用户输入任何极端颜色，派生器都保持：
-//! - 浅色背景明亮清爽、卡片亮于或等于背景；
-//! - 深色模式继承同色相的克制深色表面；
-//! - 正文/次文/按钮/强调态均 ≥4.5:1，聚焦环与输入边界 ≥3:1。
+//! Four editable seeds and their light and dark semantic roles.
 
 use crate::Color;
 
@@ -14,7 +9,6 @@ use super::oklch::{
 };
 use super::presets::preset_seed;
 
-/// 4 个核心可调种子色（对应外观页自定义配色组件）。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CustomPalette {
     pub primary: Color,
@@ -30,7 +24,6 @@ impl Default for CustomPalette {
 }
 
 impl CustomPalette {
-    /// 序列化为紧凑可读的 4 色十六进制串（写入 `app.toml` `[ui].custom_theme`）。
     pub fn serialize(self) -> String {
         format!(
             "{},{},{},{}",
@@ -41,7 +34,6 @@ impl CustomPalette {
         )
     }
 
-    /// 解析存储串；空或非法字段自动回退 Lanpath 种子，永不 panic。
     pub fn deserialize(raw: &str) -> Self {
         let fallback = Self::default();
         let parts: Vec<&str> = raw.split(',').map(str::trim).collect();
@@ -57,14 +49,12 @@ impl CustomPalette {
     }
 }
 
-/// 从 4 色种子在 OKLCH 空间派生完整的浅/深色 60 token 调色板。
 pub(super) fn derive_custom_palette(seed: CustomPalette, dark: bool) -> Vec<(&'static str, Color)> {
     let p = color_to_oklch(seed.primary);
     let a = color_to_oklch(seed.accent);
     let bg_ok = color_to_oklch(seed.background);
     let fg_ok = color_to_oklch(seed.foreground);
 
-    // 若用户背景几乎无彩度，回退主色相给表面保留轻微呼吸感。
     let surface_h = if bg_ok.c > 0.008 { bg_ok.h } else { p.h };
     let surface_c = if bg_ok.c > 0.008 {
         bg_ok.c.clamp(0.006, 0.024)
@@ -123,7 +113,6 @@ pub(super) fn derive_custom_palette(seed: CustomPalette, dark: bool) -> Vec<(&'s
             path_line: oklch(0.56, (p.c * 0.5).clamp(0.04, 0.10), p.h),
         }
     } else {
-        // 浅色背景确保明度清爽（OKLCH L >= 0.97 对应 HSL l >= 0.95），保留用户的色相与暖/冷调。
         let background = oklch(bg_ok.l.clamp(0.97, 0.985), surface_c, surface_h);
         let sidebar = oklch(0.945, (surface_c * 1.15).min(0.028), surface_h);
         let card = rgb_hex(0xffffff);
@@ -134,7 +123,6 @@ pub(super) fn derive_custom_palette(seed: CustomPalette, dark: bool) -> Vec<(&'s
 
         let surfaces = [background, card, popover, sidebar];
         let foreground = if fg_ok.l > 0.55 {
-            // 用户若把文字色拖到浅色，按同色相折算为可读深墨色。
             oklch(0.25, fg_ok.c.min(0.06), fg_ok.h)
         } else {
             seed.foreground

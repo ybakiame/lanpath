@@ -1,11 +1,12 @@
+mod picker;
 use crate::{
     app_state::MobileState,
     theme::{seeded_tokens, theme_tokens},
     ui::{primary_button, secondary_button, text_field},
 };
-use lanpath_theme::{CustomPalette, Style as Look, ThemeId, oklch::parse_hex};
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
+use nsh_ui_palette::{CustomPalette, Style as Look, ThemeId, oklch::parse_hex};
 
 fn miniature(style: Look) -> AnyElement {
     let tokens = theme_tokens(style, None);
@@ -264,14 +265,8 @@ pub(super) fn choices(app: MobileState) -> AnyElement {
         .into_element()
 }
 
-fn field_color(field: Signal<String>) -> Option<lanpath_theme::Color> {
-    let raw = field.get();
-    let raw = raw.trim();
-    let digits = raw.strip_prefix('#').unwrap_or(raw);
-    if digits.len() != 6 || !digits.bytes().all(|c| c.is_ascii_hexdigit()) {
-        return None;
-    }
-    parse_hex(raw)
+fn field_color(field: Signal<String>) -> Option<nsh_ui_palette::Color> {
+    parse_hex(&field.get())
 }
 
 fn draft(fields: [Signal<String>; 4]) -> Option<CustomPalette> {
@@ -285,6 +280,7 @@ fn draft(fields: [Signal<String>; 4]) -> Option<CustomPalette> {
 }
 
 fn editor(app: MobileState, editing: Signal<bool>) -> AnyElement {
+    let active_slot = signal(None::<&'static str>);
     let initial = CustomPalette::deserialize(&app.prefs.get_untracked().custom_theme);
     let fields = [
         initial.primary,
@@ -292,7 +288,7 @@ fn editor(app: MobileState, editing: Signal<bool>) -> AnyElement {
         initial.background,
         initial.foreground,
     ]
-    .map(|c| signal(lanpath_theme::oklch::color_to_hex(c)));
+    .map(|c| signal(nsh_ui_palette::oklch::color_to_hex(c)));
     let preview = computed(move || {
         let tokens = seeded_tokens(
             app.prefs.get().style,
@@ -341,61 +337,99 @@ fn editor(app: MobileState, editing: Signal<bool>) -> AnyElement {
         )
         .children(
             [
-                ("mobile-custom-primary", "more.appearance.primary"),
-                ("mobile-custom-accent", "more.appearance.accent"),
-                ("mobile-custom-background", "more.appearance.background"),
-                ("mobile-custom-foreground", "more.appearance.foreground"),
+                (
+                    "mobile-custom-primary",
+                    "mobile-pick-primary",
+                    "more.appearance.primary",
+                ),
+                (
+                    "mobile-custom-accent",
+                    "mobile-pick-accent",
+                    "more.appearance.accent",
+                ),
+                (
+                    "mobile-custom-background",
+                    "mobile-pick-background",
+                    "more.appearance.background",
+                ),
+                (
+                    "mobile-custom-foreground",
+                    "mobile-pick-foreground",
+                    "more.appearance.foreground",
+                ),
             ]
             .into_iter()
             .zip(fields)
-            .map(|((id, key), field)| {
+            .map(|((id, trigger, key), field)| {
+                let open = move || active_slot.get() == Some(trigger);
                 view()
-                    .grid()
                     .w_full()
-                    .grid_cols(|| if available_width() < 248. { 1u16 } else { 2 })
                     .gap_2()
-                    .items_center()
                     .child(
                         view()
-                            .flex_row()
+                            .grid()
+                            .w_full()
+                            .grid_cols(|| if available_width() < 248. { 1u16 } else { 2 })
                             .gap_2()
                             .items_center()
                             .child(
-                                view()
-                                    .size(px(20.))
-                                    .rounded_full()
-                                    .border(px(1.))
-                                    .border_color(move || theme().input)
-                                    .bg(move || {
-                                        field_color(field)
-                                            .map(|c| {
-                                                let color = crate::theme::to_nsh(c);
-                                                AdaptiveColor {
-                                                    light: color,
-                                                    dark: color,
-                                                }
-                                            })
-                                            .unwrap_or(theme().card)
+                                button()
+                                    .test_id(trigger)
+                                    .accessibility_label(move || Some(t!(key).into()))
+                                    .selected(open)
+                                    .on_press(move || {
+                                        active_slot.set(if open() { None } else { Some(trigger) })
                                     })
+                                    .min_h(px(48.))
+                                    .w_full()
+                                    .flex_row()
+                                    .gap_2()
                                     .items_center()
-                                    .justify_center()
-                                    .child(when(
-                                        move || field_color(field).is_none(),
-                                        || text("!").text_color(move || theme().destructive),
-                                    )),
+                                    .child(
+                                        view()
+                                            .size(px(20.))
+                                            .rounded_full()
+                                            .border(px(1.))
+                                            .border_color(move || theme().input)
+                                            .bg(move || {
+                                                field_color(field)
+                                                    .map(|c| {
+                                                        let color = crate::theme::to_nsh(c);
+                                                        AdaptiveColor {
+                                                            light: color,
+                                                            dark: color,
+                                                        }
+                                                    })
+                                                    .unwrap_or(theme().card)
+                                            })
+                                            .items_center()
+                                            .justify_center()
+                                            .child(when(
+                                                move || field_color(field).is_none(),
+                                                || {
+                                                    text("!")
+                                                        .text_color(move || theme().destructive)
+                                                },
+                                            )),
+                                    )
+                                    .child(
+                                        text(move || if open() { "−" } else { "+" })
+                                            .text_color(move || theme().muted_foreground),
+                                    )
+                                    .child(
+                                        text(move || t!(key))
+                                            .flex_1()
+                                            .text_color(move || theme().foreground),
+                                    ),
                             )
-                            .child(
-                                text(move || t!(key))
-                                    .flex_1()
-                                    .text_color(move || theme().foreground),
-                            ),
+                            .child(view().w_full().child(text_field(
+                                id,
+                                field,
+                                || "#RRGGBB".to_owned(),
+                                false,
+                            ))),
                     )
-                    .child(view().w_full().child(text_field(
-                        id,
-                        field,
-                        || "#RRGGBB".to_owned(),
-                        false,
-                    )))
+                    .child(when(open, move || picker::editor(field)))
             }),
         )
         .child(when(

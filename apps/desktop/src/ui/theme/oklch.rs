@@ -1,6 +1,6 @@
 //! NSH 色彩与共享 sRGB 通道的边界。
-use lanpath_theme::{Color, oklch as math};
 use nsh_core::{Hsla, Rgba};
+use nsh_ui_palette::{Color, oklch as math};
 
 pub fn from_nsh(value: Hsla) -> Color {
     let Rgba { r, g, b, a } = value.into();

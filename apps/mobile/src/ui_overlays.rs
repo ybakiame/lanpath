@@ -89,12 +89,8 @@ pub fn mobile_modal(
                         .transition_colors()
                         .duration(move || duration(INSTANT_MS))
                         .active(|s| {
-                            s.scale(if reduce_motion() {
-                                1.0
-                            } else {
-                                PRESS_SCALE_COMPACT
-                            })
-                            .bg(move || theme().accent.opacity(0.45_f32))
+                            s.scale(crate::ui_motion::pressed(PRESS_SCALE_COMPACT))
+                                .bg(move || theme().accent.opacity(0.45_f32))
                         })
                         .child(vector_icon(ICON_CLOSE, 18.0, move || {
                             theme().muted_foreground

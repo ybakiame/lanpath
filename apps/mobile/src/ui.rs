@@ -63,12 +63,8 @@ pub fn subpage_header(
                         .transition_colors()
                         .duration(move || duration(INSTANT_MS))
                         .active(|s| {
-                            s.scale(if reduce_motion() {
-                                1.0
-                            } else {
-                                PRESS_SCALE_COMPACT
-                            })
-                            .bg(move || theme().accent.opacity(0.45_f32))
+                            s.scale(crate::ui_motion::pressed(PRESS_SCALE_COMPACT))
+                                .bg(move || theme().accent.opacity(0.45_f32))
                         })
                         .child(vector_icon(ICON_CHEVRON_LEFT, 24.0, move || {
                             theme().foreground
@@ -107,8 +103,8 @@ pub fn card() -> View {
         .border_color(move || theme().border.opacity(0.30_f32))
 }
 
-pub(crate) fn inventory_bg(style: lanpath_theme::Style, selected: bool) -> AdaptiveColor {
-    use lanpath_theme::Style;
+pub(crate) fn inventory_bg(style: nsh_ui_palette::Style, selected: bool) -> AdaptiveColor {
+    use nsh_ui_palette::Style;
     match (selected, style) {
         (true, Style::Lanpath) => theme().primary.opacity(0.10),
         (true, Style::Midnight) => theme().accent,
@@ -220,7 +216,7 @@ pub fn primary_button(
         .transition_colors()
         .duration(move || duration(FAST_MS))
         .active(|s| {
-            s.scale(if reduce_motion() { 1.0 } else { PRESS_SCALE })
+            s.scale(crate::ui_motion::pressed(PRESS_SCALE))
                 .bg(move || theme().primary.opacity(0.88_f32))
         })
         .opacity(move || if disabled_op() { 0.42_f32 } else { 1.0_f32 })
@@ -259,7 +255,7 @@ pub fn secondary_button(
         .transition_colors()
         .duration(move || duration(FAST_MS))
         .active(|s| {
-            s.scale(if reduce_motion() { 1.0 } else { PRESS_SCALE })
+            s.scale(crate::ui_motion::pressed(PRESS_SCALE))
                 .bg(move || theme().accent)
         })
         .opacity(move || if disabled_op() { 0.42_f32 } else { 1.0_f32 })
@@ -296,7 +292,7 @@ pub fn danger_button(
         .transition_colors()
         .duration(move || duration(FAST_MS))
         .active(|s| {
-            s.scale(if reduce_motion() { 1.0 } else { PRESS_SCALE })
+            s.scale(crate::ui_motion::pressed(PRESS_SCALE))
                 .bg(move || theme().destructive.opacity(0.88_f32))
         })
         .opacity(move || if disabled_op() { 0.42_f32 } else { 1.0_f32 })

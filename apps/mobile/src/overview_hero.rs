@@ -199,14 +199,13 @@ fn hero_cta_button(state: MobileState, is_stop: bool) -> AnyElement {
         .transition_colors()
         .duration(move || duration(FAST_MS))
         .active(move |s| {
-            s.scale(if reduce_motion() { 1.0 } else { PRESS_SCALE })
-                .bg(move || {
-                    if is_stop {
-                        theme().destructive.opacity(0.88_f32)
-                    } else {
-                        theme().primary.opacity(0.88_f32)
-                    }
-                })
+            s.scale(crate::ui_motion::pressed(PRESS_SCALE)).bg(move || {
+                if is_stop {
+                    theme().destructive.opacity(0.88_f32)
+                } else {
+                    theme().primary.opacity(0.88_f32)
+                }
+            })
         })
         .opacity(move || if disabled() { 0.45_f32 } else { 1.0_f32 })
         .child(vector_icon(icon_path, 16.0, fg_color))

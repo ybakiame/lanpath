@@ -66,7 +66,7 @@ pub(super) fn hero_aura_shader(running: impl Fn() -> bool + Copy + 'static) -> A
             ]
         })
         .paused(move || {
-            prefs.style.get() == lanpath_theme::Style::Minimal
+            prefs.style.get() == nsh_ui_palette::Style::Minimal
                 || prefs.reduced.get()
                 || !ui::motion::window_active()
         })

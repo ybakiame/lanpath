@@ -1,4 +1,4 @@
-//! 风格负责造型。只有随风格配色才使用各风格的推荐颜色。
+//! Style geometry and recommended palette when no explicit palette is set.
 use crate::{
     Color, CustomPalette, ThemeId,
     assemble::{PaletteSpec, assemble_palette, charts_from},
@@ -29,7 +29,7 @@ impl Style {
             .find(|s| s.id_name() == raw)
             .unwrap_or_default()
     }
-    /// 与概览背景的 params.y 对应，避免依赖枚举顺序。
+
     pub fn background_index(self) -> f32 {
         match self {
             Self::Lanpath => 0.,
@@ -37,7 +37,7 @@ impl Style {
             Self::Minimal => 2.,
         }
     }
-    /// 常规控件、小控件、面板的逻辑圆角。
+
     pub fn radii(self) -> [f32; 3] {
         match self {
             Self::Lanpath => [12., 8., 16.],
@@ -115,7 +115,6 @@ fn recommended(style: Style, dark: bool) -> PaletteSpec {
     s
 }
 
-/// None 对应存储值 auto。显式选择配色时仅由风格决定几何。
 pub fn resolve(
     style: Style,
     choice: Option<ThemeId>,

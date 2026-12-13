@@ -6,17 +6,15 @@
 //! - `ColorField`（默认 OKLCH 格式，同时兼容 `#hex` / `rgb()` / `hsl()` 输入）
 //! - `ColorSwatch` 精选快捷色点 + 底部「从预设导入微调」与「应用 / 重置」操作。
 
-use nsh_base::{
-    ColorChannel, ColorFormat, ColorPickerEvent, ColorSpace, PopoverEvent, color_area, color_field,
-    color_picker, color_slider, color_swatch, popover as base_popover, theme,
-};
+use nsh_base::{ColorPickerEvent, PopoverEvent, popover as base_popover, theme};
 use nsh_core::prelude::*;
+use shared_ui::picker::{self, Label};
 
 use super::button::{ButtonSize, ButtonVariant, button};
 use super::feedback::show_toast;
 use super::icon::{Icon, Tone, icon_sized};
 
-use super::prefs::{self, UiPrefs};
+use super::prefs;
 use super::select::{popup_ending, popup_starting, popup_surface};
 use super::theme::{
     CustomPalette, ThemeId,
@@ -130,10 +128,14 @@ pub fn custom_theme_card(expanded: Signal<bool>) -> AnyElement {
 fn custom_editor() -> AnyElement {
     let ui_prefs = prefs::prefs();
     let draft = signal(ui_prefs.custom_palette.get_untracked());
+    let preview = picker::frame_preview(move |seed| ui_prefs.preview_custom_palette(seed));
     let active_error = signal(None::<String>);
 
     // 离开页面时恢复已持久化的生效主题，避免未保存草稿残留。
-    cleanup(move || ui_prefs.restore_applied_theme());
+    cleanup(move || {
+        preview(None);
+        ui_prefs.restore_applied_theme();
+    });
 
     let preset_swatches: Vec<Hsla> = ThemeId::PRESETS
         .iter()
@@ -172,6 +174,7 @@ fn custom_editor() -> AnyElement {
                                 .label(|| t!("appearance.custom.reset"))
                                 .on_press(move || {
                                     let base = preset_seed(ThemeId::Lanpath);
+                                    preview(None);
                                     draft.set(base);
                                     ui_prefs.preview_custom_palette(base);
                                     active_error.set(None);
@@ -184,6 +187,7 @@ fn custom_editor() -> AnyElement {
                                 .prefix(|| icon_sized(Icon::Sparkles, Tone::OnPrimary, 13.0))
                                 .label(|| t!("appearance.custom.apply"))
                                 .on_press(move || {
+                                    preview(None);
                                     let next = draft.get_untracked();
                                     match ui_prefs.apply_custom_palette(next) {
                                         Ok(()) => {
@@ -219,10 +223,10 @@ fn custom_editor() -> AnyElement {
                 .children(
                     ColorSlot::ALL
                         .iter()
-                        .map(|&slot| color_slot_popover(slot, draft, ui_prefs, &preset_swatches)),
+                        .map(|&slot| color_slot_popover(slot, draft, preview, &preset_swatches)),
                 ),
         )
-        .child(preset_import_row(draft, ui_prefs))
+        .child(preset_import_row(draft, preview))
         .child(when(
             move || active_error.get().is_some(),
             move || {
@@ -237,11 +241,19 @@ fn custom_editor() -> AnyElement {
 fn color_slot_popover(
     slot: ColorSlot,
     draft: Signal<CustomPalette>,
-    ui_prefs: UiPrefs,
+    preview: impl Fn(Option<CustomPalette>) + Copy + 'static,
     swatches: &[Hsla],
 ) -> AnyElement {
     let open = signal(false);
     let swatch_list = swatches.to_vec();
+    let picker_colors = || {
+        let p = theme();
+        picker::Colors {
+            raised: p.card,
+            muted: p.muted_foreground,
+            border: p.border,
+        }
+    };
 
     let trigger = nsh_base::button()
         .w_full()
@@ -320,46 +332,36 @@ fn color_slot_popover(
                 ),
         )
         .child(
-            color_picker()
+            picker::picker()
                 .value(move || Some(slot.get(draft.get())))
-                .format(ColorFormat::Oklch)
                 .on_change(move |ev: &ColorPickerEvent| {
                     let color = match ev {
                         ColorPickerEvent::Change(c, _) | ColorPickerEvent::ChangeEnd(c, _) => *c,
                     };
                     let next = slot.set(draft.get_untracked(), color);
                     draft.set(next);
-                    ui_prefs.preview_custom_palette(next);
+                    preview(Some(next));
                 })
                 .child(
                     view()
                         .w_full()
                         .flex_col()
                         .gap_3()
-                        .child(
-                            color_area()
-                                .w_full()
-                                .h(px(132.0))
-                                .panel_class("rounded-md")
-                                .thumb_class("size-4 rounded-full border-2 border-white shadow")
-                                .fill_thumb(true),
-                        )
-                        .child(oklch_channel_slider(
-                            "appearance.custom.channel.l",
-                            ColorChannel::Lightness,
-                        ))
-                        .child(oklch_channel_slider(
-                            "appearance.custom.channel.c",
-                            ColorChannel::Chroma,
-                        ))
-                        .child(oklch_channel_slider(
-                            "appearance.custom.channel.h",
-                            ColorChannel::Hue,
+                        .child(picker::controls(
+                            |key| match key {
+                                Label::Area => t!("appearance.custom.area").into(),
+                                Label::Lightness => t!("appearance.custom.channel.l").into(),
+                                Label::Chroma => t!("appearance.custom.channel.c").into(),
+                                Label::Hue => t!("appearance.custom.channel.h").into(),
+                            },
+                            picker_colors,
+                            || theme().number("radius-sm").map(px).unwrap_or(px(4.)).into(),
+                            || px(11.5).into(),
+                            (52.0, 24.0),
                         ))
                         .child(
                             view().test_id(slot.field_id()).w_full().child(
-                                color_field()
-                                    .format(ColorFormat::Oklch)
+                                picker::field(move || t!(slot.label_key()).into())
                                     .placeholder("oklch(55% 0.14 250) / #245db5")
                                     .w_full()
                                     .h(px(32.0))
@@ -368,20 +370,20 @@ fn color_slot_popover(
                                     .rounded(move || {
                                         theme().number("radius-sm").map(px).unwrap_or(px(4.0))
                                     })
-                                    .border(px(1.0))
                                     .border_color(move || theme().input)
                                     .bg(move || theme().background)
                                     .text_color(move || theme().foreground),
                             ),
                         )
                         .child(view().flex_row().flex_wrap().gap(px(6.0)).children(
-                            swatch_list.into_iter().map(|chip| {
-                                color_swatch()
-                                    .color(chip)
-                                    .size(px(18.0))
-                                    .rounded_full()
-                                    .border(px(1.0))
-                                    .border_color(move || theme().border)
+                            swatch_list.into_iter().enumerate().map(|(index, chip)| {
+                                picker::swatch(
+                                    index,
+                                    chip,
+                                    hsla_to_hex(chip).into(),
+                                    picker_colors,
+                                    || theme().ring,
+                                )
                             }),
                         )),
                 ),
@@ -406,35 +408,10 @@ fn color_slot_popover(
         .into_element()
 }
 
-fn oklch_channel_slider(label_key: &'static str, channel: ColorChannel) -> AnyElement {
-    view()
-        .w_full()
-        .flex_row()
-        .items_center()
-        .gap_2()
-        .child(
-            text(move || t!(label_key))
-                .w(px(42.0))
-                .flex_none()
-                .text_size(px(11.5))
-                .text_color(move || theme().muted_foreground),
-        )
-        .child(
-            color_slider()
-                .color_space(ColorSpace::Oklch)
-                .channel(channel)
-                .flex_1()
-                .h(px(22.0))
-                .justify_center()
-                .px(px(6.0))
-                .track_class("h-2.5 rounded-full")
-                .thumb_class("size-4 rounded-full border-2 border-white shadow")
-                .fill_thumb(true),
-        )
-        .into_element()
-}
-
-fn preset_import_row(draft: Signal<CustomPalette>, ui_prefs: UiPrefs) -> AnyElement {
+fn preset_import_row(
+    draft: Signal<CustomPalette>,
+    preview: impl Fn(Option<CustomPalette>) + Copy + 'static,
+) -> AnyElement {
     view()
         .flex_row()
         .flex_wrap()
@@ -465,7 +442,7 @@ fn preset_import_row(draft: Signal<CustomPalette>, ui_prefs: UiPrefs) -> AnyElem
                 .label(move || preset.id_name().to_owned())
                 .on_press(move || {
                     draft.set(seed);
-                    ui_prefs.preview_custom_palette(seed);
+                    preview(Some(seed));
                 })
         }))
         .into_element()

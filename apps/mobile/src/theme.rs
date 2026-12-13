@@ -10,7 +10,7 @@ use nsh_core::i18n::set_locale;
 use nsh_core::platform::Locale;
 use serde::{Deserialize, Serialize};
 
-pub use lanpath_theme::{Style, ThemeId};
+pub use nsh_ui_palette::{Style, ThemeId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppearanceMode {
@@ -136,7 +136,7 @@ pub fn apply_prefs(prefs: &UiPrefs) {
     set_tokens(seeded_tokens(
         prefs.style,
         prefs.theme,
-        lanpath_theme::CustomPalette::deserialize(&prefs.custom_theme),
+        nsh_ui_palette::CustomPalette::deserialize(&prefs.custom_theme),
     ));
     set_color_scheme(match prefs.mode {
         AppearanceMode::System => Appearance::System,
@@ -147,7 +147,7 @@ pub fn apply_prefs(prefs: &UiPrefs) {
     set_locale(Some(locale));
 }
 
-pub(crate) fn to_nsh(lanpath_theme::Color { r, g, b, a }: lanpath_theme::Color) -> Hsla {
+pub(crate) fn to_nsh(nsh_ui_palette::Color { r, g, b, a }: nsh_ui_palette::Color) -> Hsla {
     nsh_core::Rgba { r, g, b, a }.into()
 }
 
@@ -174,14 +174,14 @@ pub fn theme_tokens(style: Style, choice: Option<ThemeId>) -> Tokens {
 pub(crate) fn seeded_tokens(
     style: Style,
     choice: Option<ThemeId>,
-    seed: lanpath_theme::CustomPalette,
+    seed: nsh_ui_palette::CustomPalette,
 ) -> Tokens {
     let mut tokens = nsh_base::Theme::default().into_tokens();
     let [radius, small, large] = style.radii();
     tokens.set_number("radius", radius);
     tokens.set_number("radius-sm", small);
     tokens.set_number("radius-lg", large);
-    for (name, light, dark) in lanpath_theme::resolve(style, choice, seed) {
+    for (name, light, dark) in nsh_ui_palette::resolve(style, choice, seed) {
         tokens.set_color(
             name,
             AdaptiveColor {
@@ -212,7 +212,8 @@ mod tests {
                 assert_eq!(tokens.number("radius"), Some(control));
                 assert_eq!(tokens.number("radius-sm"), Some(small));
                 assert_eq!(tokens.number("radius-lg"), Some(panel));
-                for (name, light, dark) in lanpath_theme::resolve(style, choice, Default::default())
+                for (name, light, dark) in
+                    nsh_ui_palette::resolve(style, choice, Default::default())
                 {
                     let pair = tokens.color(name).unwrap();
                     assert_eq!(
@@ -264,7 +265,7 @@ mod tests {
         save_prefs(dir.path(), &prefs).unwrap();
         let loaded = load_prefs(dir.path());
         assert_eq!(prefs, loaded);
-        let seed = lanpath_theme::CustomPalette::deserialize(&loaded.custom_theme);
+        let seed = nsh_ui_palette::CustomPalette::deserialize(&loaded.custom_theme);
         let colors = seeded_tokens(loaded.style, loaded.theme, seed)
             .color("primary")
             .unwrap();

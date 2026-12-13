@@ -97,7 +97,7 @@ pub(super) fn theme_section() -> AnyElement {
     let selected = move |id| {
         prefs.theme.get() == Some(id)
             || (prefs.theme.get().is_none()
-                && prefs.style.get() == lanpath_theme::Style::Lanpath
+                && prefs.style.get() == nsh_ui_palette::Style::Lanpath
                 && id == ThemeId::Lanpath)
     };
     cleanup(move || prefs.restore_applied_theme());

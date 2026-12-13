@@ -5,9 +5,9 @@
 mod proxy;
 
 use crate::{Page, app_state, ui};
-use lanpath_theme::Style as VisualStyle;
 use nsh_base::theme;
 use nsh_core::prelude::*;
+use nsh_ui_palette::Style as VisualStyle;
 use ui::icon::{Icon, Tone, icon_sized};
 
 pub(crate) const SIDEBAR_WIDTH: f32 = 216.0;

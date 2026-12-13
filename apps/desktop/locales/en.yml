@@ -459,6 +459,7 @@ appearance.custom.slot.primary: Primary
 appearance.custom.slot.accent: Accent
 appearance.custom.slot.background: Background
 appearance.custom.slot.foreground: Text
+appearance.custom.area: Saturation and brightness
 appearance.custom.channel.l: Light L
 appearance.custom.channel.c: Chroma C
 appearance.custom.channel.h: Hue H

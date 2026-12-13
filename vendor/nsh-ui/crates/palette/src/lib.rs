@@ -1,4 +1,5 @@
-//! 双端共享的 sRGB 色板和感知色彩计算。
+//! Semantic palettes and visual styles shared across platform renderers.
+
 mod assemble;
 mod custom;
 pub mod oklch;
@@ -6,7 +7,6 @@ mod presets;
 pub use custom::CustomPalette;
 pub use presets::preset_seed;
 
-/// 非预乘 sRGB，通道范围 0..=1。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Color {
     pub r: f32,
@@ -19,7 +19,7 @@ impl Color {
         Self { a, ..self }
     }
 }
-/// 命名主题 ID（3 套精选预设 + 自定义；`Lanpath` 为默认首位）。
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ThemeId {
     Lanpath,
@@ -29,10 +29,8 @@ pub enum ThemeId {
 }
 
 impl ThemeId {
-    /// 全部内置精选预设（不含 `Custom`，供预设导入与缓存构建使用）。
     pub const PRESETS: [ThemeId; 3] = [ThemeId::Lanpath, ThemeId::Ocean, ThemeId::Teal];
 
-    /// 全部主题（3 预设 + 1 自定义），网格与校验顺序。
     pub const ALL: [ThemeId; 4] = [
         ThemeId::Lanpath,
         ThemeId::Ocean,
@@ -40,7 +38,6 @@ impl ThemeId {
         ThemeId::Custom,
     ];
 
-    /// 稳定存储/配置用 ID（小写连字符；不随语言变化）。
     pub fn id_name(self) -> &'static str {
         match self {
             ThemeId::Lanpath => "lanpath",
@@ -50,7 +47,6 @@ impl ThemeId {
         }
     }
 
-    /// 存储值对应的主题；未知/历史已下线主题回退默认 `lanpath`。
     pub fn from_id_name(name: &str) -> Self {
         ThemeId::ALL
             .into_iter()
@@ -68,3 +64,54 @@ pub fn palette(id: ThemeId, seed: CustomPalette, dark: bool) -> Vec<(&'static st
 
 mod style;
 pub use style::{Style, resolve};
+
+pub mod operator;
+
+/// Shape is independent of the palette and system appearance.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VisualStyle {
+    #[default]
+    Precept,
+    Styled(Style),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Radii {
+    pub control: f32,
+    pub small: f32,
+    pub container: f32,
+    pub overlay: f32,
+}
+
+impl VisualStyle {
+    pub const ALL: [Self; 4] = [
+        Self::Precept,
+        Self::Styled(Style::Lanpath),
+        Self::Styled(Style::Midnight),
+        Self::Styled(Style::Minimal),
+    ];
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Precept => "precept",
+            Self::Styled(style) => style.id_name(),
+        }
+    }
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|style| style.id() == id)
+    }
+    pub fn radii(self) -> Radii {
+        let [control, small, container, overlay] = match self {
+            Self::Precept => [6., 4., 10., 12.],
+            Self::Styled(style) => {
+                let [control, small, container] = style.radii();
+                [control, small, container, container]
+            }
+        };
+        Radii {
+            control,
+            small,
+            container,
+            overlay,
+        }
+    }
+}

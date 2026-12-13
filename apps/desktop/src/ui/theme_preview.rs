@@ -203,7 +203,7 @@ pub fn theme_preview(id: ThemeId, applied: impl Fn() -> bool + 'static) -> AnyEl
         .into_element()
 }
 
-use lanpath_theme::Style as Look;
+use nsh_ui_palette::Style as Look;
 fn miniature(style: Look) -> AnyElement {
     let tokens = super::theme::build_tokens_from(style, None, Default::default());
     let ink = |key| {

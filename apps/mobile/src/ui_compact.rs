@@ -39,12 +39,8 @@ pub fn icon_button(
         .transition_colors()
         .duration(move || duration(INSTANT_MS))
         .active(|s| {
-            s.scale(if reduce_motion() {
-                1.0
-            } else {
-                PRESS_SCALE_COMPACT
-            })
-            .bg(move || theme().accent.opacity(0.45_f32))
+            s.scale(crate::ui_motion::pressed(PRESS_SCALE_COMPACT))
+                .bg(move || theme().accent.opacity(0.45_f32))
         })
         .child(vector_icon(icon, 20.0, move || {
             if active() {
@@ -154,12 +150,8 @@ pub fn compact_action(
         .transition_colors()
         .duration(move || duration(INSTANT_MS))
         .active(|s| {
-            s.scale(if reduce_motion() {
-                1.0
-            } else {
-                PRESS_SCALE_COMPACT
-            })
-            .bg(move || theme().accent.opacity(0.6_f32))
+            s.scale(crate::ui_motion::pressed(PRESS_SCALE_COMPACT))
+                .bg(move || theme().accent.opacity(0.6_f32))
         })
         .opacity(move || if disabled_op() { 0.42_f32 } else { 1.0_f32 })
         .child(
@@ -247,12 +239,8 @@ pub fn row_more_popover(
         .transition_colors()
         .duration(move || duration(INSTANT_MS))
         .active(|s| {
-            s.scale(if reduce_motion() {
-                1.0
-            } else {
-                PRESS_SCALE_COMPACT
-            })
-            .bg(move || theme().accent.opacity(0.45_f32))
+            s.scale(crate::ui_motion::pressed(PRESS_SCALE_COMPACT))
+                .bg(move || theme().accent.opacity(0.45_f32))
         })
         .child(vector_icon(ICON_MORE_HORIZONTAL, 18.0, move || {
             if open.get() {

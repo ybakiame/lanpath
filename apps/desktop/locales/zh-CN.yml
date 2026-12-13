@@ -459,6 +459,7 @@ appearance.custom.slot.primary: 主色
 appearance.custom.slot.accent: 强调色
 appearance.custom.slot.background: 背景色
 appearance.custom.slot.foreground: 文字色
+appearance.custom.area: 饱和度与亮度
 appearance.custom.channel.l: 亮度 L
 appearance.custom.channel.c: 彩度 C
 appearance.custom.channel.h: 色相 H

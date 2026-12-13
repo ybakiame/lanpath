@@ -194,7 +194,7 @@ fn nav_item(
     label: impl Fn() -> String + 'static,
     show_badge: impl Fn() -> bool + 'static,
 ) -> AnyElement {
-    use lanpath_theme::Style as VisualStyle;
+    use nsh_ui_palette::Style as VisualStyle;
     let selected = move || state.tab.get() == target;
     let style = move || state.prefs.get().style;
     let foreground = move || {
@@ -241,13 +241,7 @@ fn nav_item(
         .transition_colors()
         .transition_transform()
         .duration(move || duration(FAST_MS))
-        .active(|s| {
-            s.scale(if reduce_motion() {
-                1.0
-            } else {
-                PRESS_SCALE_COMPACT
-            })
-        })
+        .active(|s| s.scale(crate::ui_motion::pressed(PRESS_SCALE_COMPACT)))
         .bg(move || {
             if selected() && style() == VisualStyle::Lanpath {
                 ui_theme().primary

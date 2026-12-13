@@ -4,9 +4,9 @@
 //! 正文/按钮对比度 ≥4.5:1、聚焦环与输入边界 ≥3:1，由构建器与单测逐项保证。
 
 pub mod oklch;
-use lanpath_theme::Style;
-pub use lanpath_theme::{CustomPalette, ThemeId, preset_seed};
 use nsh_core::element::{AdaptiveColor, Tokens, set_tokens};
+use nsh_ui_palette::Style;
+pub use nsh_ui_palette::{CustomPalette, ThemeId, preset_seed};
 use oklch::to_nsh;
 use std::sync::{LazyLock, RwLock};
 
@@ -30,7 +30,7 @@ pub fn set_custom_palette(seed: CustomPalette) {
 
 pub(super) fn build_tokens_from(style: Style, id: Option<ThemeId>, seed: CustomPalette) -> Tokens {
     let mut tokens = nsh_base::Theme::default().into_tokens();
-    for (name, light, dark) in lanpath_theme::resolve(style, id, seed) {
+    for (name, light, dark) in nsh_ui_palette::resolve(style, id, seed) {
         tokens.set_color(
             name,
             AdaptiveColor {

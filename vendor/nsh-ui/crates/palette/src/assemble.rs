@@ -1,12 +1,10 @@
-//! 语义色板装配器与跨主题固定状态色（OKLCH 对比度自检）。
-
+//! Assemble semantic surfaces, text, chart and interaction roles.
 use crate::Color;
 
 use super::oklch::{
     action_states, color_to_oklch, contrast, foreground_on, meet_contrast, oklch, rgb_hex,
 };
 
-/// 一套完整语义色板所需的核心表面与品牌输入（由 `assemble_palette` 补全状态与校验对比度）。
 pub(super) struct PaletteSpec {
     pub background: Color,
     pub sidebar: Color,
@@ -28,7 +26,6 @@ pub(super) struct PaletteSpec {
     pub path_line: Color,
 }
 
-/// 跨主题固定的语义状态色（成功/警告/危险，基于 OKLCH 统一明度）。
 struct StatusColors {
     destructive: Color,
     warning: Color,
@@ -73,7 +70,6 @@ pub(super) fn charts_from(primary: Color, second: Color, third: Color, dark: boo
     ]
 }
 
-/// 将 `PaletteSpec` 装配为全部 60 个标准语义 token，并执行对比度自检修正。
 pub(super) fn assemble_palette(spec: PaletteSpec, dark: bool) -> Vec<(&'static str, Color)> {
     let surfaces = [spec.background, spec.card, spec.popover, spec.sidebar];
     let fg = meet_contrast(spec.foreground, &surfaces, 4.5, dark);

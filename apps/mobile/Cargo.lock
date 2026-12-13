@@ -2513,13 +2513,14 @@ dependencies = [
  "lanpath-client",
  "lanpath-common",
  "lanpath-engine",
- "lanpath-theme",
  "nsh-base",
  "nsh-core",
  "nsh-engine",
  "nsh-icon-lucide",
  "nsh-platform-android",
  "nsh-testing",
+ "nsh-ui-components",
+ "nsh-ui-palette",
  "serde",
  "serde_json",
  "serde_yaml",
@@ -2546,13 +2547,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
-]
-
-[[package]]
-name = "lanpath-theme"
-version = "0.2.1-rc.3"
-dependencies = [
- "nsh-ui-color",
 ]
 
 [[package]]
@@ -3021,7 +3015,30 @@ dependencies = [
 
 [[package]]
 name = "nsh-ui-color"
-version = "0.3.0"
+version = "0.4.0"
+
+[[package]]
+name = "nsh-ui-components"
+version = "0.4.0"
+dependencies = [
+ "nsh-base",
+ "nsh-core",
+ "nsh-ui-theme",
+]
+
+[[package]]
+name = "nsh-ui-palette"
+version = "0.4.0"
+dependencies = [
+ "nsh-ui-color",
+]
+
+[[package]]
+name = "nsh-ui-theme"
+version = "0.4.0"
+dependencies = [
+ "nsh-core",
+]
 
 [[package]]
 name = "num-conv"

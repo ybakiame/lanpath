@@ -2,13 +2,13 @@
 //! Applying tokens, color scheme, window backdrop, opacity or locale preserves
 //! the component tree and business state.
 
-use lanpath_theme::Style as VisualStyle;
 use nsh_base::theme;
 use nsh_core::desktop::Backdrop;
 use nsh_core::i18n::set_locale;
 use nsh_core::platform::Locale;
 use nsh_core::prelude::*;
 use nsh_core::storage::{Storage, StorageFull};
+use nsh_ui_palette::Style as VisualStyle;
 
 use super::theme::{self, CustomPalette, ThemeId};
 
