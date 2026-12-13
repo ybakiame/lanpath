@@ -47,6 +47,8 @@ cargo build --locked --manifest-path apps/desktop/Cargo.toml
 
 移动端可在订阅卡片右上角的「…」中编辑或删除订阅。规则集支持按名称或标识搜索，远程规则集的刷新、编辑和删除也在「…」中。编辑配置切片时，底部的「保存切片」会同时保存表单和 JSON 视图中的修改。
 
+在「策略」页点节点名称切换节点，点延迟区域单独测速。「…」中可选择最快节点或刷新列表。点连接卡片可查看详情、添加分流规则或断开当前连接。应用分流支持按名称和包名搜索，点应用选择分流方式，选择「默认」可清除单独设置。
+
 Android 应用位于 `apps/mobile`，可复用的原生库与 Go/libbox 绑定位于 [mobile/](mobile/README.md)。GitHub Actions 的 Mobile Build 提供调试 APK 和库制品，Desktop Build 单独提供 Windows 可执行文件。
 
 ```bash
