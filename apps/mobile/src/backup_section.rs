@@ -47,6 +47,11 @@ impl BackupUiState {
             export_busy: signal(false),
             last_pick_seq: signal(latest_backup_pick_event().map_or(0, |e| e.seq)),
         };
+        effect(move || {
+            let _ = ui.import_password.get();
+            ui.preview.set(None);
+            ui.confirm_restore.set(false);
+        });
         set_interval(Duration::from_millis(400), move || {
             if let Some(event) = latest_backup_pick_event()
                 && event.seq > ui.last_pick_seq.get()
@@ -55,6 +60,7 @@ impl BackupUiState {
                 if let Some(err) = event.error {
                     show_toast(err);
                 } else if let Some(file) = event.file {
+                    ui.import_password.set(String::new());
                     ui.picked_file.set(Some(file));
                     ui.preview.set(None);
                     ui.confirm_restore.set(false);
@@ -66,11 +72,38 @@ impl BackupUiState {
 }
 
 pub fn backup_section(app: MobileState, ui: BackupUiState) -> AnyElement {
+    let exporting = signal(false);
+    let busy = move || ui.import_busy.get() || ui.export_busy.get();
     view()
         .flex_col()
-        .gap_4()
-        .child(import_card(app, ui))
-        .child(export_card(app, ui))
+        .gap_3()
+        .child(
+            view()
+                .flex_row()
+                .gap_2()
+                .child(view().flex_1().child(crate::ui::segment_chip(
+                    "mobile-backup-tab-import",
+                    move || !exporting.get(),
+                    || t!("more.backup.restore"),
+                    move || {
+                        if !busy() {
+                            exporting.set(false)
+                        }
+                    },
+                )))
+                .child(view().flex_1().child(crate::ui::segment_chip(
+                    "mobile-backup-tab-export",
+                    move || exporting.get(),
+                    || t!("more.backup.export"),
+                    move || {
+                        if !busy() {
+                            exporting.set(true)
+                        }
+                    },
+                ))),
+        )
+        .child(when(move || !exporting.get(), move || import_card(app, ui)))
+        .child(when(move || exporting.get(), move || export_card(app, ui)))
         .into_element()
 }
 
@@ -99,45 +132,54 @@ fn import_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
             },
         ))
         .child(when(
-            move || ui.picked_file.get().is_some(),
+            move || ui.picked_file.with(Option::is_some),
             move || {
                 text(move || {
-                    ui.picked_file
-                        .get()
-                        .map(|f| {
-                            t!(
-                                "more.backup.picked_file",
-                                name = f.name,
-                                kb = (f.bytes.len() / 1024).max(1)
-                            )
-                        })
-                        .unwrap_or_default()
+                    ui.picked_file.with(|file| {
+                        file.as_ref()
+                            .map(|f| {
+                                t!(
+                                    "more.backup.picked_file",
+                                    name = &f.name,
+                                    kb = (f.bytes.len() / 1024).max(1)
+                                )
+                            })
+                            .unwrap_or_default()
+                    })
                 })
                 .text_size(px(13.5))
                 .text_color(move || theme().foreground)
             },
         ))
-        .child(text_field(
-            "mobile-backup-import-password",
-            ui.import_password,
-            || t!("more.backup.password_placeholder"),
-            true,
-        ))
-        .child(primary_button(
-            "mobile-backup-decrypt",
+        .child(when(
+            move || ui.picked_file.with(Option::is_some),
             move || {
-                if ui.import_busy.get() {
-                    t!("common.loading")
-                } else {
-                    t!("more.backup.decrypt_preview")
-                }
+                view()
+                    .flex_col()
+                    .gap_2()
+                    .child(text_field(
+                        "mobile-backup-import-password",
+                        ui.import_password,
+                        || t!("more.backup.password_placeholder"),
+                        true,
+                    ))
+                    .child(primary_button(
+                        "mobile-backup-decrypt",
+                        move || {
+                            if ui.import_busy.get() {
+                                t!("common.loading")
+                            } else {
+                                t!("more.backup.decrypt_preview")
+                            }
+                        },
+                        move || {
+                            ui.import_busy.get()
+                                || ui.picked_file.with(Option::is_none)
+                                || ui.import_password.get().trim().is_empty()
+                        },
+                        move || decrypt_backup_preview(app, ui),
+                    ))
             },
-            move || {
-                ui.import_busy.get()
-                    || ui.picked_file.get().is_none()
-                    || ui.import_password.get().trim().is_empty()
-            },
-            move || decrypt_backup_preview(app, ui),
         ))
         .child(when(
             move || ui.preview.get().is_some(),
@@ -239,10 +281,8 @@ fn export_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
                     move || ui.export_busy.get(),
                     move || {
                         let pw = generate_strong_password();
-                        drop(set_clipboard_text(pw.clone()));
                         ui.export_password.set(pw);
                         haptic(Haptic::Selection);
-                        show_toast(t!("more.backup.toast.password_generated"));
                     },
                 )))
                 .child(when(
@@ -261,6 +301,18 @@ fn export_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
                     },
                 )),
         )
+        .child(when(
+            move || {
+                ui.export_password
+                    .with(|pw| !pw.is_empty() && pw.chars().count() < 12)
+            },
+            || {
+                text(|| t!("more.backup.password_short"))
+                    .test_id("mobile-backup-password-error")
+                    .text_size(px(13.))
+                    .text_color(move || theme().destructive)
+            },
+        ))
         .child(primary_button(
             "mobile-backup-export",
             move || {
@@ -270,7 +322,7 @@ fn export_card(app: MobileState, ui: BackupUiState) -> impl IntoElement {
                     t!("more.backup.export_btn")
                 }
             },
-            move || ui.export_busy.get(),
+            move || ui.export_busy.get() || ui.export_password.with(|pw| pw.chars().count() < 12),
             move || export_backup(app, ui),
         ))
 }
@@ -280,6 +332,8 @@ fn decrypt_backup_preview(app: MobileState, ui: BackupUiState) {
         return;
     };
     let password = ui.import_password.get();
+    let original = password.clone();
+    let pick_seq = ui.last_pick_seq.get();
     ui.import_busy.set(true);
     let root = app.data_dir();
     run_async_in(
@@ -300,6 +354,9 @@ fn decrypt_backup_preview(app: MobileState, ui: BackupUiState) {
         },
         move |res| {
             ui.import_busy.set(false);
+            if ui.last_pick_seq.get() != pick_seq || ui.import_password.get() != original {
+                return;
+            }
             match res {
                 Ok(view) => {
                     ui.preview.set(Some(view));
@@ -355,7 +412,6 @@ fn execute_restore(app: MobileState, ui: BackupUiState) {
 fn export_backup(app: MobileState, ui: BackupUiState) {
     let password = ui.export_password.get();
     if password.chars().count() < 12 {
-        show_toast(t!("more.backup.toast.password_short"));
         return;
     }
     ui.export_busy.set(true);

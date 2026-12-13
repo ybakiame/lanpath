@@ -478,7 +478,54 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.wait_for("text:/正常 .*未连接 1/").unwrap();
     app.press("id:mobile-more-back").unwrap();
 
-    // 5. 更多页分组入口进入日志子页，区分核心日志（libbox.log）与应用日志（app.log）并导出；返回列表后进入设置切换英文验证实时生效。
+    // 5. 验证备份预览与取消恢复、日志搜索与导出、设置中的语言切换。
+    app.press("id:mobile-more-tab-backup").unwrap();
+    app.wait_for("id:mobile-backup-pick").unwrap();
+    assert!(
+        !app.screen()
+            .matches("id:mobile-backup-import-password")
+            .unwrap()
+    );
+    app.press("id:mobile-backup-tab-export").unwrap();
+    app.type_text("id:mobile-backup-export-password", "short")
+        .unwrap();
+    app.wait_for("id:mobile-backup-password-error").unwrap();
+    app.press("id:mobile-backup-gen-password").unwrap();
+    app.wait_for_gone("id:mobile-backup-password-error", Duration::from_secs(5))
+        .unwrap();
+    assert!(!app.screen().matches("id:mobile-toast-overlay").unwrap());
+    app.press("id:mobile-backup-tab-import").unwrap();
+    app.wait_for("id:mobile-backup-pick").unwrap();
+    let password = "temporary-test-only";
+    let bytes = lanpath_client::backup::BackupService::new(_dir.path().to_path_buf())
+        .export(password, None)
+        .unwrap();
+    nsh::platform::record_backup_pick_result(
+        Some(nsh::platform::PickedBackupFile {
+            name: "test.zip.age".into(),
+            bytes,
+        }),
+        None,
+    );
+    app.wait_for("id:mobile-backup-import-password").unwrap();
+    app.type_text("id:mobile-backup-import-password", password)
+        .unwrap();
+    app.press("id:mobile-backup-decrypt").unwrap();
+    app.wait_for_within("id:mobile-backup-request-restore", Duration::from_secs(30))
+        .unwrap();
+    app.clear("id:mobile-backup-import-password").unwrap();
+    app.wait_for_gone("id:mobile-backup-request-restore", Duration::from_secs(5))
+        .unwrap();
+    app.type_text("id:mobile-backup-import-password", password)
+        .unwrap();
+    app.press("id:mobile-backup-decrypt").unwrap();
+    app.wait_for_within("id:mobile-backup-request-restore", Duration::from_secs(30))
+        .unwrap();
+    app.press("id:mobile-backup-request-restore").unwrap();
+    app.press("id:mobile-backup-restore-cancel").unwrap();
+    app.wait_for_gone("id:mobile-backup-restore-modal", Duration::from_secs(5))
+        .unwrap();
+    app.press("id:mobile-more-back").unwrap();
     app.press("id:mobile-more-tab-logs").unwrap();
     app.wait_for("id:mobile-logs-view-libbox").unwrap();
     app.wait_for("id:mobile-logs-view-app").unwrap();

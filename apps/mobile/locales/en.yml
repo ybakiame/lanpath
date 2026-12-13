@@ -450,8 +450,10 @@ more:
       rule_added: "Rule added: %{target}"
       rule_exists: "Rule already exists: %{target}"
   backup:
+    export: "Export"
+    restore: "Restore"
     import_title: "Restore Encrypted Backup"
-    import_hint: "Directly compatible with desktop .zip.age encrypted backups (subscriptions, rules, rule sets, slices)."
+    import_hint: "Select a .zip.age file and review its contents before restoring."
     pick_file: "Choose Backup File (.age)"
     picked_file: "Selected: %{name} (%{kb} KB)"
     password_placeholder: "Enter backup password"
@@ -461,7 +463,8 @@ more:
     restore_confirm_title: "Restore from Backup?"
     restore_confirm_body: "Stops VPN if running and atomically replaces local subscriptions, rules, and config slices."
     export_title: "Export Encrypted Backup"
-    export_hint: "Encrypt local configuration with an age passphrase to Download/Lanpath/."
+    export_hint: "Keep your password safe. You’ll need it to restore this backup."
+    password_short: "Use at least 12 characters"
     export_password_placeholder: "Passphrase (at least 12 characters)"
     generate_password: "Generate Password"
     copy_password: "Copy Password"
@@ -469,9 +472,7 @@ more:
     toast:
       restored: "Backup restored and configuration reloaded"
       exported: "Backup exported to %{path}"
-      password_generated: "Strong password generated and copied to clipboard"
       password_copied: "Backup password copied to clipboard"
-      password_short: "Password must be at least 12 characters"
   logs:
     title: "Logs & Config"
     search: "Search this preview"
