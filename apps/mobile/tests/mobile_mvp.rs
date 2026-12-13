@@ -466,7 +466,9 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
 
     app.press("id:mobile-more-tab-diagnostics").unwrap();
     app.wait_for("text:/正常 .*未连接 1/").unwrap();
+    app.press("id:mobile-diag-toggle").unwrap();
     app.wait_for("text:/已缓存 .* 个规则集/").unwrap();
+    app.press("id:mobile-diag-toggle").unwrap();
     app.type_text("id:mobile-domain-target", "www.kimi.com")
         .unwrap();
     app.press("id:mobile-domain-check").unwrap();

@@ -376,6 +376,8 @@ more:
     toast:
       outbound_empty: "Select at least one member or enable $nodes"
   diagnostics:
+    hide_ok: "Hide passed checks"
+    show_ok: "Show passed checks (%{count})"
     domain: "Domain routing"
     check_domain: "Check local rules"
     invalid_domain: "Enter a domain without a scheme, port or path"

@@ -77,6 +77,18 @@ pub fn diagnostics_section(app: MobileState) -> AnyElement {
         }
     });
 
+    let expanded = signal(false);
+    let visible = computed(move || {
+        let mut items = ui.items.get();
+        items.retain(|i| expanded.get() || i.badge != BadgeKind::Ok);
+        items.sort_by_key(|i| match i.badge {
+            BadgeKind::Fail => 0,
+            BadgeKind::Warn => 1,
+            BadgeKind::Disconnected => 2,
+            BadgeKind::Ok => 3,
+        });
+        items
+    });
     let counts = computed(move || {
         ui.items.with(|items| {
             let mut result = [0usize; 4];
@@ -93,7 +105,7 @@ pub fn diagnostics_section(app: MobileState) -> AnyElement {
     });
     view()
         .flex_col()
-        .gap_4()
+        .gap_3()
         .child(
             card()
                 .test_id("mobile-diagnostics-header")
@@ -154,9 +166,25 @@ pub fn diagnostics_section(app: MobileState) -> AnyElement {
                         ))),
                 ),
         )
-        .child(crate::domain_check::card_for(app))
+        .child(when(
+            move || counts.get()[0] > 0,
+            move || {
+                secondary_button(
+                    "mobile-diag-toggle",
+                    move || {
+                        if expanded.get() {
+                            t!("more.diagnostics.hide_ok")
+                        } else {
+                            t!("more.diagnostics.show_ok", count = counts.get()[0])
+                        }
+                    },
+                    || false,
+                    move || expanded.set(!expanded.get()),
+                )
+            },
+        ))
         .child(each(
-            ui.items,
+            visible,
             |item| (item.id, item.badge),
             |item_sig, _| {
                 let tone = match item_sig.get().badge {
@@ -193,6 +221,7 @@ pub fn diagnostics_section(app: MobileState) -> AnyElement {
                     )
             },
         ))
+        .child(crate::domain_check::card_for(app))
         .into_element()
 }
 

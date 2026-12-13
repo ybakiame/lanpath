@@ -376,6 +376,8 @@ more:
     toast:
       outbound_empty: "请至少勾选一个静态成员或开启 $nodes"
   diagnostics:
+    hide_ok: "收起正常项"
+    show_ok: "查看正常项（%{count}）"
     domain: "域名分流"
     check_domain: "检查本地规则"
     invalid_domain: "请输入域名，不含协议、端口或路径"
