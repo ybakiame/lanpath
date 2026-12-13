@@ -312,17 +312,46 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
         .unwrap();
     app.press("id:mobile-rule-save").unwrap();
     app.wait_for("priority.example").unwrap();
+    app.press("id:mobile-rule-edit").unwrap();
+    app.clear("id:mobile-rule-target").unwrap();
+    app.type_text("id:mobile-rule-target", "edited.example")
+        .unwrap();
+    app.press("id:mobile-rule-action-direct").unwrap();
+    app.press("id:mobile-rule-save").unwrap();
+    app.wait_for("edited.example").unwrap();
+    let lists = lanpath_client::rules::builtins::texts(_dir.path()).unwrap();
+    assert_eq!(lists[0], "suffix edited.example");
+    assert!(lists[1].is_empty());
+    assert!(!app.screen().matches("id:mobile-toast-overlay").unwrap());
+    app.press("id:mobile-rule-add-member").unwrap();
+    app.type_text("id:mobile-rule-target", "edited.example")
+        .unwrap();
+    app.press("id:mobile-rule-save").unwrap();
+    app.wait_for("id:mobile-rule-error").unwrap();
+    app.press("id:mobile-rule-cancel").unwrap();
+    app.press("id:mobile-rule-sort").unwrap();
+    app.wait_for("id:mobile-rule-move-down").unwrap();
+    app.press("id:mobile-rule-sort").unwrap();
+    app.type_text("id:mobile-rules-search", "edited").unwrap();
+    app.wait_for("edited.example").unwrap();
+    app.press("id:mobile-rule-expand").unwrap();
+    app.wait_for_gone("id:mobile-rule-edit", Duration::from_secs(5))
+        .unwrap();
+    app.press("id:mobile-rule-expand").unwrap();
+    app.wait_for("id:mobile-rule-edit").unwrap();
+    app.clear("id:mobile-rules-search").unwrap();
     app.type_text("id:mobile-rules-search", "missing.invalid")
         .unwrap();
     app.wait_for("没有匹配的规则，请修改关键词。").unwrap();
     app.clear("id:mobile-rules-search").unwrap();
+    app.press("id:mobile-rule-edit").unwrap();
     app.press("id:mobile-rule-delete").unwrap();
     app.wait_for("id:mobile-rule-delete-confirm").unwrap();
     app.press("id:mobile-rule-delete-cancel").unwrap();
-    app.wait_for("priority.example").unwrap();
+    app.wait_for("id:mobile-rule-form").unwrap();
     app.press("id:mobile-rule-delete").unwrap();
     app.press("id:mobile-rule-delete-ok").unwrap();
-    app.wait_for_gone("priority.example", Duration::from_secs(5))
+    app.wait_for_gone("edited.example", Duration::from_secs(5))
         .unwrap();
     app.press("id:mobile-more-back").unwrap();
     app.press("id:mobile-more-tab-rulesets").unwrap();

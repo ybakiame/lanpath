@@ -173,6 +173,16 @@ more:
     toast:
       invalid_pkg: "Enter a valid Android package name (e.g. com.example.app)"
   rules:
+    edit: "Edit rule"
+    sort: "Reorder"
+    done: "Done"
+    count: "%{n} rules"
+    add_member: "Add to %{action}"
+    more: "Show more"
+    port: "Port"
+    custom: "Custom outbound"
+    duplicate: "This condition already exists"
+    stale: "Rules changed. Reopen the editor."
     move_up: "Move up"
     move_down: "Move down"
     title: "Custom Rules"
@@ -188,7 +198,6 @@ more:
     match_cidr: "IP-CIDR"
     match_ruleset: "Rule Set"
     match_app: "App Package"
-    target_placeholder: "Domain, CIDR, rule-set tag, or package"
     search_placeholder: "Filter rules by target or action…"
     pick_ruleset_hint: "Tap a managed rule set or @group:"
     action_label: "Action"
@@ -197,9 +206,6 @@ more:
     action_reject: "Block"
     toast:
       invalid: "Enter a valid match target"
-      added: "Rule added; applies on next VPN start"
-      updated: "Rule updated; applies on next VPN start"
-      deleted: "Rule deleted"
   rulesets:
     title: "Managed Rule Sets"
     hint: "Download rule sets to use them in routing rules."

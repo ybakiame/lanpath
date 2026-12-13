@@ -43,7 +43,7 @@ cargo build --locked --manifest-path apps/desktop/Cargo.toml
 
 在「更多 → 诊断」输入域名，点击「检查本地规则」即可查看预计出口、DNS、规则冲突和重复引用。检查使用已保存的规则及本地 JSON、SRS 文件，无需启动 VPN。无法确认的匹配会单独标出。VPN 运行时还会显示同域名的活动连接。
 
-移动端和桌面端共用 Direct、Proxy、Block 三份本地规则集。新增条件归入对应文件，原有独立规则保持原位。规则集引用及自定义出口仍单独保存。移动端可搜索、删除单个条件，排序和开关作用于整组。首次启动或恢复备份后会补齐缺失的内置规则集和空白 Clash API 密钥，保留已设置的密钥。
+移动端和桌面端共用 Direct、Proxy、Block 三份本地规则集。新增条件归入对应文件，原有独立规则保持原位。规则集引用及自定义出口仍单独保存。移动端点组名展开条件，点条件整行即可编辑、切换分组或删除。搜索会展开匹配项。点「排序」调整优先级，排序和开关作用于整组。首次启动或恢复备份后会补齐缺失的内置规则集和空白 Clash API 密钥，保留已设置的密钥。
 
 Android 应用位于 `apps/mobile`，可复用的原生库与 Go/libbox 绑定位于 [mobile/](mobile/README.md)。GitHub Actions 的 Mobile Build 提供调试 APK 和库制品，Desktop Build 单独提供 Windows 可执行文件。
 

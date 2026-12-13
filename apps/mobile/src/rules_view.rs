@@ -9,37 +9,23 @@ use nsh_core::prelude::*;
 use crate::app_state::MobileState;
 use crate::rules_form::add_rule_form;
 use crate::ui::{Tone, card, mobile_switch, pill, show_toast, text_field};
-use crate::ui_compact::{compact_action, empty_state};
+use crate::ui_compact::empty_state;
 use crate::ui_motion::ICON_RULES;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DraftMatch {
-    DomainSuffix,
-    Domain,
-    DomainKeyword,
-    IpCidr,
-    RuleSet,
-    #[cfg(target_os = "android")]
-    AppPackage,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum DraftAction {
-    Proxy,
-    Direct,
-    Reject,
-    Outbound(String),
-}
 
 #[derive(Clone, Copy)]
 pub struct RulesUiState {
-    pending_remove: Signal<Option<(LocalRule, Option<String>)>>,
+    pub editing: Signal<Option<(LocalRule, Option<String>)>>,
+    pub expanded: Signal<Option<usize>>,
+    pub recent: Signal<Option<(usize, String)>>,
+    pub error: Signal<String>,
+    sorting: Signal<bool>,
+    pub pending_remove: Signal<Option<(LocalRule, Option<String>)>>,
     pub lists: Signal<[String; 3]>,
     pub items: Signal<Vec<LocalRule>>,
     pub search: Signal<String>,
     pub form_open: Signal<bool>,
-    pub draft_match: Signal<DraftMatch>,
-    pub draft_action: Signal<DraftAction>,
+    pub draft_match: Signal<String>,
+    pub draft_action: Signal<RuleAction>,
     pub draft_target: Signal<String>,
     pub custom_outbounds: Signal<Vec<String>>,
 }
@@ -49,12 +35,17 @@ pub fn rules_section(app: MobileState) -> AnyElement {
     let custom_outbounds = crate::rules_form::load_custom_outbound_groups(&app.data_dir());
     let ui = RulesUiState {
         pending_remove: signal(None),
+        editing: signal(None),
+        expanded: signal(None),
+        recent: signal(None),
+        error: signal(String::new()),
+        sorting: signal(false),
         lists: signal(builtins::texts(&app.data_dir()).unwrap_or_default()),
         items: signal(initial),
         search: signal(String::new()),
         form_open: signal(false),
-        draft_match: signal(DraftMatch::DomainSuffix),
-        draft_action: signal(DraftAction::Proxy),
+        draft_match: signal("suffix".to_owned()),
+        draft_action: signal(RuleAction::Proxy),
         draft_target: signal(String::new()),
         custom_outbounds: signal(custom_outbounds),
     };
@@ -68,8 +59,10 @@ pub fn rules_section(app: MobileState) -> AnyElement {
             .filter(|(_, r)| {
                 kw.is_empty()
                     || r.target.to_lowercase().contains(&kw)
-                    || builtins::index(&r.id)
-                        .is_some_and(|i| ui.lists.with(|sets| sets[i].to_lowercase().contains(&kw)))
+                    || builtins::index(&r.id).is_some_and(|i| {
+                        ui.lists
+                            .with(|sets| sets[i].lines().any(|line| condition_matches(line, &kw)))
+                    })
                     || match_type_label(&r.match_type).to_lowercase().contains(&kw)
                     || action_label(&r.action).to_lowercase().contains(&kw)
             })
@@ -86,32 +79,31 @@ pub fn rules_section(app: MobileState) -> AnyElement {
                 .child(
                     view()
                         .flex_row()
-                        .items_center()
-                        .justify_between()
                         .gap_2()
-                        .child(
-                            text(|| t!("more.rules.hint"))
-                                .flex_1()
-                                .min_w(px(0.0))
-                                .text_size(px(12.5))
-                                .text_color(move || theme().muted_foreground),
-                        )
-                        .child(compact_action(
-                            "mobile-rule-add-toggle",
-                            Tone::Primary,
-                            || t!("more.rules.add"),
+                        .child(view().flex_1().child(crate::ui::secondary_button(
+                            "mobile-rule-sort",
+                            move || {
+                                if ui.sorting.get() {
+                                    t!("more.rules.done")
+                                } else {
+                                    t!("more.rules.sort")
+                                }
+                            },
                             || false,
                             move || {
-                                ui.draft_target.set(String::new());
-                                ui.custom_outbounds.set(
-                                    crate::rules_form::load_custom_outbound_groups(&app.data_dir()),
-                                );
-                                ui.form_open.set(true);
+                                ui.search.set(String::new());
+                                ui.sorting.set(!ui.sorting.get());
                             },
-                        )),
+                        )))
+                        .child(view().flex_1().child(crate::ui::primary_button(
+                            "mobile-rule-add-toggle",
+                            || t!("more.rules.add"),
+                            move || ui.sorting.get(),
+                            move || crate::rules_edit::open(app, ui, None),
+                        ))),
                 )
                 .child(when(
-                    move || !ui.items.get().is_empty(),
+                    move || !ui.sorting.get(),
                     move || {
                         text_field(
                             "mobile-rules-search",
@@ -120,7 +112,12 @@ pub fn rules_section(app: MobileState) -> AnyElement {
                             false,
                         )
                     },
-                )),
+                ))
+                .child(
+                    text(|| t!("more.rules.hint"))
+                        .text_size(px(12.5))
+                        .text_color(move || theme().muted_foreground),
+                ),
         )
         .child(when(
             move || ui.form_open.get(),
@@ -157,6 +154,10 @@ pub fn rules_section(app: MobileState) -> AnyElement {
 
 fn confirm_remove(app: MobileState, ui: RulesUiState) -> AnyElement {
     let dismiss = move || ui.pending_remove.set(None);
+    let cancel = move || {
+        dismiss();
+        ui.form_open.set(true);
+    };
     let footer = view()
         .flex_row()
         .gap_3()
@@ -164,7 +165,7 @@ fn confirm_remove(app: MobileState, ui: RulesUiState) -> AnyElement {
             "mobile-rule-delete-cancel",
             || t!("common.cancel"),
             || false,
-            dismiss,
+            cancel,
         )))
         .child(view().flex_1().child(crate::ui::danger_button(
             "mobile-rule-delete-ok",
@@ -189,7 +190,6 @@ fn confirm_remove(app: MobileState, ui: RulesUiState) -> AnyElement {
                             Ok(rules) => {
                                 ui.items.set(rules);
                                 ui.lists.set(draft);
-                                show_toast(t!("more.rules.toast.deleted"));
                             }
                             Err(e) => show_toast(e.to_string()),
                         }
@@ -204,17 +204,17 @@ fn confirm_remove(app: MobileState, ui: RulesUiState) -> AnyElement {
     crate::ui_overlays::mobile_modal(
         "mobile-rule-delete-confirm",
         || t!("more.rules.delete_title"),
-        dismiss,
+        cancel,
         text(move || {
             ui.pending_remove
                 .get()
                 .map(|(rule, line)| {
-                    format!(
-                        "{} · {}\n{}",
-                        match_type_label(&rule.match_type),
-                        action_label(&rule.action),
-                        line.unwrap_or(rule.target)
-                    )
+                    let (kind, target) = line
+                        .as_deref()
+                        .and_then(|l| l.split_once(' '))
+                        .map(|(k, t)| (crate::rules_form::label(k), t.to_owned()))
+                        .unwrap_or_else(|| (match_type_label(&rule.match_type), rule.target));
+                    format!("{} · {}\n{}", kind, action_label(&rule.action), target)
                 })
                 .unwrap_or_default()
         })
@@ -223,154 +223,9 @@ fn confirm_remove(app: MobileState, ui: RulesUiState) -> AnyElement {
     )
 }
 
-fn rule_card(
-    app: MobileState,
-    ui: RulesUiState,
-    row_sig: ReadSignal<(usize, usize, LocalRule)>,
-) -> impl IntoElement {
-    let (idx, _, initial) = row_sig.get();
-    let builtin = builtins::index(&initial.id);
-    let members = computed(move || {
-        let Some(i) = builtin else { return Vec::new() };
-        let kw = ui.search.get().trim().to_lowercase();
-        ui.lists.with(|sets| {
-            sets[i]
-                .lines()
-                .filter(|s| kw.is_empty() || s.to_lowercase().contains(&kw))
-                .map(str::to_owned)
-                .collect::<Vec<_>>()
-        })
-    });
-    let id_toggle = initial.id.clone();
-    let id_up = initial.id.clone();
-    let id_down = initial.id.clone();
-
-    card()
-        .p(px(12.0))
-        .gap(px(8.0))
-        .child(
-            view()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    view()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .flex_row()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(px(6.0))
-                        .child(
-                            text(format!("#{}", idx + 1))
-                                .text_size(px(12.0))
-                                .text_color(move || theme().muted_foreground),
-                        )
-                        .child(pill(Tone::Neutral, move || {
-                            match_type_label(&row_sig.get().2.match_type)
-                        }))
-                        .child(pill(action_tone(&initial.action), move || {
-                            action_label(&row_sig.get().2.action)
-                        })),
-                )
-                .child(mobile_switch(
-                    "mobile-rule-toggle",
-                    move || row_sig.get().2.enabled,
-                    move || row_sig.get().2.target,
-                    move |enabled| toggle_rule(app, ui, &id_toggle, enabled),
-                )),
-        )
-        .child(
-            text(move || row_sig.get().2.target)
-                .text_size(px(15.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(move || {
-                    if row_sig.get().2.enabled {
-                        theme().foreground
-                    } else {
-                        theme().muted_foreground
-                    }
-                }),
-        )
-        .child(
-            view()
-                .flex_row()
-                .justify_between()
-                .gap_2()
-                .child(
-                    view()
-                        .flex_row()
-                        .gap(px(6.0))
-                        .child(compact_action(
-                            "mobile-rule-move-up",
-                            Tone::Neutral,
-                            || t!("more.rules.move_up"),
-                            move || idx == 0,
-                            move || move_rule(app, ui, &id_up, -1),
-                        ))
-                        .child(compact_action(
-                            "mobile-rule-move-down",
-                            Tone::Neutral,
-                            || t!("more.rules.move_down"),
-                            move || idx + 1 >= row_sig.get().1,
-                            move || move_rule(app, ui, &id_down, 1),
-                        )),
-                )
-                .child(when(
-                    move || builtin.is_none(),
-                    move || {
-                        compact_action(
-                            "mobile-rule-delete",
-                            Tone::Danger,
-                            || t!("common.delete"),
-                            || false,
-                            move || ui.pending_remove.set(Some((row_sig.get().2, None))),
-                        )
-                    },
-                )),
-        )
-        .child(each(
-            members,
-            |line| line.clone(),
-            move |line, _| {
-                view()
-                    .flex_row()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        text(move || {
-                            line.get()
-                                .split_once(' ')
-                                .map(|(_, v)| v.to_owned())
-                                .unwrap_or_default()
-                        })
-                        .flex_1()
-                        .min_w(px(0.0)),
-                    )
-                    .child(
-                        text(move || {
-                            line.get()
-                                .split_once(' ')
-                                .map(|(k, _)| k.to_owned())
-                                .unwrap_or_default()
-                        })
-                        .text_color(move || theme().muted_foreground),
-                    )
-                    .child(compact_action(
-                        "mobile-rule-delete",
-                        Tone::Danger,
-                        || t!("common.delete"),
-                        || false,
-                        move || {
-                            ui.pending_remove
-                                .set(Some((row_sig.get().2, Some(line.get()))))
-                        },
-                    ))
-            },
-        ))
-}
-
+#[path = "rules_row.rs"]
+mod row;
+use row::rule_card;
 fn toggle_rule(app: MobileState, ui: RulesUiState, id: &str, enabled: bool) {
     let _guard = crate::storage::lock();
     let mut rules = match load_rules(&app.data_dir()) {
@@ -387,7 +242,6 @@ fn toggle_rule(app: MobileState, ui: RulesUiState, id: &str, enabled: bool) {
         Ok(()) => {
             ui.items.set(rules);
             haptic(Haptic::Selection);
-            show_toast(t!("more.rules.toast.updated"));
         }
         Err(err) => {
             haptic(Haptic::Notification(HapticNotification::Error));
@@ -438,7 +292,6 @@ fn remove_rule(app: MobileState, ui: RulesUiState, id: &str) {
         Ok(()) => {
             ui.items.set(rules);
             haptic(Haptic::Selection);
-            show_toast(t!("more.rules.toast.deleted"));
         }
         Err(err) => {
             haptic(Haptic::Notification(HapticNotification::Error));
@@ -479,4 +332,11 @@ fn action_tone(action: &RuleAction) -> Tone {
         RuleAction::Direct => Tone::Success,
         RuleAction::Reject => Tone::Danger,
     }
+}
+
+fn condition_matches(line: &str, kw: &str) -> bool {
+    line.to_lowercase().contains(kw)
+        || line
+            .split_once(' ')
+            .is_some_and(|(kind, _)| crate::rules_form::label(kind).to_lowercase().contains(kw))
 }

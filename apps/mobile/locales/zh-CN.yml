@@ -173,6 +173,16 @@ more:
     toast:
       invalid_pkg: "请输入有效的 Android 应用包名（如 com.example.app）"
   rules:
+    edit: "编辑规则"
+    sort: "排序"
+    done: "完成"
+    count: "%{n} 条"
+    add_member: "添加%{action}条件"
+    more: "显示更多"
+    port: "端口"
+    custom: "自定义出口"
+    duplicate: "这条条件已存在"
+    stale: "规则已变化，请重新打开"
     move_up: "上移"
     move_down: "下移"
     title: "自定义规则"
@@ -188,7 +198,6 @@ more:
     match_cidr: "IP-CIDR"
     match_ruleset: "规则集"
     match_app: "应用包名"
-    target_placeholder: "域名、CIDR、规则集 tag 或包名"
     search_placeholder: "筛选规则目标或动作…"
     pick_ruleset_hint: "点选已配置规则集或 @分组："
     action_label: "分流动作"
@@ -197,9 +206,6 @@ more:
     action_reject: "拦截"
     toast:
       invalid: "请输入有效的匹配目标"
-      added: "规则已添加，将在下次启动 VPN 时生效"
-      updated: "规则状态已更新，将在下次启动 VPN 时生效"
-      deleted: "规则已删除"
   rulesets:
     title: "受管规则集"
     hint: "下载后可在分流规则中引用。"

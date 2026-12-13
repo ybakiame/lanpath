@@ -37,6 +37,7 @@ pub mod platform;
 mod policy;
 mod proxies_service;
 mod proxies_view;
+mod rules_edit;
 mod rules_form;
 mod rules_view;
 mod ruleset_picker;
