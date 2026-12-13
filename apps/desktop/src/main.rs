@@ -16,6 +16,20 @@ fn main() -> std::process::ExitCode {
     if let Some(code) = lanpath::proxy_guardian::dispatch_from_env() {
         return std::process::ExitCode::from(code as u8);
     }
+    // 卸载时只让 NSH 清理当前用户的通知注册，不打开或初始化用户数据。
+    #[cfg(target_os = "windows")]
+    if std::env::args_os()
+        .skip(1)
+        .any(|arg| arg == nsh_core::notifications::windows_registry::UNREGISTER_ARG)
+    {
+        return platform::run_app(
+            platform::AppSource::Rust(lanpath::root()),
+            platform::AppOptions {
+                app_id: "com.ybakiame.lanpath".to_owned(),
+                ..Default::default()
+            },
+        );
+    }
     if std::env::args().any(|arg| arg == "--version" || arg == "-V") {
         // GUI subsystem binaries need the caller's console for CLI output.
         #[cfg(target_os = "windows")]
