@@ -45,6 +45,8 @@ cargo build --locked --manifest-path apps/desktop/Cargo.toml
 
 移动端和桌面端共用 Direct、Proxy、Block 三份本地规则集。新增条件归入对应文件，原有独立规则保持原位。规则集引用及自定义出口仍单独保存。移动端点组名展开条件，点条件整行即可编辑、切换分组或删除。搜索会展开匹配项。点「排序」调整优先级，排序和开关作用于整组。首次启动或恢复备份后会补齐缺失的内置规则集和空白 Clash API 密钥，保留已设置的密钥。
 
+移动端可在订阅卡片右上角的「…」中编辑或删除订阅。规则集支持按名称或标识搜索，远程规则集的刷新、编辑和删除也在「…」中。编辑配置切片时，底部的「保存切片」会同时保存表单和 JSON 视图中的修改。
+
 Android 应用位于 `apps/mobile`，可复用的原生库与 Go/libbox 绑定位于 [mobile/](mobile/README.md)。GitHub Actions 的 Mobile Build 提供调试 APK 和库制品，Desktop Build 单独提供 Windows 可执行文件。
 
 ```bash
