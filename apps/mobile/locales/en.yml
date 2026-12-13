@@ -208,7 +208,11 @@ more:
       invalid: "Enter a valid match target"
   rulesets:
     title: "Managed Rule Sets"
-    hint: "Download rule sets to use them in routing rules."
+    search: "Search rule sets by name or tag"
+    no_match: "No matching rule sets"
+    delete_title: "Delete rule set?"
+    delete_confirm: "Remove “%{tag}” from the list and all its groups?"
+    add_short: "Add"
     add: "Add Rule Set"
     edit: "Edit Rule Set"
     market: "Market"

@@ -368,7 +368,45 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.wait_for_gone("edited.example", Duration::from_secs(5))
         .unwrap();
     app.press("id:mobile-more-back").unwrap();
+    use lanpath_client::rulesets::{
+        RuleSetEntry, RuleSetFormat, RuleSetRemoteState, RuleSetSource, RuleSetStore,
+    };
+    let store = RuleSetStore::new(_dir.path().to_path_buf());
+    let mut manifest = store.load_manifest().unwrap();
+    manifest.items.push(RuleSetEntry {
+        id: uuid::Uuid::new_v4().to_string(),
+        tag: "demo-cn".into(),
+        name: "Demo".into(),
+        category: "custom".into(),
+        source: RuleSetSource::Remote {
+            url: "https://example.com/demo.srs".into(),
+            format: RuleSetFormat::Binary,
+        },
+        remote_state: RuleSetRemoteState::default(),
+        created_at: 1,
+    });
+    store.save_manifest(&manifest).unwrap();
     app.press("id:mobile-more-tab-rulesets").unwrap();
+    app.type_text("id:mobile-rulesets-search", "DEMO").unwrap();
+    app.wait_for("demo-cn").unwrap();
+    app.press("id:mobile-ruleset-more").unwrap();
+    app.press("id:mobile-ruleset-delete").unwrap();
+    app.wait_for("id:mobile-ruleset-delete-confirm").unwrap();
+    app.press("id:mobile-ruleset-delete-cancel").unwrap();
+    assert!(
+        store
+            .load_manifest()
+            .unwrap()
+            .items
+            .iter()
+            .any(|e| e.tag == "demo-cn")
+    );
+    app.press("id:mobile-ruleset-more").unwrap();
+    app.press("id:mobile-ruleset-delete").unwrap();
+    app.press("id:mobile-ruleset-delete-ok").unwrap();
+    app.wait_for("没有匹配的规则集").unwrap();
+    app.clear("id:mobile-rulesets-search").unwrap();
+    assert!(!app.screen().matches("id:mobile-ruleset-more").unwrap());
     app.wait_for("id:mobile-ruleset-add-toggle").unwrap();
     app.press("id:mobile-ruleset-add-toggle").unwrap();
     app.wait_for("id:mobile-ruleset-form").unwrap();
