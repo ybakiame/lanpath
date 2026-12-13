@@ -5,6 +5,7 @@ nav:
   more: "More"
 
 common:
+  show_more: "Show more"
   save: "Save"
   cancel: "Cancel"
   delete: "Delete"

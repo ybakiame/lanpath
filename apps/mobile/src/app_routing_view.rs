@@ -48,16 +48,20 @@ pub fn app_routing_section(app: MobileState) -> AnyElement {
 
     load_installed_apps(ui);
 
-    let visible_apps = move || {
+    let selected = signal(None::<InstalledApp>);
+    let limit = signal(40usize);
+    let matches = computed(move || {
         filter_visible_apps(
             ui.apps.get(),
             &ui.actions.get(),
             &ui.search.get(),
             ui.show_system.get(),
             ui.only_configured.get(),
-            80,
+            usize::MAX,
         )
-    };
+    });
+    let visible_apps =
+        move || matches.with(|items| items.iter().take(limit.get()).cloned().collect::<Vec<_>>());
 
     view()
         .flex_col()
@@ -95,7 +99,22 @@ pub fn app_routing_section(app: MobileState) -> AnyElement {
         .child(each(
             visible_apps,
             |item| item.package_name.clone(),
-            move |item_sig, _| app_row_card(app, ui, item_sig),
+            move |item_sig, _| app_row_card(ui, item_sig, selected),
+        ))
+        .child(when(
+            move || matches.with(Vec::len) > limit.get(),
+            move || {
+                secondary_button(
+                    "mobile-app-more",
+                    || t!("common.show_more"),
+                    || false,
+                    move || limit.update(|v| *v += 40),
+                )
+            },
+        ))
+        .child(when(
+            move || selected.get().is_some(),
+            move || choice_modal(app, ui, selected),
         ))
         .into_element()
 }
@@ -272,97 +291,119 @@ fn manual_add_card(app: MobileState, ui: AppRoutingUiState) -> AnyElement {
     )
 }
 
-fn app_row_card(
-    app: MobileState,
-    ui: AppRoutingUiState,
-    item_sig: ReadSignal<InstalledApp>,
-) -> impl IntoElement {
-    let item = item_sig.get();
-    let pkg = item.package_name.clone();
-    let label = item.label.clone();
-    let is_sys = item.is_system;
-
-    let pkg_def = pkg.clone();
-    let pkg_proxy = pkg.clone();
-    let pkg_direct = pkg.clone();
-    let pkg_reject = pkg.clone();
-    let pkg_sel_def = pkg.clone();
-    let pkg_sel_proxy = pkg.clone();
-    let pkg_sel_direct = pkg.clone();
-    let pkg_sel_reject = pkg.clone();
-    let lbl_proxy = label.clone();
-    let lbl_direct = label.clone();
-    let lbl_reject = label.clone();
-
-    card()
-        .p_3()
-        .gap_2()
-        .child(
-            view()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    view()
-                        .flex_1()
-                        .min_w(px(0.0))
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            text(move || label.clone())
-                                .text_size(px(15.0))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(move || theme().foreground),
-                        )
-                        .child(
-                            text(move || pkg.clone())
-                                .text_size(px(12.0))
-                                .text_color(move || theme().muted_foreground),
-                        ),
-                )
-                .child(when(
-                    move || is_sys,
-                    || pill(Tone::Neutral, || t!("more.app_routing.system_badge")),
-                )),
-        )
-        .child(
-            view()
-                .flex_row()
-                .gap(px(6.0))
-                .child(view().flex_1().child(compact_chip(
-                    "mobile-app-choice-default",
-                    move || current_choice(ui, &pkg_sel_def) == AppChoice::Default,
-                    || t!("more.app_routing.choice_default"),
-                    move || set_app_choice(app, ui, &pkg_def, "", AppChoice::Default),
-                )))
-                .child(view().flex_1().child(compact_chip(
-                    "mobile-app-choice-proxy",
-                    move || current_choice(ui, &pkg_sel_proxy) == AppChoice::Proxy,
-                    || t!("more.rules.action_proxy"),
-                    move || set_app_choice(app, ui, &pkg_proxy, &lbl_proxy, AppChoice::Proxy),
-                )))
-                .child(view().flex_1().child(compact_chip(
-                    "mobile-app-choice-direct",
-                    move || current_choice(ui, &pkg_sel_direct) == AppChoice::Direct,
-                    || t!("more.rules.action_direct"),
-                    move || set_app_choice(app, ui, &pkg_direct, &lbl_direct, AppChoice::Direct),
-                )))
-                .child(view().flex_1().child(compact_chip(
-                    "mobile-app-choice-reject",
-                    move || current_choice(ui, &pkg_sel_reject) == AppChoice::Reject,
-                    || t!("more.rules.action_reject"),
-                    move || set_app_choice(app, ui, &pkg_reject, &lbl_reject, AppChoice::Reject),
-                ))),
-        )
+fn choice_label(choice: AppChoice) -> String {
+    match choice {
+        AppChoice::Default => t!("more.app_routing.choice_default"),
+        AppChoice::Proxy => t!("more.rules.action_proxy"),
+        AppChoice::Direct => t!("more.rules.action_direct"),
+        AppChoice::Reject => t!("more.rules.action_reject"),
+    }
 }
 
-fn current_choice(ui: AppRoutingUiState, pkg: &str) -> AppChoice {
-    ui.actions
-        .get()
-        .get(pkg)
-        .copied()
-        .unwrap_or(AppChoice::Default)
+fn app_row_card(
+    ui: AppRoutingUiState,
+    item: ReadSignal<InstalledApp>,
+    selected: Signal<Option<InstalledApp>>,
+) -> impl IntoElement {
+    card().p_2().child(
+        nsh_base::button()
+            .test_id("mobile-app-choice")
+            .w_full()
+            .min_h(px(48.))
+            .flex_row()
+            .items_center()
+            .gap_2()
+            .active(|s| s.bg(move || theme().accent))
+            .on_press(move || selected.set(Some(item.get())))
+            .child(
+                view()
+                    .flex_col()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .gap_1()
+                    .child(
+                        text(move || item.get().label)
+                            .truncate()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(move || theme().foreground),
+                    )
+                    .child(when(
+                        move || item.with(|i| i.package_name != i.label),
+                        move || {
+                            text(move || item.get().package_name)
+                                .truncate()
+                                .text_size(px(12.))
+                                .text_color(move || theme().muted_foreground)
+                        },
+                    )),
+            )
+            .child(when(
+                move || item.get().is_system,
+                || pill(Tone::Neutral, || t!("more.app_routing.system_badge")),
+            ))
+            .child(
+                text(move || {
+                    choice_label(ui.actions.with(|m| {
+                        m.get(&item.get().package_name)
+                            .copied()
+                            .unwrap_or(AppChoice::Default)
+                    }))
+                })
+                .text_color(move || theme().primary),
+            )
+            .child(crate::ui_motion::vector_icon(
+                nsh_icon_lucide::Lucide::ChevronRight,
+                16.,
+                move || theme().muted_foreground,
+            )),
+    )
+}
+
+fn choice_modal(
+    app: MobileState,
+    ui: AppRoutingUiState,
+    selected: Signal<Option<InstalledApp>>,
+) -> AnyElement {
+    let Some(item) = selected.get() else {
+        return view().into_element();
+    };
+    let current = ui.actions.with(|m| {
+        m.get(&item.package_name)
+            .copied()
+            .unwrap_or(AppChoice::Default)
+    });
+    let mut body = view()
+        .flex_col()
+        .gap_2()
+        .child(text(item.package_name).text_color(move || theme().muted_foreground));
+    for (id, choice) in [
+        ("mobile-app-choice-default", AppChoice::Default),
+        ("mobile-app-choice-proxy", AppChoice::Proxy),
+        ("mobile-app-choice-direct", AppChoice::Direct),
+        ("mobile-app-choice-reject", AppChoice::Reject),
+    ] {
+        let apply = move || {
+            if let Some(item) = selected.get()
+                && (choice == current
+                    || set_app_choice(app, ui, &item.package_name, &item.label, choice))
+            {
+                selected.set(None);
+            }
+        };
+        body = body.child(if choice == current {
+            primary_button(id, move || choice_label(choice), || false, apply)
+        } else {
+            secondary_button(id, move || choice_label(choice), || false, apply)
+        });
+    }
+    mobile_modal(
+        "mobile-app-choice-modal",
+        move || item.label.clone(),
+        move || selected.set(None),
+        body,
+        None,
+    )
 }
 
 fn apply_manual(app: MobileState, ui: AppRoutingUiState, choice: AppChoice) {
@@ -371,7 +412,10 @@ fn apply_manual(app: MobileState, ui: AppRoutingUiState, choice: AppChoice) {
         show_toast(t!("more.app_routing.toast.invalid_pkg"));
         return;
     }
-    set_app_choice(app, ui, &pkg, &pkg, choice);
+    if !set_app_choice(app, ui, &pkg, &pkg, choice) {
+        return;
+    }
+    ui.search.set(String::new());
     ui.manual_pkg.set(String::new());
     ui.manual_open.set(false);
 }
@@ -382,15 +426,17 @@ fn set_app_choice(
     pkg: &str,
     label: &str,
     choice: AppChoice,
-) {
+) -> bool {
     match persist_app_choice(&app.data_dir(), pkg, label, choice) {
         Ok(next_map) => {
             ui.actions.set(next_map);
             haptic(Haptic::Selection);
+            true
         }
         Err(err) => {
             haptic(Haptic::Notification(HapticNotification::Error));
             show_toast(err.to_string());
+            false
         }
     }
 }

@@ -30,6 +30,15 @@ struct MockPlatform {
 }
 
 impl MobilePlatform for MockPlatform {
+    fn installed_apps(&self) -> LanpathResult<Vec<nsh::platform::InstalledApp>> {
+        Ok((0..81)
+            .map(|i| nsh::platform::InstalledApp {
+                label: format!("Demo {i:02}"),
+                package_name: format!("com.example.app{i:02}"),
+                is_system: false,
+            })
+            .collect())
+    }
     fn data_dir(&self) -> PathBuf {
         self.state.lock().unwrap().data_dir.clone()
     }
@@ -320,6 +329,36 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
 
     // 4.7 规则集页的新增/编辑、规则集市场与新建分组均采用统一弹窗，二级页顶部纯返回图标可正常返回。
     app.press("id:mobile-nav-more").unwrap();
+    app.press("id:mobile-more-tab-app-routing").unwrap();
+    app.wait_for("id:mobile-app-more").unwrap();
+    app.press("id:mobile-app-more").unwrap();
+    app.wait_for("Demo 79").unwrap();
+    assert!(!app.screen().matches("Demo 80").unwrap());
+    app.type_text("id:mobile-app-routing-search", "app80")
+        .unwrap();
+    app.wait_for("Demo 80").unwrap();
+    app.press("id:mobile-app-choice").unwrap();
+    app.press("id:mobile-app-choice-direct").unwrap();
+    app.wait_for_gone("id:mobile-app-choice-modal", Duration::from_secs(5))
+        .unwrap();
+    assert!(
+        lanpath_client::rules::load_rules(_dir.path())
+            .unwrap()
+            .iter()
+            .any(|r| r.target == "com.example.app80"
+                && r.action == lanpath_client::rules::RuleAction::Direct)
+    );
+    app.press("id:mobile-app-choice").unwrap();
+    app.press("id:mobile-app-choice-default").unwrap();
+    app.wait_for_gone("id:mobile-app-choice-modal", Duration::from_secs(5))
+        .unwrap();
+    assert!(
+        !lanpath_client::rules::load_rules(_dir.path())
+            .unwrap()
+            .iter()
+            .any(|r| r.target == "com.example.app80")
+    );
+    app.press("id:mobile-more-back").unwrap();
     app.press("id:mobile-more-tab-rules").unwrap();
     app.press("id:mobile-rule-add-toggle").unwrap();
     app.type_text("id:mobile-rule-target", "priority.example")

@@ -5,6 +5,7 @@ nav:
   more: "更多"
 
 common:
+  show_more: "显示更多"
   save: "保存"
   cancel: "取消"
   delete: "删除"
