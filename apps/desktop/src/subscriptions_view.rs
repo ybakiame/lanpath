@@ -398,6 +398,14 @@ fn finish_refresh(
     }
 }
 
+fn format_label(format: lanpath_client::SubFormat) -> String {
+    match format {
+        lanpath_client::SubFormat::ClashYaml => "Clash YAML".into(),
+        lanpath_client::SubFormat::SingBoxJson => "sing-box JSON".into(),
+        lanpath_client::SubFormat::ShareLinks => t!("subscription.share_links"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
@@ -421,13 +429,5 @@ mod tests {
         assert_eq!(base, 3, "基线必须是完成前的 revision");
         assert_eq!(initial, None, "完成后共享活动已清除");
         assert_ne!(revision.get(), base, "下一 tick 能看到版本变化");
-    }
-}
-
-fn format_label(format: lanpath_client::SubFormat) -> String {
-    match format {
-        lanpath_client::SubFormat::ClashYaml => "Clash YAML".into(),
-        lanpath_client::SubFormat::SingBoxJson => "sing-box JSON".into(),
-        lanpath_client::SubFormat::ShareLinks => t!("subscription.share_links"),
     }
 }

@@ -112,12 +112,15 @@ fn fresh_data_follows_style_palette() {
 
 #[test]
 fn rule_removal_requires_a_deliberate_confirmation() {
-    let (_dir, entries) = data_root();
+    let (dir, entries) = data_root();
+    // 快速添加会写入受保护的内置列表，删除流程需要独立规则。
+    let rules = lanpath_client::rules::syntax::parse_lines("suffix example.org -> proxy").unwrap();
+    common::init_root_then(&entries, dir.path(), |root| {
+        lanpath_client::rules::persist_rules(root, &rules).unwrap();
+    });
     let mut app = start_app(entries).0;
     common::wait_ready(&mut app);
     common::navigate(&mut app, "规则");
-    app.type_text("id:rules-target", "example.org").unwrap();
-    app.press("id:rules-save").unwrap();
     app.type_text("id:rules-search", "example.org").unwrap();
     app.press("id:rule-remove").unwrap();
     app.wait_for("id:rule-delete-dialog").unwrap();
