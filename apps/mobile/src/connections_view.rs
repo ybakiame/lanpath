@@ -61,6 +61,7 @@ pub fn connections_section(app: MobileState) -> AnyElement {
         }
     });
 
+    let limit = signal(60usize);
     let filtered = computed(move || {
         let source = match ui.tab.get() {
             ConnTab::Active => ui.active,
@@ -72,7 +73,7 @@ pub fn connections_section(app: MobileState) -> AnyElement {
                 &ui.query.get(),
                 &ui.outbound_filter.get(),
                 ui.sort.get(),
-                60,
+                limit.get() + 1,
             )
         })
     });
@@ -117,9 +118,20 @@ pub fn connections_section(app: MobileState) -> AnyElement {
             },
         ))
         .child(each(
-            filtered,
+            move || filtered.with(|v| v.iter().take(limit.get()).cloned().collect::<Vec<_>>()),
             |conn| conn.id.clone(),
             move |conn_sig, _| connection_card(app, ui, conn_sig),
+        ))
+        .child(when(
+            move || filtered.with(Vec::len) > limit.get(),
+            move || {
+                crate::ui::secondary_button(
+                    "mobile-connections-more",
+                    || t!("common.show_more"),
+                    || false,
+                    move || limit.update(|v| *v += 60),
+                )
+            },
         ))
         .into_element()
 }

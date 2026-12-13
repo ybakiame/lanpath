@@ -425,6 +425,7 @@ more:
     check_notify: "Notification Permission"
     notify_ok: "Android notification permission granted"
   connections:
+    add_rule: "Add a routing rule"
     title: "Live Connections"
     active_count: "%{count} active"
     kpi_active: "Active"
@@ -457,7 +458,7 @@ more:
     disconnected_title: "VPN is Stopped"
     disconnected_hint: "Start VPN to inspect active connections, or switch to Closed to review history."
     toast:
-      closed_filtered: "Closed %{count} filtered connections"
+      closed_filtered: "Closed %{count} of %{total} connections. Check the remaining connections."
       rule_added: "Rule added: %{target}"
       rule_exists: "Rule already exists: %{target}"
   backup:

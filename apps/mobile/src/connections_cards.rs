@@ -21,93 +21,95 @@ pub fn connection_card(
     conn_sig: ReadSignal<ConnectionView>,
 ) -> impl IntoElement {
     let expanded = signal(false);
-    let c = conn_sig.get();
-    let id_close = c.id.clone();
-    let c_direct = c.clone();
-    let c_proxy = c.clone();
-    let c_reject = c;
-
     card()
         .p(px(12.0))
         .gap(px(8.0))
         .child(
-            view()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_2()
+            nsh_base::button()
+                .test_id("mobile-conn-details")
+                .flex_col()
+                .gap_1()
+                .w_full()
+                .min_h(px(48.))
+                .active(|s| s.bg(move || theme().accent))
+                .on_press(move || expanded.set(!expanded.get()))
                 .child(
-                    text(move || {
-                        let cur = conn_sig.get();
-                        if cur.host.is_empty() {
-                            cur.destination_ip
-                        } else {
-                            cur.host
-                        }
-                    })
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .text_size(px(14.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(move || theme().foreground)
-                    .truncate(),
+                    view()
+                        .flex_row()
+                        .items_center()
+                        .justify_between()
+                        .gap_2()
+                        .child(
+                            text(move || {
+                                let cur = conn_sig.get();
+                                if cur.host.is_empty() {
+                                    cur.destination_ip
+                                } else {
+                                    cur.host
+                                }
+                            })
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .text_size(px(14.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(move || theme().foreground)
+                            .truncate(),
+                        )
+                        .child(pill(Tone::Neutral, move || {
+                            conn_sig.get().network.to_ascii_uppercase()
+                        })),
                 )
-                .child(pill(Tone::Neutral, move || {
-                    conn_sig.get().network.to_ascii_uppercase()
-                })),
-        )
-        .child(
-            text(move || {
-                conn_sig.with(|c| {
-                    let route = if c.chain.is_empty() {
-                        &c.outbound
-                    } else {
-                        &c.chain
-                    };
-                    [route.as_str(), c.rule.as_str()]
-                        .into_iter()
-                        .filter(|v| !v.is_empty())
-                        .collect::<Vec<_>>()
-                        .join(" · ")
-                })
-            })
-            .text_size(px(13.0))
-            .text_color(move || theme().muted_foreground)
-            .truncate(),
-        )
-        .child(
-            view()
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .justify_between()
-                .gap_2()
                 .child(
                     text(move || {
                         conn_sig.with(|c| {
-                            format!(
-                                "↓ {}   ↑ {}",
-                                format_bytes(c.download),
-                                format_bytes(c.upload)
-                            )
+                            let route = if c.chain.is_empty() {
+                                &c.outbound
+                            } else {
+                                &c.chain
+                            };
+                            [route.as_str(), c.rule.as_str()]
+                                .into_iter()
+                                .filter(|v| !v.is_empty())
+                                .collect::<Vec<_>>()
+                                .join(" · ")
                         })
                     })
                     .text_size(px(13.0))
-                    .font_weight(FontWeight::SEMIBOLD),
+                    .text_color(move || theme().muted_foreground)
+                    .truncate(),
                 )
-                .child(compact_action(
-                    "mobile-conn-details",
-                    Tone::Neutral,
-                    move || {
-                        if expanded.get() {
-                            t!("more.connections.collapse")
-                        } else {
-                            t!("more.connections.details")
-                        }
-                    },
-                    || false,
-                    move || expanded.set(!expanded.get()),
-                )),
+                .child(
+                    view()
+                        .flex_row()
+                        .flex_wrap()
+                        .items_center()
+                        .justify_between()
+                        .gap_2()
+                        .child(
+                            text(move || {
+                                conn_sig.with(|c| {
+                                    format!(
+                                        "↓ {}   ↑ {}",
+                                        format_bytes(c.download),
+                                        format_bytes(c.upload)
+                                    )
+                                })
+                            })
+                            .text_size(px(13.0))
+                            .font_weight(FontWeight::SEMIBOLD),
+                        )
+                        .child(
+                            text(move || {
+                                if expanded.get() {
+                                    t!("more.connections.collapse")
+                                } else {
+                                    t!("more.connections.details")
+                                }
+                            })
+                            .text_color(move || theme().primary)
+                            .text_size(px(13.)),
+                        ),
+                ),
         )
         .child(when(
             move || expanded.get(),
@@ -123,45 +125,57 @@ pub fn connection_card(
                     )
             },
         ))
-        .child(
-            view()
-                .flex_row()
-                .gap(px(6.0))
-                .child(view().flex_1().child(compact_action(
-                    "mobile-conn-quick-direct",
-                    Tone::Neutral,
-                    || t!("more.rules.action_direct"),
-                    || false,
-                    move || run_quick_rule(app, &c_direct, RuleAction::Direct),
-                )))
-                .child(view().flex_1().child(compact_action(
-                    "mobile-conn-quick-proxy",
-                    Tone::Neutral,
-                    || t!("more.rules.action_proxy"),
-                    || false,
-                    move || run_quick_rule(app, &c_proxy, RuleAction::Proxy),
-                )))
-                .child(view().flex_1().child(compact_action(
-                    "mobile-conn-quick-reject",
-                    Tone::Neutral,
-                    || t!("more.rules.action_reject"),
-                    || false,
-                    move || run_quick_rule(app, &c_reject, RuleAction::Reject),
-                )))
-                .child(when(
-                    move || ui.tab.get() == ConnTab::Active,
-                    move || {
-                        let id = id_close.clone();
-                        compact_action(
-                            "mobile-conn-close",
-                            Tone::Danger,
-                            || t!("more.connections.close_one"),
-                            || false,
-                            move || close_one(app, ui, id.clone()),
-                        )
-                    },
-                )),
-        )
+        .child(when(
+            move || expanded.get(),
+            move || {
+                view()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        text(|| t!("more.connections.add_rule"))
+                            .text_color(move || theme().muted_foreground)
+                            .text_size(px(12.)),
+                    )
+                    .child(
+                        view()
+                            .flex_row()
+                            .gap(px(6.0))
+                            .child(view().flex_1().child(compact_action(
+                                "mobile-conn-quick-direct",
+                                Tone::Neutral,
+                                || t!("more.rules.action_direct"),
+                                || false,
+                                move || run_quick_rule(app, &conn_sig.get(), RuleAction::Direct),
+                            )))
+                            .child(view().flex_1().child(compact_action(
+                                "mobile-conn-quick-proxy",
+                                Tone::Neutral,
+                                || t!("more.rules.action_proxy"),
+                                || false,
+                                move || run_quick_rule(app, &conn_sig.get(), RuleAction::Proxy),
+                            )))
+                            .child(view().flex_1().child(compact_action(
+                                "mobile-conn-quick-reject",
+                                Tone::Neutral,
+                                || t!("more.rules.action_reject"),
+                                || false,
+                                move || run_quick_rule(app, &conn_sig.get(), RuleAction::Reject),
+                            ))),
+                    )
+                    .child(when(
+                        move || ui.tab.get() == ConnTab::Active,
+                        move || {
+                            compact_action(
+                                "mobile-conn-close",
+                                Tone::Danger,
+                                || t!("more.connections.close_one"),
+                                || false,
+                                move || close_one(app, ui, conn_sig.get().id),
+                            )
+                        },
+                    ))
+            },
+        ))
 }
 
 fn connection_details(c: &ConnectionView) -> String {
@@ -242,11 +256,12 @@ pub fn close_filtered(app: MobileState, ui: ConnectionsUiState) {
         &ui.query.get(),
         &ui.outbound_filter.get(),
         ui.sort.get(),
-        200,
+        usize::MAX,
     )
     .into_iter()
     .map(|c| c.id)
     .collect();
+    let total = targets.len();
     if targets.is_empty() {
         return;
     }
@@ -256,7 +271,7 @@ pub fn close_filtered(app: MobileState, ui: ConnectionsUiState) {
         async move {
             let cfg = load_config(&root)?;
             let mut closed = 0usize;
-            for id in targets {
+            for id in targets.into_iter().take(200) {
                 if clash_close_connection(cfg.clash_api_port, &cfg.clash_api_secret, &id)
                     .await
                     .is_ok()
@@ -268,8 +283,16 @@ pub fn close_filtered(app: MobileState, ui: ConnectionsUiState) {
         },
         move |res| match res {
             Ok(count) => {
-                haptic(Haptic::Notification(HapticNotification::Success));
-                show_toast(t!("more.connections.toast.closed_filtered", count = count));
+                if count == total {
+                    haptic(Haptic::Selection);
+                } else {
+                    haptic(Haptic::Notification(HapticNotification::Warning));
+                    show_toast(t!(
+                        "more.connections.toast.closed_filtered",
+                        count = count,
+                        total = total
+                    ));
+                }
                 refresh_snapshot(app, ui);
             }
             Err(err) => {

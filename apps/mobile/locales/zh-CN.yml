@@ -425,6 +425,7 @@ more:
     check_notify: "系统通知权限"
     notify_ok: "已授予 Android 通知权限"
   connections:
+    add_rule: "添加分流规则"
     title: "实时连接"
     active_count: "%{count} 条活跃"
     kpi_active: "活跃连接"
@@ -457,7 +458,7 @@ more:
     disconnected_title: "VPN 未运行"
     disconnected_hint: "启动 VPN 后可查看实时连接、断开连接或一键添加分流规则；可切换「已关闭」查看历史记录。"
     toast:
-      closed_filtered: "已断开 %{count} 条筛选匹配连接"
+      closed_filtered: "已断开 %{count}/%{total} 条连接，请检查剩余连接。"
       rule_added: "已添加规则：%{target}"
       rule_exists: "规则已存在：%{target}"
   backup:
