@@ -82,6 +82,7 @@ overview:
     no_subscription: "Add and select a subscription first"
 
 proxies:
+  no_match: "No matching nodes in this group"
   title: "Proxies"
   mode:
     rule: "Rule"

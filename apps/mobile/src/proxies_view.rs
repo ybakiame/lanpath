@@ -1,6 +1,4 @@
-//! 策略与节点页：高密度产品化布局——顶栏纯图标工具条（搜索/测速/选最快/排序/刷新）、
-//! 紧凑模式条、横向分组胶囊与 自适应节点网格。
-
+//! 策略与节点页：分组切换、搜索、延迟测试和自适应节点网格。
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 
@@ -11,9 +9,7 @@ use crate::proxies_service::{
 };
 use crate::ui::{delay_pill, primary_button, text_field};
 use crate::ui_compact::{compact_chip, empty_state, icon_button};
-use crate::ui_motion::{
-    ICON_BOLT, ICON_REFRESH, ICON_SEARCH, ICON_SIGNAL, ICON_SORT, ICON_SPARK, INSTANT_MS, duration,
-};
+use crate::ui_motion::{ICON_BOLT, ICON_SEARCH, ICON_SIGNAL, ICON_SORT, INSTANT_MS, duration};
 
 pub fn proxies_page(app: MobileState) -> AnyElement {
     let page = ProxiesPageState::init();
@@ -51,6 +47,9 @@ fn top_bar(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
         .pb_2()
         .child(
             text(|| t!("proxies.title"))
+                .flex_1()
+                .min_w(px(0.))
+                .truncate()
                 .text_size(px(22.0))
                 .font_weight(FontWeight::BOLD)
                 .text_color(move || theme().foreground),
@@ -83,13 +82,6 @@ fn top_bar(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
                         move || test_current_group(app, page),
                     ))
                     .child(icon_button(
-                        "mobile-proxies-pick-fastest",
-                        ICON_SPARK,
-                        || t!("proxies.pick_fastest"),
-                        || false,
-                        move || pick_fastest_node(app, page),
-                    ))
-                    .child(icon_button(
                         "mobile-proxies-sort-delay",
                         ICON_SORT,
                         || t!("proxies.sort_delay"),
@@ -99,12 +91,25 @@ fn top_bar(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
                             haptic(Haptic::Selection);
                         },
                     ))
-                    .child(icon_button(
-                        "mobile-proxies-refresh",
-                        ICON_REFRESH,
-                        || t!("common.refresh"),
-                        move || page.loading.get(),
-                        move || refresh_proxies(app, page),
+                    .child(crate::ui_compact::row_more_popover(
+                        "mobile-proxies-more".into(),
+                        "mobile-proxies-menu".into(),
+                        vec![
+                            crate::ui_compact::RowAction {
+                                test_id: "mobile-proxies-pick-fastest".into(),
+                                label: t!("proxies.pick_fastest"),
+                                destructive: false,
+                                disabled: false,
+                                on_press: std::rc::Rc::new(move || pick_fastest_node(app, page)),
+                            },
+                            crate::ui_compact::RowAction {
+                                test_id: "mobile-proxies-refresh".into(),
+                                label: t!("common.refresh"),
+                                destructive: false,
+                                disabled: false,
+                                on_press: std::rc::Rc::new(move || refresh_proxies(app, page)),
+                            },
+                        ],
                     ))
             },
         ))
@@ -215,7 +220,7 @@ fn node_columns(width: f32, scale: f32) -> usize {
 
 fn nodes_grid(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
     let columns = move || node_columns(window().width.0, font_scale());
-    let rows = move || {
+    let rows = computed(move || {
         let members = proxies_service::filter_and_sort_members(
             &page.groups.get(),
             &page.selected_group.get(),
@@ -227,19 +232,25 @@ fn nodes_grid(app: MobileState, page: ProxiesPageState) -> impl IntoElement {
             .chunks(columns())
             .map(|pair| (pair[0].clone(), pair.get(1).cloned()))
             .collect::<Vec<_>>()
-    };
+    });
 
     view()
         .flex_col()
         .gap(px(8.0))
         .pb(move || px(108.0) + safe_area().bottom)
         .child(when(
-            move || page.groups.get().is_empty() && !page.loading.get(),
-            || {
+            move || rows.with(Vec::is_empty) && !page.loading.get(),
+            move || {
                 empty_state(
                     "mobile-proxies-empty",
                     ICON_SIGNAL,
-                    || t!("proxies.empty_groups"),
+                    move || {
+                        if page.search_query.get().trim().is_empty() {
+                            t!("proxies.empty_groups")
+                        } else {
+                            t!("proxies.no_match")
+                        }
+                    },
                     None,
                 )
             },
@@ -308,6 +319,7 @@ fn node_tile(
         })
         .child(
             button()
+                .test_id("mobile-node-select")
                 .w_full()
                 .min_h(px(48.0))
                 .flex_row()
@@ -351,6 +363,7 @@ fn node_tile(
         .child(
             view().flex_row().items_center().justify_end().child(
                 button()
+                    .test_id("mobile-node-delay")
                     .min_h(px(48.0))
                     .w_full()
                     .flex_row()

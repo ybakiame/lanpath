@@ -154,11 +154,15 @@ pub fn test_current_group(app: MobileState, page: ProxiesPageState) {
                     }
                     page.delays.set(map);
                     haptic(Haptic::Notification(HapticNotification::Success));
-                    show_toast(t!(
-                        "proxies.toast.group_tested",
-                        group = group_toast,
-                        count = count
-                    ));
+                    if page.selected_group.get() != group_toast
+                        || !page.search_query.get().trim().is_empty()
+                    {
+                        show_toast(t!(
+                            "proxies.toast.group_tested",
+                            group = group_toast,
+                            count = count
+                        ));
+                    }
                 }
                 Err(err) => {
                     haptic(Haptic::Notification(HapticNotification::Error));
@@ -333,6 +337,11 @@ mod tests {
         assert_eq!(
             find_fastest_member(&groups, "proxy", &delays).as_deref(),
             Some("fast")
+        );
+        assert!(filter_and_sort_members(&groups, "proxy", "missing", true, &delays).is_empty());
+        assert_eq!(
+            filter_and_sort_members(&groups, "proxy", " SLOW ", true, &delays),
+            vec![("proxy".into(), "slow".into(), true)]
         );
         let sorted = filter_and_sort_members(&groups, "proxy", "", true, &delays);
         let names: Vec<&str> = sorted.iter().map(|(_, n, _)| n.as_str()).collect();

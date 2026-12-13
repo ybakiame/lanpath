@@ -82,6 +82,7 @@ overview:
     no_subscription: "请先在「订阅」页添加并启用订阅"
 
 proxies:
+  no_match: "当前组没有匹配的节点"
   title: "策略与节点"
   mode:
     rule: "规则"

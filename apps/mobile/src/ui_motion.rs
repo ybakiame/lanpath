@@ -119,7 +119,6 @@ pub const ICON_BOLT: Icon = Lucide::Zap;
 pub const ICON_PAUSE: Icon = Lucide::Pause;
 pub const ICON_SHARE: Icon = Lucide::Share2;
 pub const ICON_SWAP: Icon = Lucide::ArrowDownUp;
-pub const ICON_SPARK: Icon = Lucide::Sparkles;
 pub const ICON_PLAY: Icon = Lucide::Play;
 pub const ICON_STOP: Icon = Lucide::Square;
 pub const ICON_SIGNAL: Icon = Lucide::Signal;
