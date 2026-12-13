@@ -91,6 +91,8 @@ pub fn App() -> impl IntoElement {
             false
         }
     });
+    let overview_offset = signal(Point::<Points>::default());
+    let more_offset = signal(Point::<Points>::default());
     let show_dock = move || {
         let in_more_sub = state.tab.get() == MobileTab::More && state.more_section.get().is_some();
         let in_overwrite_sub =
@@ -111,7 +113,7 @@ pub fn App() -> impl IntoElement {
                 .flex_col()
                 .child(when(
                     move || state.tab.get() == MobileTab::Overview,
-                    move || overview_view::overview_page(state),
+                    move || overview_view::overview_page(state, overview_offset),
                 ))
                 .child(when(
                     move || state.tab.get() == MobileTab::Proxies,
@@ -123,7 +125,7 @@ pub fn App() -> impl IntoElement {
                 ))
                 .child(when(
                     move || state.tab.get() == MobileTab::More,
-                    move || more_view::more_page(state),
+                    move || more_view::more_page(state, more_offset),
                 )),
         )
         .child(when(show_dock, move || floating_nav_bar(state)))

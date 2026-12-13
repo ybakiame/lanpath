@@ -1,5 +1,4 @@
-//! 更多页：面向日常用户的分组功能入口列表（常用 / 分流 / 诊断与高级 / 其他），
-//! 点击任意项进入对应子页，顶部提供返回条，并响应 Android 返回手势。
+//! 更多页的分组入口与二级页面。日志和备份状态在进入对应页面时初始化。
 
 use nsh_base::{button, theme};
 use nsh_core::prelude::*;
@@ -20,168 +19,109 @@ use crate::settings_section::settings_section;
 use crate::subscriptions_view::subscriptions_section;
 use crate::ui::subpage_header;
 use crate::ui_motion::{
-    ICON_ACTIVITY, ICON_APPS, ICON_ARCHIVE, ICON_CHECK_CIRCLE, ICON_CODE, ICON_INFO, ICON_PALETTE,
-    ICON_RULES, ICON_SHIELD, ICON_SHIELD_ALERT, INSTANT_MS, duration, icon_badge,
+    ICON_ACTIVITY, ICON_APPS, ICON_ARCHIVE, ICON_CHECK_CIRCLE, ICON_CODE, ICON_FILE_TEXT,
+    ICON_INFO, ICON_PALETTE, ICON_RULES, ICON_SHIELD, ICON_SHIELD_ALERT, INSTANT_MS, duration,
 };
 
-pub fn more_page(app: MobileState) -> AnyElement {
-    let backup = BackupUiState::init();
-    let logs_text = signal(read_libbox_log_tail(&app.data_dir()));
-    let app_logs_text = signal(read_app_log_tail(&app.data_dir()));
-    let config_text = signal(read_last_start_config(&app.data_dir()));
-    let log_tab = signal(LogPreviewTab::CoreLog);
-
+pub fn more_page(app: MobileState, offset: Signal<Point<Points>>) -> AnyElement {
     view()
         .flex_1()
         .flex_col()
-        .min_h(px(0.0))
+        .min_h(px(0.))
         .child(when(
             move || app.more_section.get().is_none(),
-            move || menu_hub(app, logs_text, app_logs_text, config_text),
+            move || menu_hub(app, offset),
         ))
         .child(when(
             move || app.more_section.get().is_some(),
-            move || subpage_shell(app, backup, logs_text, app_logs_text, config_text, log_tab),
+            move || subpage_shell(app),
         ))
         .into_element()
 }
-
-fn menu_hub(
-    app: MobileState,
-    logs_text: Signal<String>,
-    app_logs_text: Signal<String>,
-    config_text: Signal<String>,
-) -> impl IntoElement {
-    scroll()
+fn menu_hub(app: MobileState, offset: Signal<Point<Points>>) -> impl IntoElement {
+    let row = move |id, icon, section| {
+        menu_row(
+            id,
+            icon,
+            move || section_title(section),
+            move || app.open_more(section),
+        )
+    };
+    crate::ui::page_scroll(offset)
         .test_id("mobile-more-scroll")
-        .flex_1()
-        .min_h(px(0.0))
         .child(
             view()
                 .flex_col()
-                .gap_4()
-                .p_4()
-                .pb(move || px(108.0) + safe_area().bottom)
+                .gap_3()
+                .p_3()
+                .pb(move || px(108.) + safe_area().bottom)
                 .child(
-                    view()
-                        .flex_col()
-                        .gap_1()
-                        .pt_1()
-                        .child(
-                            text(|| t!("more.title"))
-                                .text_size(px(26.0))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(move || theme().foreground),
-                        )
-                        .child(
-                            text(|| t!("more.subtitle"))
-                                .text_size(px(14.0))
-                                .text_color(move || theme().muted_foreground),
-                        ),
+                    text(|| t!("more.title"))
+                        .px_1()
+                        .text_size(px(22.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(move || theme().foreground),
                 )
                 .child(menu_group(
                     || t!("more.group_common"),
                     vec![
-                        menu_row(
-                            "mobile-more-tab-appearance",
-                            ICON_PALETTE,
-                            || t!("more.tabs.appearance"),
-                            || t!("more.menu.appearance_desc"),
-                            move || open_section(app, MoreSection::Appearance),
+                        row(
+                            "mobile-more-tab-subscriptions",
+                            ICON_FILE_TEXT,
+                            MoreSection::Subscriptions,
                         ),
-                        menu_row(
-                            "mobile-more-tab-backup",
-                            ICON_ARCHIVE,
-                            || t!("more.tabs.backup"),
-                            || t!("more.menu.backup_desc"),
-                            move || open_section(app, MoreSection::Backup),
-                        ),
-                        menu_row(
+                        row(
                             "mobile-more-tab-connections",
                             ICON_ACTIVITY,
-                            || t!("more.tabs.connections"),
-                            || t!("more.menu.connections_desc"),
-                            move || open_section(app, MoreSection::Connections),
+                            MoreSection::Connections,
+                        ),
+                        row(
+                            "mobile-more-tab-appearance",
+                            ICON_PALETTE,
+                            MoreSection::Appearance,
                         ),
                     ],
                 ))
                 .child(menu_group(
                     || t!("more.group_routing"),
                     vec![
-                        menu_row(
-                            "mobile-more-tab-app-routing",
-                            ICON_APPS,
-                            || t!("more.tabs.app_routing"),
-                            || t!("more.menu.app_routing_desc"),
-                            move || open_section(app, MoreSection::AppRouting),
-                        ),
-                        menu_row(
-                            "mobile-more-tab-rules",
-                            ICON_RULES,
-                            || t!("more.tabs.rules"),
-                            || t!("more.menu.rules_desc"),
-                            move || open_section(app, MoreSection::Rules),
-                        ),
-                        menu_row(
+                        row("mobile-more-tab-rules", ICON_RULES, MoreSection::Rules),
+                        row(
                             "mobile-more-tab-rulesets",
                             ICON_SHIELD,
-                            || t!("more.tabs.rulesets"),
-                            || t!("more.menu.rulesets_desc"),
-                            move || open_section(app, MoreSection::RuleSets),
+                            MoreSection::RuleSets,
+                        ),
+                        row(
+                            "mobile-more-tab-app-routing",
+                            ICON_APPS,
+                            MoreSection::AppRouting,
                         ),
                     ],
                 ))
                 .child(menu_group(
                     || t!("more.group_advanced"),
                     vec![
-                        menu_row(
+                        row("mobile-more-tab-backup", ICON_ARCHIVE, MoreSection::Backup),
+                        row(
                             "mobile-more-tab-diagnostics",
                             ICON_CHECK_CIRCLE,
-                            || t!("more.tabs.diagnostics"),
-                            || t!("more.menu.diagnostics_desc"),
-                            move || open_section(app, MoreSection::Diagnostics),
+                            MoreSection::Diagnostics,
                         ),
-                        menu_row(
-                            "mobile-more-tab-logs",
-                            ICON_CODE,
-                            || t!("more.tabs.logs"),
-                            || t!("more.menu.logs_desc"),
-                            move || {
-                                let root = app.data_dir();
-                                logs_text.set(read_libbox_log_tail(&root));
-                                app_logs_text.set(read_app_log_tail(&root));
-                                config_text.set(read_last_start_config(&root));
-                                open_section(app, MoreSection::Logs);
-                            },
-                        ),
+                        row("mobile-more-tab-logs", ICON_CODE, MoreSection::Logs),
                     ],
                 ))
                 .child(menu_group(
                     || t!("more.group_other"),
                     vec![
-                        menu_row(
-                            "mobile-more-tab-about",
-                            ICON_INFO,
-                            || t!("more.tabs.about"),
-                            || t!("more.menu.about_desc"),
-                            move || open_section(app, MoreSection::About),
-                        ),
-                        menu_row(
+                        row("mobile-more-tab-about", ICON_INFO, MoreSection::About),
+                        row(
                             "mobile-more-tab-disclaimer",
                             ICON_SHIELD_ALERT,
-                            || t!("more.tabs.disclaimer"),
-                            || t!("more.menu.disclaimer_desc"),
-                            move || open_section(app, MoreSection::Disclaimer),
+                            MoreSection::Disclaimer,
                         ),
                     ],
                 )),
         )
-}
-
-fn open_section(app: MobileState, section: MoreSection) {
-    app.more_return_tab.set(None);
-    app.more_section.set(Some(section));
-    haptic(Haptic::Selection);
 }
 
 fn menu_group(title: impl Fn() -> String + 'static, rows: Vec<AnyElement>) -> impl IntoElement {
@@ -191,7 +131,7 @@ fn menu_group(title: impl Fn() -> String + 'static, rows: Vec<AnyElement>) -> im
             children.push(
                 view()
                     .h(px(1.0))
-                    .ml(px(68.0))
+                    .ml(px(48.0))
                     .mr_4()
                     .bg(move || theme().border.opacity(0.32_f32))
                     .into_element(),
@@ -225,7 +165,6 @@ fn menu_row(
     test_id: &'static str,
     icon: nsh_icon_lucide::Icon,
     title: impl Fn() -> String + 'static,
-    subtitle: impl Fn() -> String + 'static,
     on_press: impl Fn() + 'static,
 ) -> AnyElement {
     button()
@@ -236,30 +175,22 @@ fn menu_row(
         .items_center()
         .justify_between()
         .gap_3()
-        .min_h(px(58.0))
+        .min_h(px(52.0))
         .px_4()
-        .py(px(10.0))
+        .py_1()
         .transition_colors()
         .duration(move || duration(INSTANT_MS))
         .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
-        .child(icon_badge(icon, true))
+        .child(crate::ui_motion::vector_icon(icon, 20., move || {
+            theme().primary
+        }))
         .child(
-            view()
+            text(title)
                 .flex_1()
-                .min_w(px(0.0))
-                .flex_col()
-                .gap(px(2.0))
-                .child(
-                    text(title)
-                        .text_size(px(15.5))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(move || theme().foreground),
-                )
-                .child(
-                    text(subtitle)
-                        .text_size(px(12.5))
-                        .text_color(move || theme().muted_foreground),
-                ),
+                .min_w(px(0.))
+                .text_size(px(15.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(move || theme().foreground),
         )
         .child(crate::ui_motion::vector_icon(
             nsh_icon_lucide::Lucide::ChevronRight,
@@ -269,14 +200,7 @@ fn menu_row(
         .into_element()
 }
 
-fn subpage_shell(
-    app: MobileState,
-    backup: BackupUiState,
-    logs_text: Signal<String>,
-    app_logs_text: Signal<String>,
-    config_text: Signal<String>,
-    log_tab: Signal<LogPreviewTab>,
-) -> impl IntoElement {
+fn subpage_shell(app: MobileState) -> impl IntoElement {
     view()
         .flex_1()
         .flex_col()
@@ -296,8 +220,8 @@ fn subpage_shell(
             scroll().flex_1().min_h(px(0.0)).child(
                 view()
                     .flex_col()
-                    .gap_4()
-                    .p_4()
+                    .gap_3()
+                    .p_3()
                     .pb(move || px(28.0) + safe_area().bottom)
                     .child(when(
                         move || app.more_section.get() == Some(MoreSection::Subscriptions),
@@ -325,11 +249,20 @@ fn subpage_shell(
                     ))
                     .child(when(
                         move || app.more_section.get() == Some(MoreSection::Backup),
-                        move || backup_section(app, backup),
+                        move || backup_section(app, BackupUiState::init()),
                     ))
                     .child(when(
                         move || app.more_section.get() == Some(MoreSection::Logs),
-                        move || logs_section(app, logs_text, app_logs_text, config_text, log_tab),
+                        move || {
+                            let root = app.data_dir();
+                            logs_section(
+                                app,
+                                signal(read_libbox_log_tail(&root)),
+                                signal(read_app_log_tail(&root)),
+                                signal(read_last_start_config(&root)),
+                                signal(LogPreviewTab::CoreLog),
+                            )
+                        },
                     ))
                     .child(when(
                         move || app.more_section.get() == Some(MoreSection::Appearance),

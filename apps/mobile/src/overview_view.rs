@@ -14,10 +14,9 @@ use crate::ui_motion::{
     ICON_CHECK_CIRCLE, ICON_FILE_TEXT, INSTANT_MS, brand_logo_badge, duration, vector_icon,
 };
 
-pub fn overview_page(state: MobileState) -> AnyElement {
-    scroll()
-        .flex_1()
-        .min_h(px(0.0))
+pub fn overview_page(state: MobileState, offset: Signal<Point<Points>>) -> AnyElement {
+    crate::ui::page_scroll(offset)
+        .test_id("mobile-overview-scroll")
         .child(
             view()
                 .flex_col()

@@ -47,6 +47,7 @@ pub fn overwrite_page(app: MobileState) -> AnyElement {
     let initial_kind = SingboxSliceKind::Route;
     let initial_raw = store.load_raw(initial_kind).unwrap_or_default();
 
+    let offset = signal(Point::<Points>::default());
     let ui = OverwriteUiState {
         selected: signal(initial_kind),
         edit_mode: signal(EditMode::Form),
@@ -62,7 +63,7 @@ pub fn overwrite_page(app: MobileState) -> AnyElement {
         .min_h(px(0.0))
         .child(when(
             move || app.overwrite_slice.get().is_none(),
-            move || overwrite_hub(app, ui),
+            move || overwrite_hub(app, ui, offset),
         ))
         .child(when(
             move || app.overwrite_slice.get().is_some(),
@@ -71,7 +72,11 @@ pub fn overwrite_page(app: MobileState) -> AnyElement {
         .into_element()
 }
 
-fn overwrite_hub(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
+fn overwrite_hub(
+    app: MobileState,
+    ui: OverwriteUiState,
+    offset: Signal<Point<Points>>,
+) -> impl IntoElement {
     let categories: [(SingboxSliceKind, &'static str, nsh_icon_lucide::Icon); 5] = [
         (
             SingboxSliceKind::Route,
@@ -105,28 +110,24 @@ fn overwrite_hub(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
         let bundle = SingboxOverwriteStore::new(app.data_dir()).load_bundle_resilient();
         categories.map(|(kind, _, _)| bundle.is_slice_customized(kind))
     });
-    scroll().flex_1().min_h(px(0.0)).child(
+    crate::ui::page_scroll(offset).child(
         view()
             .flex_col()
-            .gap_4()
-            .p_4()
-            .pb(move || px(108.0) + safe_area().bottom)
+            .gap_3()
+            .p_3()
+            .pb(move || px(108.) + safe_area().bottom)
             .child(
-                view()
-                    .flex_col()
-                    .gap_1()
-                    .pt_1()
-                    .child(
-                        text(|| t!("more.overwrite.hub_title"))
-                            .text_size(px(26.0))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(move || theme().foreground),
-                    )
-                    .child(
-                        text(|| t!("more.overwrite.hub_subtitle"))
-                            .text_size(px(14.0))
-                            .text_color(move || theme().muted_foreground),
-                    ),
+                text(|| t!("more.overwrite.hub_title"))
+                    .px_1()
+                    .text_size(px(22.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(move || theme().foreground),
+            )
+            .child(
+                text(|| t!("more.overwrite.hub_subtitle"))
+                    .px_1()
+                    .text_size(px(13.))
+                    .text_color(move || theme().muted_foreground),
             )
             .children(
                 categories

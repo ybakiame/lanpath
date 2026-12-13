@@ -17,6 +17,15 @@ pub enum Tone {
     Primary,
 }
 
+/// 在父页重新挂载时恢复位置，滚动期间无需重建页面。
+pub(crate) fn page_scroll(offset: Signal<Point<Points>>) -> Scroll {
+    scroll()
+        .content_offset(offset.get_untracked())
+        .on_scroll(move |event: &ScrollEvent| offset.set(event.offset))
+        .flex_1()
+        .min_h(px(0.))
+}
+
 /// 二级页面统一顶部导航栏：左侧无底色纯返回图标按钮 + 居中标题 + 右侧对称占位/操作区。
 pub fn subpage_header(
     back_test_id: &'static str,
@@ -25,7 +34,7 @@ pub fn subpage_header(
     on_back: impl Fn() + 'static,
 ) -> AnyElement {
     let mut right_slot = view()
-        .min_w(px(64.0))
+        .min_w(px(48.0))
         .flex_none()
         .flex_row()
         .items_center()
@@ -39,13 +48,13 @@ pub fn subpage_header(
         .items_center()
         .justify_between()
         .min_h(px(56.0))
-        .px_3()
-        .py(px(6.0))
+        .px_2()
+        .py_1()
         .border_b(px(1.0))
         .border_color(move || theme().border.opacity(0.28_f32))
         .child(
             view()
-                .min_w(px(64.0))
+                .min_w(px(48.0))
                 .flex_none()
                 .flex_row()
                 .items_center()
@@ -55,7 +64,7 @@ pub fn subpage_header(
                         .test_id(back_test_id)
                         .accessibility_label(|| Some(SharedString::from(t!("more.back"))))
                         .on_press(on_back)
-                        .size(px(44.0))
+                        .size(px(48.0))
                         .rounded_full()
                         .items_center()
                         .justify_center()

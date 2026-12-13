@@ -127,23 +127,11 @@ subscriptions:
 
 more:
   title: "更多"
-  subtitle: "你的分流规则、工具与偏好设置"
   back: "返回"
   group_common: "常用功能"
   group_routing: "分流与规则"
-  group_advanced: "诊断与高级"
+  group_advanced: "维护与诊断"
   group_other: "其他"
-  menu:
-    appearance_desc: "主题配色、深浅模式、语言、IPv6 / FakeIP 与请求代理"
-    backup_desc: "与桌面端互通的 .zip.age 加密备份导入与导出"
-    connections_desc: "查看实时活跃连接、流量明细并一键添加分流规则"
-    app_routing_desc: "为已安装 Android 应用一键设置直连、代理或拦截"
-    rules_desc: "按域名、IP、规则集或应用包名自定义分流"
-    rulesets_desc: "订阅与更新 GeoSite / GeoIP 规则集与精选市场"
-    diagnostics_desc: "一键检查订阅缓存、配置合成、VPN 与 Clash API 状态"
-    logs_desc: "查看日志和配置，导出诊断文件"
-    about_desc: "应用版本、核心信息、开源协议与项目地址"
-    disclaimer_desc: "合法合规使用须知、本地隐私边界与免责条款"
   tabs:
     app_routing: "应用分流"
     rules: "规则"
@@ -258,8 +246,8 @@ more:
       updated_all: "更新完成：更新 %{updated} · 跳过 %{skipped} · 失败 %{failed}"
   overwrite:
     title: "sing-box 覆写切片"
+    hub_subtitle: "修改将在下次启动 VPN 时生效。"
     hub_title: "配置覆写"
-    hub_subtitle: "核心配置的分段编辑；修改后下次启动 VPN 生效"
     cat_route_title: "路由管理"
     cat_route_desc: "默认兜底出站、域名解析器与规则集分流"
     cat_outbounds_title: "出站管理"

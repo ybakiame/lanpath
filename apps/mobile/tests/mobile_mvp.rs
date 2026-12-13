@@ -156,7 +156,7 @@ fn start_mobile_app() -> (Headless, tempfile::TempDir, Arc<Mutex<MockState>>) {
 fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     let (mut app, _dir, state) = start_mobile_app();
 
-    // 1. 概览首屏展示真实核心版本、单行生效订阅条与未授权通知提醒。
+    // 1. 概览首屏展示真实核心版本、生效订阅与通知权限提醒。
     app.wait_for("未连接").unwrap();
     app.wait_for("text:/主力订阅/").unwrap();
     app.wait_for("通知权限未开启").unwrap();
@@ -191,7 +191,7 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-nav-proxies").unwrap();
     app.wait_for("VPN 未运行").unwrap();
 
-    // 4.5 订阅页已收入二级页面，由首页「管理订阅」进入；新增订阅以弹窗形式弹出，返回后回到首页。
+    // 4.5 由首页进入订阅管理；新增订阅以弹窗形式弹出，返回后回到首页。
     app.press("id:mobile-nav-overview").unwrap();
     app.wait_for("id:mobile-manage-subs").unwrap();
     app.press("id:mobile-manage-subs").unwrap();
@@ -329,6 +329,10 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
 
     // 4.7 规则集页的新增/编辑、规则集市场与新建分组均采用统一弹窗，二级页顶部纯返回图标可正常返回。
     app.press("id:mobile-nav-more").unwrap();
+    app.press("id:mobile-more-tab-subscriptions").unwrap();
+    app.wait_for("id:mobile-sub-add-toggle").unwrap();
+    app.press("id:mobile-more-back").unwrap();
+    app.wait_for("id:mobile-more-scroll").unwrap();
     app.press("id:mobile-more-tab-app-routing").unwrap();
     app.wait_for("id:mobile-app-more").unwrap();
     app.press("id:mobile-app-more").unwrap();
@@ -628,9 +632,31 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.wait_for("text:/OK .*1 disconnected/").unwrap();
     app.wait_for("text:/rule sets cached/").unwrap();
     app.press("id:mobile-more-back").unwrap();
+    app.set_viewport(Size::new(Points(320.), Points(600.)))
+        .unwrap();
+    let about_y = |app: &Headless| {
+        app.screen()
+            .layout_nodes()
+            .into_iter()
+            .find(|n| n.test_id.as_deref() == Some("mobile-more-tab-about"))
+            .unwrap()
+            .bounds
+            .origin
+            .y
+            .0
+    };
+    let initial_y = about_y(&app);
     app.scroll("id:mobile-more-scroll", Points(360.0)).unwrap();
+    let scrolled_y = about_y(&app);
+    assert!(scrolled_y < initial_y);
     app.press("id:mobile-more-tab-about").unwrap();
     app.wait_for_within("Follow the Path, Reach the Far", Duration::from_secs(5))
         .unwrap();
     app.press("id:mobile-more-back").unwrap();
+    app.wait_for("id:mobile-more-scroll").unwrap();
+    let restored_y = about_y(&app);
+    assert!(
+        (restored_y - scrolled_y).abs() < 1.,
+        "before={initial_y} scrolled={scrolled_y} restored={restored_y}"
+    );
 }
