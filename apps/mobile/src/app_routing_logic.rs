@@ -98,7 +98,7 @@ pub fn persist_app_choice(
     choice: AppChoice,
 ) -> LanpathResult<HashMap<String, AppChoice>> {
     let kind = app_match_type();
-    let mut rules = load_rules(root).unwrap_or_default();
+    let mut rules = load_rules(root)?;
     rules.retain(|r| !(r.match_type == kind && r.target == pkg));
     if let Some(action) = match choice {
         AppChoice::Default => None,
@@ -151,5 +151,15 @@ mod tests {
             persist_app_choice(dir.path(), "com.example.chat", "Chat", AppChoice::Default).unwrap();
         assert!(map.is_empty());
         assert!(load_rules(dir.path()).unwrap().is_empty());
+    }
+    #[test]
+    fn invalid_rules_file_is_not_overwritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("rules.toml");
+        std::fs::write(&path, "[invalid").unwrap();
+        assert!(
+            persist_app_choice(dir.path(), "com.example.chat", "Chat", AppChoice::Direct).is_err()
+        );
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "[invalid");
     }
 }

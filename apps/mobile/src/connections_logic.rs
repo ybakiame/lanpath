@@ -103,7 +103,7 @@ pub fn quick_add_rule(
         Ok(IpAddr::V6(ip)) => (RuleMatchType::IpCidr, format!("{ip}/128")),
         Err(_) => (RuleMatchType::DomainSuffix, raw_target),
     };
-    let mut rules = load_rules(root).unwrap_or_default();
+    let mut rules = load_rules(root)?;
     if rules
         .iter()
         .any(|r| r.match_type == match_type && r.target == target && r.action == action)
@@ -180,5 +180,20 @@ mod tests {
             filtered[..1]
         );
         assert!(filter_and_sort(&list, "", "", ConnSort::Time, 0).is_empty());
+    }
+    #[test]
+    fn invalid_rules_file_is_not_overwritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("rules.toml");
+        std::fs::write(&path, "[invalid").unwrap();
+        assert!(
+            quick_add_rule(
+                dir.path(),
+                &conn("1", "a.com", "direct", 0, 0, 1),
+                RuleAction::Direct
+            )
+            .is_err()
+        );
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "[invalid");
     }
 }
