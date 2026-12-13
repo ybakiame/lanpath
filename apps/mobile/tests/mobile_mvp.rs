@@ -280,7 +280,7 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
         .input_text("id:mobile-overwrite-editor")
         .unwrap()
         .unwrap();
-    let json: serde_json::Value = serde_json::from_str(&draft).unwrap();
+    let json: serde_json::Value = serde_json::from_str(draft).unwrap();
     assert_eq!(json["route"]["final"], "proxy");
     app.press("id:mobile-overwrite-more").unwrap();
     app.press("id:mobile-overwrite-mode-form").unwrap();

@@ -51,11 +51,14 @@ fn new_script_uses_editor_template_without_remote_url_and_retains_draft_on_cance
         Some("最小脚本")
     );
     app.press("保存").unwrap();
-    app.wait_for("覆写模板已校验并保存").unwrap();
+    app.wait_for_gone("id:profile-js", std::time::Duration::from_secs(3))
+        .unwrap();
+    app.wait_for("最小脚本").unwrap();
     let scripts = lanpath_client::ProfileStoreV2::new(dir.path().to_path_buf())
         .load()
         .unwrap();
     assert_eq!(scripts.len(), 1);
+    assert_eq!(scripts[0].name, "最小脚本");
     assert!(scripts[0].js_url.is_none());
     assert!(scripts[0].js_override.contains("return config"));
 }
