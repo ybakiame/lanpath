@@ -83,7 +83,7 @@ pub fn subscriptions_section(app: MobileState) -> AnyElement {
         ))
         .child(each(
             app.subscriptions,
-            |row| row.id,
+            |row| (row.id, row.is_active),
             move |row_sig, _| subscription_card(app, page, row_sig),
         ))
         .child(when(
@@ -326,7 +326,11 @@ fn subscription_card(
                 ))
                 .child(view().flex_1().child(compact_action(
                     "mobile-sub-refresh",
-                    Tone::Neutral,
+                    if row.is_active {
+                        Tone::Primary
+                    } else {
+                        Tone::Neutral
+                    },
                     move || {
                         if app.refreshing_sub_id.get() == Some(id) {
                             t!("common.loading")
