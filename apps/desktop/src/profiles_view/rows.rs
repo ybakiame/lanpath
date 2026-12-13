@@ -157,7 +157,6 @@ fn delete_dialog(state: ProfilesPageState) -> AnyElement {
             match service.as_ref().map(|service| service.remove(profile.id)) {
                 Some(Ok(())) => {
                     state.reload();
-                    state.post_notice("覆写模板已删除".into());
                 }
                 Some(Err(error)) => state.post_error(format!("删除覆写模板失败:{error}")),
                 None => state.post_error("打开数据根失败".into()),

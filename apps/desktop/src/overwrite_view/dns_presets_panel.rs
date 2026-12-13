@@ -15,7 +15,6 @@ use super::forms::{mutate_section, parse_active_json};
 use super::state::OverwriteState;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use crate::ui::dialog::{DialogSize, form_dialog};
-use crate::ui::feedback::show_toast;
 use crate::ui::icon::{Icon, Tone, icon_sized};
 use crate::ui::select::{segmented_group, segmented_radio};
 use crate::ui::{BadgeVariant, badge};
@@ -247,7 +246,6 @@ fn preset_card(
                                     }
                                 }
                             });
-                            show_toast(t!("overwrite.dns.preset_replaced", tag = replace_tag));
                         }),
                 )
                 .child(

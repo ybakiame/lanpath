@@ -77,11 +77,8 @@ subscription.action.activate: 设为生效
 subscription.action.delete: 删除
 subscription.delete_title: 删除订阅“%{name}”？
 subscription.delete_description: 将移除当前数据目录中的订阅记录与本地节点缓存。
-subscription.delete_done: 订阅与本地缓存已删除
 subscription.delete_failed: 删除订阅失败:%{error}
-subscription.enabled_updated: 订阅可用状态已更新
 subscription.enable_failed: 切换启用状态失败:%{error}
-subscription.activate_done: 已设为当前生效订阅
 subscription.activate_failed: 设置生效订阅失败:%{error}
 subscription.enabled_a11y: 启用订阅 %{name}
 subscription.name_placeholder: 订阅名称
@@ -100,7 +97,6 @@ subscription.discard_cancel: 继续编辑
 subscription.bind_none: 无覆写
 subscription.save_failed: 保存修改失败:%{error}
 subscription.url_changed_notice: 已保存修改；URL 已变更，请重新刷新获取新内容
-subscription.saved_notice: 已保存修改
 subscription.source_title: 订阅原文（只读）：%{name}
 subscription.share_links: 分享链接
 subscription.source_format: 格式：%{format}
@@ -133,8 +129,6 @@ runtime.error.incomplete: 任务未完成
 runtime.start_result: "核心已启动 · %{nodes} 个节点"
 runtime.start_warnings: " · %{count} 条警告"
 runtime.start_result_missing: · 缺失规则集 %{count} 个
-runtime.stop.forced: "已停止核心"
-runtime.stop.already: "核心已停止"
 
 core.proxy.toggle_a11y: 接管系统代理
 common.switch: 开关
@@ -169,12 +163,9 @@ runtime.error.proxy_unsupported: "仅 Windows 支持系统代理"
 runtime.proxy.unowned: 未接管
 runtime.proxy.owned: 已接管
 runtime.proxy.recovery_required: "已失去接管"
-runtime.proxy.restored: "已重新接管系统代理"
 
 core.proxy.change_busy: "核心正在启停，请稍后再试"
 core.proxy.save_failed: 保存系统代理偏好失败：%{error}
-core.proxy.saved_next_start: "系统代理已开启，下次启动核心时生效"
-core.proxy.saved_off: "系统代理已关闭"
 core.proxy.restart_unavailable: "核心正忙，未更改系统代理。请稍后再试。"
 
 appearance.title: 外观
@@ -287,7 +278,6 @@ nav.diagnostics: "诊断"
 rules.title: "规则"
 rules.conflicts: "有 %{count} 条规则重复或被前置规则覆盖，可在「诊断」中查看顺序。"
 rules.subtitle: "自定义规则优先于路由切片，重启核心后生效。"
-rules.saved: "规则已保存，下次启动或重启核心时应用。"
 rules.list: "自定义规则"
 rules.search: "筛选规则"
 rules.quick: "快速添加"
@@ -465,7 +455,6 @@ appearance.custom.channel.c: 彩度 C
 appearance.custom.channel.h: 色相 H
 appearance.custom.load_preset: "从预设导入微调："
 appearance.custom.apply: 应用自定义配色
-appearance.custom.applied: 已应用并保存自定义 OKLCH 配色。
 appearance.custom.reset: 重置为 Lanpath
 gallery.tokens.title: 语义色板 Semantic Tokens
 gallery.action.open_sheet: 打开 Sheet 面板
@@ -526,11 +515,9 @@ overwrite.more_actions: "更多操作"
 overwrite.view_docs: "查看 sing-box 配置文档"
 overwrite.reset_slice: "恢复默认"
 overwrite.saved: "已保存 %{file}，下次启动或重启核心时应用。"
-overwrite.formatted: "已格式化当前 JSON 草稿（尚未写入磁盘）。"
 overwrite.reset_title: "恢复 %{file} 为默认配置？"
 overwrite.reset_hint: "此操作会将当前切片覆盖回 Lanpath 默认基线，已自定义的字段将丢失。"
 overwrite.reset_confirm: "恢复默认"
-overwrite.reset_done: "已将 %{file} 恢复为默认配置。"
 overwrite.editor_hint: "直接编辑当前 sing-box JSON 片段；顶层仅允许包含本切片键。"
 overwrite.validation_ok: "JSON 结构有效"
 overwrite.form_invalid_json: "当前草稿 JSON 语法无效，无法渲染表单；请切回 JSON 源码修正后再切换。"
@@ -569,7 +556,6 @@ overwrite.dns.region_domestic: "国内直连"
 overwrite.dns.region_international: "海外代理"
 overwrite.dns.quick_add: "一键添加"
 overwrite.dns.replace_tag: "替换 %{tag}"
-overwrite.dns.preset_replaced: "已将推荐预设写入 %{tag}"
 overwrite.dns.apply_to_edit: "填入编辑"
 overwrite.dns.rules_title: "DNS 分流规则"
 overwrite.dns.rules_hint: "按顺序首条命中，未命中走上方默认上游。"
@@ -656,9 +642,7 @@ proxies.use_node: "选择"
 proxies.selected: "已选中"
 proxies.group_ref: "策略组"
 proxies.auto_group_hint: "当前为自动测速组（URLTest），由核心自动择优；可点击「组内测速」刷新延迟。"
-proxies.switched: "已将 %{group} 切换为 %{member}（已记住下次启动回放）。"
 proxies.group_tested: "%{group} 测速完成：%{ok} / %{total} 项可用。"
-proxies.mode_updated: "运行模式已切换为 %{mode}。"
 overwrite.experimental.clash_api_hint: "Clash API 请在「通用」中设置，无需在实验项中重复配置。"
 overwrite.experimental.cache_enabled: "启用持久化缓存文件 (cache_file)"
 overwrite.experimental.cache_path: "缓存文件路径"
@@ -687,8 +671,6 @@ rulesets.group.desc_placeholder: "描述该分组用途"
 rulesets.group.members_label: "包含规则集（已选 %{count} 项）"
 rulesets.group.no_items: "当前还没有已管理的规则集，请先在「已管理」或「规则集市场」中添加。"
 rulesets.group.save: "保存分组"
-rulesets.group.saved: "规则集分组已保存。"
-rulesets.group.deleted: "规则集分组已删除。"
 rulesets.group.empty: "尚未创建应用内规则集分组；创建分组后可在「规则」与「配置切片」中以 @分组名 一次引用多个规则集。"
 rulesets.group.member_count: "%{count} 个成员"
 rules.ruleset: "规则集"
@@ -706,9 +688,6 @@ rulesets.search_placeholder: "搜索标签或名称…"
 rulesets.unused: "未引用"
 rulesets.empty: "尚未添加受管规则集，可从社区市场一键导入或新建自定义规则集。"
 rulesets.empty_filtered: "当前筛选条件下没有匹配的规则集。"
-rulesets.saved: "规则集已保存。"
-rulesets.deleted: "规则集与本地缓存已删除。"
-rulesets.market_added: "已从市场添加 %{tag}，正在下载本地缓存…"
 rulesets.update_done: "已更新规则集 %{tag}。"
 rulesets.update_up_to_date: "规则集 %{tag} 已是最新，未重复写入。"
 rulesets.update_failed: "规则集 %{tag} 更新失败。"
@@ -793,9 +772,6 @@ connections.empty_stopped_title: 核心未运行
 connections.empty_stopped_hint: 启动核心并开启 Clash API 后，这里将实时显示经过核心的连接与命中规则。
 connections.empty_title: 暂无匹配连接
 connections.empty_hint: 当前筛选条件下没有连接记录，可调整搜索词或切换「已关闭」查看历史明细。
-connections.closed_one: 已断开指定连接。
-connections.closed_all: 已断开全部活跃连接。
-connections.cleared: 已清空本地流量统计与历史连接记录。
 connections.rule_added: "已添加规则：%{rule}"
 connections.rule_exists: "规则已存在：%{rule}"
 

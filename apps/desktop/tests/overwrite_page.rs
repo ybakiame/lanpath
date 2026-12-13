@@ -123,7 +123,8 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     app.press("id:overwrite-reset").unwrap();
     app.wait_for("id:overwrite-reset-dialog").unwrap();
     app.press("id:overwrite-reset-confirm").unwrap();
-    app.wait_for("已将 dns.json 恢复为默认配置。").unwrap();
+    app.wait_for_gone("id:overwrite-reset-dialog", Duration::from_secs(5))
+        .unwrap();
     let dns_after =
         std::fs::read_to_string(dir.path().join("overwrite/sing-box/dns.json")).unwrap();
     assert!(!dns_after.contains("\"1.1.1.1\""), "{dns_after}");
@@ -176,8 +177,11 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     app.type_text("id:rules-batch", "suffix openai.com -> AI")
         .unwrap();
     app.press("id:rules-save").unwrap();
-    app.wait_for("规则已保存，下次启动或重启核心时应用。")
-        .unwrap();
+    assert!(
+        !app.screen()
+            .matches("规则已保存，下次启动或重启核心时应用。")
+            .unwrap()
+    );
     let saved_rules = lanpath_client::rules::load_rules(dir.path()).unwrap();
     assert!(saved_rules.iter().any(|r| {
         r.target == "openai.com"

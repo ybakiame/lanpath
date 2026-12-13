@@ -83,13 +83,15 @@ fn connections_page_tracks_live_traffic_filters_adds_quick_rules_and_closes() {
     app.clear("id:connections-search").unwrap();
     app.wait_for("id:connection-row-conn-gh-1").unwrap();
 
-    // 6. 断开单条连接并验证 Toast 反馈。
+    // 6. 断开后直接检查活跃列表。
     app.press("id:connections-close-conn-gh-1").unwrap();
-    app.wait_for("已断开指定连接。").unwrap();
+    app.wait_for_gone("id:connection-row-conn-gh-1", Duration::from_secs(8))
+        .unwrap();
 
     // 7. 断开剩余全部连接，再回到概览停止核心。
     app.press("id:connections-close-all").unwrap();
-    app.wait_for("已断开全部活跃连接。").unwrap();
+    app.wait_for_gone("id:connection-row-conn-dns-2", Duration::from_secs(8))
+        .unwrap();
 
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();

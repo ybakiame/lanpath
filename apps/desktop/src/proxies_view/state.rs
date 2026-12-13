@@ -240,7 +240,6 @@ impl ProxiesState {
                         entry.now.clone_from(&member);
                     }
                 });
-                show_toast(t!("proxies.switched", group = group, member = member));
                 self.error.set(None);
             }
             Ok(AsyncOutcome::NodeTested { name, delay }) => {
@@ -275,9 +274,7 @@ impl ProxiesState {
                 ));
             }
             Ok(AsyncOutcome::ModeChanged(mode)) => {
-                self.mode.set(mode.clone());
-                let label = mode_display_label(&mode);
-                show_toast(t!("proxies.mode_updated", mode = label));
+                self.mode.set(mode);
                 self.error.set(None);
             }
             Err(err) => {
@@ -320,13 +317,5 @@ impl ProxiesState {
             });
             self.tasks.with(|list| list.push(handle));
         });
-    }
-}
-
-pub(super) fn mode_display_label(mode: &str) -> String {
-    match mode {
-        "global" => t!("proxies.mode.global"),
-        "direct" => t!("proxies.mode.direct"),
-        _ => t!("proxies.mode.rule"),
     }
 }

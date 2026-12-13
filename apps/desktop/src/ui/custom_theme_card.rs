@@ -11,7 +11,6 @@ use nsh_core::prelude::*;
 use shared_ui::picker::{self, Label};
 
 use super::button::{ButtonSize, ButtonVariant, button};
-use super::feedback::show_toast;
 use super::icon::{Icon, Tone, icon_sized};
 
 use super::prefs;
@@ -192,7 +191,6 @@ fn custom_editor() -> AnyElement {
                                     match ui_prefs.apply_custom_palette(next) {
                                         Ok(()) => {
                                             active_error.set(None);
-                                            show_toast(t!("appearance.custom.applied"));
                                         }
                                         Err(_) => {
                                             ui_prefs.restore_applied_theme();

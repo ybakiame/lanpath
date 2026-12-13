@@ -126,32 +126,28 @@ pub(crate) fn command_pending_line(
     }
 }
 
-/// 命令成功结果；回执明确已完成的阶段，不把运行态写进结果字符串。
-pub(crate) fn command_result_line(result: &Option<CommandResult>) -> String {
-    match result {
-        None => String::new(),
-        Some(CommandResult::Started(outcome)) => {
-            let mut line = t!("runtime.start_result", nodes = outcome.node_count);
-            if !outcome.warnings.is_empty() {
-                line.push_str(&t!(
-                    "runtime.start_warnings",
-                    count = outcome.warnings.len()
-                ));
-            }
-            if !outcome.missing_tags.is_empty() {
-                line.push_str(&t!(
-                    "runtime.start_result_missing",
-                    count = outcome.missing_tags.len()
-                ));
-            }
-            line
-        }
-        Some(CommandResult::Stopped(kind)) => match kind {
-            lanpath_common::ProcessStopKind::Forced => t!("runtime.stop.forced"),
-            lanpath_common::ProcessStopKind::AlreadyStopped => t!("runtime.stop.already"),
-        },
-        Some(CommandResult::ProxyReacquired) => t!("runtime.proxy.restored"),
+/// 状态栏已经展示启停结果，只有附加警告需要提醒。
+pub(crate) fn command_warning(result: &CommandResult) -> Option<String> {
+    let CommandResult::Started(outcome) = result else {
+        return None;
+    };
+    if outcome.warnings.is_empty() && outcome.missing_tags.is_empty() {
+        return None;
     }
+    let mut line = t!("runtime.start_result", nodes = outcome.node_count);
+    if !outcome.warnings.is_empty() {
+        line.push_str(&t!(
+            "runtime.start_warnings",
+            count = outcome.warnings.len()
+        ));
+    }
+    if !outcome.missing_tags.is_empty() {
+        line.push_str(&t!(
+            "runtime.start_result_missing",
+            count = outcome.missing_tags.len()
+        ));
+    }
+    Some(line)
 }
 
 /// 命令失败原因；只给真实事实与下一步，错误原文保持原样。

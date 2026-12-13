@@ -394,7 +394,7 @@ fn start_button_validates_launches_and_stops_core() {
     let mut app = start_app(entries).0;
     app.wait_for("id:overview-start").unwrap();
     app.press("id:overview-start").unwrap();
-    app.wait_for_within("text:/核心已启动 · 2 个节点/", Duration::from_secs(45))
+    app.wait_for_within("text:/运行中：sing-box v1.2.3/", Duration::from_secs(45))
         .unwrap();
     app.wait_for_within(
         "text:/运行中：sing-box v1.2.3 · mixed 18301 · API 18302/",
@@ -414,7 +414,7 @@ fn start_button_validates_launches_and_stops_core() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within("已停止核心", Duration::from_secs(30))
+    app.wait_for_within("id:overview-start", Duration::from_secs(30))
         .unwrap();
     app.wait_for_within("未运行", Duration::from_secs(30))
         .unwrap();
@@ -472,7 +472,7 @@ fn running_state_is_shared_across_page_switches() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within("已停止核心", Duration::from_secs(30))
+    app.wait_for_within("id:overview-start", Duration::from_secs(30))
         .unwrap();
 }
 
@@ -502,7 +502,7 @@ fn inventory_select_is_rejected_while_core_is_running() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within("已停止核心", Duration::from_secs(30))
+    app.wait_for_within("id:overview-start", Duration::from_secs(30))
         .unwrap();
     open_core_page(&mut app);
     app.wait_for("id:core-use-sing-box-1.2.2").unwrap();
@@ -586,8 +586,7 @@ fn confirming_proxy_enable_saves_preference_only() {
     app.press("id:proxy-toggle >> role:switch").unwrap();
     app.wait_for("启用系统代理接管？").unwrap();
     app.press("id:proxy-confirm-accept").unwrap();
-    app.wait_for_within("text:/系统代理已开启/", Duration::from_secs(10))
-        .unwrap();
+    assert!(!app.screen().matches("id:proxy-confirm-accept").unwrap());
 
     let saved = String::from_utf8(std::fs::read(&config).expect("read app.toml")).unwrap();
     assert!(
@@ -630,6 +629,6 @@ fn proxy_preference_change_is_rejected_while_a_core_command_is_busy() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within("text:/已停止核心/", Duration::from_secs(30))
+    app.wait_for_within("id:overview-start", Duration::from_secs(30))
         .unwrap();
 }

@@ -371,7 +371,7 @@ fn editing_a_subscription_saves_and_persists_without_refetching() {
     app.clear("id:edit-name").unwrap();
     app.type_text("id:edit-name", "改名后").unwrap();
     app.press("保存修改").unwrap();
-    app.wait_for("已保存修改").unwrap();
+    assert!(!app.screen().matches("已保存修改").unwrap());
     let seen = texts(&app);
     assert!(seen.contains(&"改名后"), "{seen:?}");
     assert!(!seen.contains(&"改名前"), "{seen:?}");
@@ -531,7 +531,7 @@ fn active_subscription_sets_persists_and_clears_on_disable_or_remove() {
 
     app.press("id:subscription-row-甲 >> text:设为生效")
         .unwrap();
-    app.wait_for("已设为当前生效订阅").unwrap();
+    app.wait_for("当前订阅").unwrap();
     assert!(texts(&app).contains(&"当前订阅"));
     // 停用的订阅不能设为生效。
     let enabled = format!("{} >> role:switch", enabled_selector(&dir, "甲"));

@@ -218,8 +218,6 @@ fn starting_from_overview_shares_real_state_across_pages() {
     app.wait_for("id:overview-rate-down").unwrap();
     app.wait_for("id:overview-rate-up").unwrap();
     app.press("id:overview-start").unwrap();
-    app.wait_for_within("text:/核心已启动 · 2 个节点/", Duration::from_secs(45))
-        .unwrap();
     app.wait_for_within(
         "text:/运行中：sing-box v1.2.3 · mixed 18371/",
         Duration::from_secs(30),
@@ -247,7 +245,7 @@ fn starting_from_overview_shares_real_state_across_pages() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within("已停止核心", Duration::from_secs(30))
+    app.wait_for_within("id:overview-start", Duration::from_secs(30))
         .unwrap();
     app.wait_for_within("未运行", Duration::from_secs(30))
         .unwrap();
@@ -273,7 +271,7 @@ fn start_task_survives_leaving_the_overview_page() {
     // 启动在途时立即离页：核心页必须看到同一命令的完成结果。
     common::navigate(&mut app, "核心");
     app.wait_for("id:core-check-remote").unwrap();
-    app.wait_for_within("text:/核心已启动 · 2 个节点/", Duration::from_secs(45))
+    app.wait_for_within("text:/运行中：sing-box v1.2.3/", Duration::from_secs(45))
         .unwrap();
     app.wait_for_within(
         "text:/运行中：sing-box v1.2.3 · mixed 18381/",
@@ -284,7 +282,7 @@ fn start_task_survives_leaving_the_overview_page() {
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within("已停止核心", Duration::from_secs(30))
+    app.wait_for_within("id:overview-start", Duration::from_secs(30))
         .unwrap();
     app.wait_for_within("未运行", Duration::from_secs(30))
         .unwrap();
@@ -454,9 +452,7 @@ fn runtime_result_and_status_follow_language_changes() {
     let mut app = start_app(entries).0;
     app.wait_for("当前订阅").unwrap();
     app.press("id:overview-start").unwrap();
-    app.wait_for_within("text:/核心已启动 · 2 个节点/", Duration::from_secs(45))
-        .unwrap();
-    app.wait_for_within("text:/运行中：sing-box v1.2.3/", Duration::from_secs(30))
+    app.wait_for_within("text:/运行中：sing-box v1.2.3/", Duration::from_secs(45))
         .unwrap();
 
     common::navigate(&mut app, "外观");
@@ -472,7 +468,7 @@ fn runtime_result_and_status_follow_language_changes() {
     );
 
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within("text:/Core stopped/", Duration::from_secs(30))
+    app.wait_for_within("Not running", Duration::from_secs(30))
         .unwrap();
 }
 
@@ -491,9 +487,7 @@ fn rapid_repeated_start_is_single_flight_and_keeps_the_success_result() {
     // 第二个 press 在 busy 预约后应被禁用/拒绝；某些 headless 驱动会返回
     // disabled 错误，因此不把这次 press 的 Result 当作产品结果。
     let _ = app.press("id:overview-start");
-    app.wait_for_within("text:/核心已启动 · 2 个节点/", Duration::from_secs(45))
-        .unwrap();
-    app.wait_for_within("text:/运行中：sing-box v1.2.3/", Duration::from_secs(30))
+    app.wait_for_within("text:/运行中：sing-box v1.2.3/", Duration::from_secs(45))
         .unwrap();
     let seen = texts(&app);
     assert!(
@@ -504,6 +498,6 @@ fn rapid_repeated_start_is_single_flight_and_keeps_the_success_result() {
     );
 
     app.press("id:overview-stop").unwrap();
-    app.wait_for_within("text:/已停止核心/", Duration::from_secs(30))
+    app.wait_for_within("id:overview-start", Duration::from_secs(30))
         .unwrap();
 }

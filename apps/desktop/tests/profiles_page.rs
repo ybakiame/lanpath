@@ -70,7 +70,8 @@ fn creating_a_profile_with_multiline_overrides_persists_and_reopens() {
     const JS: &str = "function main(config: Record<string, unknown>) {\n  return config;\n}";
     common::replace_script(&mut app, JS);
     app.press("保存").unwrap();
-    app.wait_for("覆写模板已校验并保存").unwrap();
+    app.wait_for_gone("id:profile-name", std::time::Duration::from_secs(5))
+        .unwrap();
     let seen = texts(&app);
     assert!(seen.contains(&"共 1 个覆写脚本"), "{seen:?}");
     assert!(seen.contains(&"东京模板"), "{seen:?}");
@@ -228,7 +229,8 @@ fn binding_delete_refusal_unbind_and_profile_delete() {
         app.wait_for("id:profile-name").unwrap();
         app.type_text("id:profile-name", name).unwrap();
         app.press("保存").unwrap();
-        app.wait_for("覆写模板已校验并保存").unwrap();
+        app.wait_for_gone("id:profile-name", std::time::Duration::from_secs(5))
+            .unwrap();
     }
     let template_a = profile_id_of(&dir, "甲模板");
     let template_b = profile_id_of(&dir, "乙模板");
@@ -245,7 +247,7 @@ fn binding_delete_refusal_unbind_and_profile_delete() {
     assert!(seen.contains(&"乙模板"), "{seen:?}");
     app.press(&format!("id:bind-profile-{template_b}")).unwrap();
     app.press("保存修改").unwrap();
-    app.wait_for("已保存修改").unwrap();
+    assert!(!app.screen().matches("已保存修改").unwrap());
     let seen = texts(&app);
     assert!(seen.contains(&"覆写：乙模板"), "{seen:?}");
     drop(app);
@@ -278,7 +280,7 @@ fn binding_delete_refusal_unbind_and_profile_delete() {
     reopened.wait_for("覆写模板（配置合成时应用）").unwrap();
     reopened.press("id:bind-profile-none").unwrap();
     reopened.press("保存修改").unwrap();
-    reopened.wait_for("已保存修改").unwrap();
+    assert!(!reopened.screen().matches("已保存修改").unwrap());
     let seen = texts(&reopened);
     assert!(!seen.iter().any(|text| text.contains("覆写：")), "{seen:?}");
     drop(reopened);
@@ -292,7 +294,9 @@ fn binding_delete_refusal_unbind_and_profile_delete() {
     third.press("id:profile-row-乙模板 >> text:删除").unwrap();
     third.wait_for("删除覆写模板“乙模板”？").unwrap();
     third.press("确认删除").unwrap();
-    third.wait_for("覆写模板已删除").unwrap();
+    third
+        .wait_for_gone("id:profile-row-乙模板", std::time::Duration::from_secs(5))
+        .unwrap();
     let seen = texts(&third);
     assert!(seen.contains(&"共 1 个覆写脚本"), "{seen:?}");
     let profiles = lanpath_client::ProfileStoreV2::new(dir.path().to_path_buf())

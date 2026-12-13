@@ -129,7 +129,6 @@ impl GroupSheetController {
                 self.items.set(snapshot.items);
                 self.groups.set(snapshot.groups);
                 self.error.set(None);
-                crate::ui::feedback::show_toast(t!("rulesets.group.saved"));
                 self.close_editor();
             }
             Err(err) => self.error.set(Some(err.to_string())),
@@ -147,7 +146,6 @@ impl GroupSheetController {
                 self.groups.set(snapshot.groups);
                 self.pending_delete.set(None);
                 self.error.set(None);
-                crate::ui::feedback::show_toast(t!("rulesets.group.deleted"));
             }
             Err(err) => {
                 self.pending_delete.set(None);

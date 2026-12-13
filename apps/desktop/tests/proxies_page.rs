@@ -35,13 +35,21 @@ fn proxies_page_handles_stopped_state_live_switching_delay_tests_and_mode_change
     app.wait_for("id:proxies-go-overview").unwrap();
     app.press("id:proxies-mode-direct >> text:直连模式")
         .unwrap();
-    app.wait_for("运行模式已切换为 直连模式。").unwrap();
+    app.wait_until("persist mode", std::time::Duration::from_secs(5), |_| {
+        lanpath_client::ClientConfig::load_for_requests(dir.path())
+            .is_ok_and(|c| c.rule_mode == "direct")
+    })
+    .unwrap();
     let saved_cfg = lanpath_client::ClientConfig::load_for_requests(dir.path()).unwrap();
     assert_eq!(saved_cfg.rule_mode, "direct");
 
     // 2. 切回规则模式并前往概览启动核心。
     app.press("id:proxies-mode-rule >> text:规则模式").unwrap();
-    app.wait_for("运行模式已切换为 规则模式。").unwrap();
+    app.wait_until("persist mode", std::time::Duration::from_secs(5), |_| {
+        lanpath_client::ClientConfig::load_for_requests(dir.path())
+            .is_ok_and(|c| c.rule_mode == "rule")
+    })
+    .unwrap();
     app.press("id:proxies-go-overview").unwrap();
     app.wait_for("id:overview-start").unwrap();
     app.press("id:overview-start").unwrap();
@@ -56,8 +64,14 @@ fn proxies_page_handles_stopped_state_live_switching_delay_tests_and_mode_change
 
     // 4. 在 proxy 策略组中选择「节点乙」，验证界面反馈与 app.toml group_selections 持久化。
     app.press("id:proxy-select-节点乙").unwrap();
-    app.wait_for("已将 proxy 切换为 节点乙（已记住下次启动回放）。")
-        .unwrap();
+    app.wait_until("persist node", Duration::from_secs(5), |_| {
+        lanpath_client::ClientConfig::load_for_requests(dir.path()).is_ok_and(|c| {
+            c.group_selections
+                .get("proxy")
+                .is_some_and(|v| v == "节点乙")
+        })
+    })
+    .unwrap();
     let saved_after_select = lanpath_client::ClientConfig::load_for_requests(dir.path()).unwrap();
     assert_eq!(
         saved_after_select
@@ -77,7 +91,11 @@ fn proxies_page_handles_stopped_state_live_switching_delay_tests_and_mode_change
     // 6. 运行中热切换全局模式，并停止核心确认回到未运行态。
     app.press("id:proxies-mode-global >> text:全局模式")
         .unwrap();
-    app.wait_for("运行模式已切换为 全局模式。").unwrap();
+    app.wait_until("persist mode", std::time::Duration::from_secs(5), |_| {
+        lanpath_client::ClientConfig::load_for_requests(dir.path())
+            .is_ok_and(|c| c.rule_mode == "global")
+    })
+    .unwrap();
 
     common::navigate(&mut app, "概览");
     app.wait_for("id:overview-stop").unwrap();

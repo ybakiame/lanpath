@@ -9,8 +9,11 @@ fn quick_add_batch_failure_disable_and_reopen_use_real_storage() {
     common::navigate(&mut app, "规则");
     app.type_text("id:rules-target", "example.com").unwrap();
     app.submit("id:rules-target").unwrap();
-    app.wait_for("规则已保存，下次启动或重启核心时应用。")
-        .unwrap();
+    assert!(
+        !app.screen()
+            .matches("规则已保存，下次启动或重启核心时应用。")
+            .unwrap()
+    );
     let read_rules = || -> Vec<lanpath_client::LocalRule> {
         lanpath_client::rules::load_rules(dir.path()).unwrap()
     };
@@ -117,7 +120,8 @@ fn override_editor_exposes_only_typescript() {
     app.type_text("id:profile-name", "TS 模板").unwrap();
     common::replace_script(&mut app, "function main(config: any) { return config; }");
     app.press("保存").unwrap();
-    app.wait_for("覆写模板已校验并保存").unwrap();
+    app.wait_for_gone("id:profile-name", std::time::Duration::from_secs(5))
+        .unwrap();
 }
 
 #[test]
@@ -133,8 +137,11 @@ fn builtin_lists_keep_drafts_across_tabs_and_use_one_rule_each() {
     app.press("id:builtins-block >> role:tab").unwrap();
     app.type_text("id:builtins-input", "ads.example").unwrap();
     app.press("id:builtins-save").unwrap();
-    app.wait_for("规则已保存，下次启动或重启核心时应用。")
-        .unwrap();
+    assert!(
+        !app.screen()
+            .matches("规则已保存，下次启动或重启核心时应用。")
+            .unwrap()
+    );
     let rules = lanpath_client::rules::load_rules(dir.path()).unwrap();
     assert_eq!(rules.len(), 3);
     assert_eq!(rules[0].target, "lanpath-direct");

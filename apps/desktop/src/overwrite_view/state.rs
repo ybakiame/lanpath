@@ -225,7 +225,6 @@ impl OverwriteState {
         match SingboxOverwriteService::format_slice(&raw) {
             Ok(formatted) => {
                 self.set_active_draft(formatted);
-                show_toast(t!("overwrite.formatted"));
             }
             Err(err) => {
                 self.error.set(Some(err.to_string()));
@@ -259,7 +258,6 @@ impl OverwriteState {
                     }
                 });
                 self.error.set(None);
-                show_toast(t!("overwrite.reset_done", file = kind.file_name()));
             }
             Err(err) => {
                 self.error.set(Some(err.to_string()));

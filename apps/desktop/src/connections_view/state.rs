@@ -246,17 +246,14 @@ impl ConnectionsState {
         match outcome {
             Ok(AsyncOutcome::Snapshot(snap)) => self.apply_snapshot(snap),
             Ok(AsyncOutcome::ClosedOne) => {
-                show_toast(t!("connections.closed_one"));
                 self.refresh_now();
             }
             Ok(AsyncOutcome::ClosedAll) => {
-                show_toast(t!("connections.closed_all"));
                 self.refresh_now();
             }
             Ok(AsyncOutcome::Cleared) => {
                 self.closed.set(Vec::new());
                 app_state::refresh_traffic_stats(&app_state::current());
-                show_toast(t!("connections.cleared"));
             }
             Err(err) => {
                 self.error.set(Some(err));

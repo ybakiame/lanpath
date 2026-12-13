@@ -226,7 +226,7 @@ fn resetting_a_dirty_draft_asks_and_restores_the_saved_values() {
     app.press("重置").unwrap();
     app.wait_for("放弃未保存的请求设置修改？").unwrap();
     app.press("放弃修改").unwrap();
-    app.wait_for("已重新载入保存的请求设置").unwrap();
+    assert!(!app.screen().matches("已重新载入保存的请求设置").unwrap());
     assert_eq!(
         app.screen().input_text("id:request-custom-url").unwrap(),
         Some("")

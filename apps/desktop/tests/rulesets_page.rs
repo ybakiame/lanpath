@@ -99,7 +99,7 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
     app.type_text("id:ruleset-draft-tag", "my-manual").unwrap();
     app.type_text("id:ruleset-draft-name", "内部规则").unwrap();
     app.press("id:ruleset-editor-save").unwrap();
-    app.wait_for("规则集已保存。").unwrap();
+    app.wait_for("id:ruleset-delete-my-manual").unwrap();
     app.wait_for("未引用").unwrap();
     assert!(dir.path().join("rulesets/manifest.json").is_file());
     let store = lanpath_client::rulesets::RuleSetStore::new(dir.path().to_path_buf());
@@ -143,7 +143,7 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
     app.press("id:ruleset-group-member-my-manual").unwrap();
     app.press("id:ruleset-group-member-corp-remote").unwrap();
     app.press("id:ruleset-group-editor-save").unwrap();
-    app.wait_for("规则集分组已保存。").unwrap();
+    app.wait_for("id:ruleset-group-edit-direct-bundle").unwrap();
     app.press("id:workspace-sheet-close").unwrap();
     let manifest = store.load_manifest().unwrap();
     assert_eq!(manifest.groups.len(), 1);
@@ -165,13 +165,18 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
     app.wait_for("id:ruleset-group-edit-direct-bundle").unwrap();
     app.press("id:workspace-sheet-close").unwrap();
 
+    app.wait_for_gone("id:workspace-sheet-close", Duration::from_secs(5))
+        .unwrap();
     app.wait_for("批量输入").unwrap();
     app.press("批量输入").unwrap();
     app.type_text("id:rules-batch", "ruleset @direct-bundle -> direct")
         .unwrap();
     app.press("id:rules-save").unwrap();
-    app.wait_for("规则已保存，下次启动或重启核心时应用。")
-        .unwrap();
+    assert!(
+        !app.screen()
+            .matches("规则已保存，下次启动或重启核心时应用。")
+            .unwrap()
+    );
     let saved_rules = lanpath_client::rules::load_rules(dir.path()).unwrap();
     assert!(
         saved_rules.iter().any(|r| r.target == "@direct-bundle"
@@ -184,7 +189,8 @@ fn rulesets_page_manages_manual_remote_download_market_and_delete() {
     app.press("id:ruleset-delete-my-manual").unwrap();
     app.wait_for("确认删除").unwrap();
     app.press("确认删除").unwrap();
-    app.wait_for("规则集与本地缓存已删除。").unwrap();
+    app.wait_for_gone("id:ruleset-delete-my-manual", Duration::from_secs(5))
+        .unwrap();
     let after = store.load_manifest().unwrap();
     assert_eq!(after.items.len(), 4);
     assert_eq!(after.groups[0].member_tags, vec!["corp-remote"]);

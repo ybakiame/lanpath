@@ -339,7 +339,7 @@ fn enabled_switch(state: SubscriptionPageState, item: Memo<Subscription>) -> imp
                 match result {
                     Some(Ok(())) => {
                         change_state.reload();
-                        change_state.post_notice(t!("subscription.enabled_updated"));
+                        change_state.list_error.set(None);
                     }
                     Some(Err(error)) => {
                         change_state.reload();
@@ -433,7 +433,7 @@ fn run_activate(state: &SubscriptionPageState, id: Uuid) {
     match state.service.as_ref().map(|service| service.set_active(id)) {
         Some(Ok(())) => {
             state.reload();
-            state.post_notice(t!("subscription.activate_done"));
+            state.list_error.set(None);
         }
         Some(Err(error)) => {
             state.reload();
@@ -475,7 +475,7 @@ fn delete_confirm(state: SubscriptionPageState) -> AnyElement {
             match result {
                 Some(Ok(())) => {
                     state.reload();
-                    state.post_notice(t!("subscription.delete_done"));
+                    state.list_error.set(None);
                 }
                 Some(Err(error)) => {
                     state.reload();

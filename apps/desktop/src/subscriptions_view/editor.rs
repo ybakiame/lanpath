@@ -213,11 +213,9 @@ fn save_edit(state: &SubscriptionPageState) {
             state.edit.close();
             state.reload();
             state.bump_serial();
-            state.post_notice(if url_changed {
-                t!("subscription.url_changed_notice")
-            } else {
-                t!("subscription.saved_notice")
-            });
+            if url_changed {
+                state.post_notice(t!("subscription.url_changed_notice"));
+            }
         }
         Err(error) => state.edit.error.set(Some(t!(
             "subscription.save_failed",

@@ -327,8 +327,7 @@ fn run_command(
                 command.kind = None;
                 match outcome {
                     Ok(result) => {
-                        let toast_text = display::command_result_line(&Some(result.clone()));
-                        if !toast_text.is_empty() {
+                        if let Some(toast_text) = display::command_warning(&result) {
                             crate::ui::feedback::show_toast(toast_text);
                         }
                         command.result = Some(result);

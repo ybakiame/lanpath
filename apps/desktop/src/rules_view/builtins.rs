@@ -55,7 +55,6 @@ pub(crate) fn dialog(
                     page_error.set(None);
                     saved(rows);
                     close();
-                    show_toast(t!("rules.saved"));
                 }
                 Err(e) => error.set(Some(e.to_string())),
             };

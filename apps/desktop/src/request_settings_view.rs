@@ -145,7 +145,6 @@ impl RequestSettingsState {
             return;
         };
         self.apply_saved(service.load());
-        crate::ui::feedback::show_toast("已重新载入保存的请求设置");
     }
 }
 

@@ -9,7 +9,6 @@ use crate::rulesets_view::{GroupSheetController, groups_sheet};
 use crate::ui::{
     BadgeVariant, badge,
     button::{ButtonVariant, button},
-    feedback::show_toast,
     input::input,
     layout::{AlertTone, alert_banner, page_header, section_title},
 };
@@ -91,7 +90,6 @@ impl State {
                 self.rules.set(rules);
                 builtins::refresh(self);
                 self.error.set(None);
-                show_toast(t!("rules.saved"));
             }
             Err(error) => self.error.set(Some(error.to_string())),
         }

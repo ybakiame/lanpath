@@ -193,7 +193,6 @@ impl RulesetsState {
             Ok(snapshot) => {
                 self.apply_snapshot(snapshot);
                 self.error.set(None);
-                crate::ui::feedback::show_toast(t!("rulesets.saved"));
                 self.close_editor();
             }
             Err(err) => self.error.set(Some(err.to_string())),
@@ -210,7 +209,6 @@ impl RulesetsState {
                 self.apply_snapshot(snapshot);
                 self.confirm_delete.set(None);
                 self.error.set(None);
-                crate::ui::feedback::show_toast(t!("rulesets.deleted"));
             }
             Err(err) => {
                 self.confirm_delete.set(None);
@@ -275,7 +273,6 @@ impl RulesetsState {
             Ok((entry, snapshot)) => {
                 self.apply_snapshot(snapshot);
                 self.error.set(None);
-                crate::ui::feedback::show_toast(t!("rulesets.market_added", tag = entry.tag));
                 self.update_one(entry.id, entry.tag);
             }
             Err(err) => self.error.set(Some(err.to_string())),

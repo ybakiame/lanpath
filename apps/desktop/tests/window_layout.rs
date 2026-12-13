@@ -95,14 +95,11 @@ fn toast_floats_bottom_right_without_shifting_workspace_layout() {
     let (_dir, entries) = common::data_root();
     let mut app = common::start_app_desktop(entries).0;
     common::wait_ready(&mut app);
-    common::navigate(&mut app, "策略与节点");
-    app.wait_for("id:proxies-mode-direct").unwrap();
-
+    common::navigate(&mut app, "关于");
+    app.wait_for("id:about-copy-repo").unwrap();
     let sidebar_before = by_id(&app.screen().layout_nodes(), "app-sidebar").bounds;
-    app.press("id:proxies-mode-direct >> text:直连模式")
-        .unwrap();
-    app.wait_for("运行模式已切换为 直连模式。").unwrap();
-
+    app.press("id:about-copy-repo").unwrap();
+    app.wait_for("id:toast-overlay").unwrap();
     let nodes = app.screen().layout_nodes();
     let sidebar_after = by_id(&nodes, "app-sidebar").bounds;
     let overlay = by_id(&nodes, "toast-overlay").bounds;
@@ -116,7 +113,7 @@ fn toast_floats_bottom_right_without_shifting_workspace_layout() {
     );
     app.wait_for_gone("id:toast-overlay", std::time::Duration::from_secs(7))
         .unwrap();
-    app.press("id:proxies-mode-rule >> text:规则模式").unwrap();
+    app.press("id:about-copy-repo").unwrap();
     app.wait_for("id:toast-overlay").unwrap();
 }
 

@@ -122,16 +122,14 @@ impl ProfilesPageState {
             return;
         };
         match service.load() {
-            Ok(profiles) => self.list.set(profiles),
+            Ok(profiles) => {
+                self.list_error.set(None);
+                self.list.set(profiles)
+            }
             Err(error) => self
                 .list_error
                 .set(Some(format!("加载覆写模板失败:{error}"))),
         }
-    }
-
-    fn post_notice(&self, text: String) {
-        self.list_error.set(None);
-        crate::ui::feedback::show_toast(text);
     }
 
     fn post_error(&self, text: String) {
@@ -191,7 +189,6 @@ pub(super) fn save_edit(state: &ProfilesPageState) {
         Ok(_) => {
             state.edit.close();
             state.reload();
-            state.post_notice("覆写模板已校验并保存".to_owned());
         }
         Err(error) => state
             .edit

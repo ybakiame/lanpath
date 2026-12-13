@@ -77,11 +77,8 @@ subscription.action.activate: Set active
 subscription.action.delete: Delete
 subscription.delete_title: Delete subscription "%{name}"?
 subscription.delete_description: Removes the subscription entry and its local node cache from this data root.
-subscription.delete_done: Subscription and local cache deleted
 subscription.delete_failed: "Failed to delete subscription: %{error}"
-subscription.enabled_updated: Subscription availability updated
 subscription.enable_failed: "Failed to toggle availability: %{error}"
-subscription.activate_done: Set as the active subscription
 subscription.activate_failed: "Failed to set active subscription: %{error}"
 subscription.enabled_a11y: Enable subscription %{name}
 subscription.name_placeholder: Subscription name
@@ -100,7 +97,6 @@ subscription.discard_cancel: Keep editing
 subscription.bind_none: No override
 subscription.save_failed: "Failed to save changes: %{error}"
 subscription.url_changed_notice: Saved; the URL changed, refresh to fetch new content
-subscription.saved_notice: Changes saved
 subscription.source_title: "Subscription source (read-only): %{name}"
 subscription.share_links: Share links
 subscription.source_format: "Format: %{format}"
@@ -133,8 +129,6 @@ runtime.error.incomplete: Task did not complete
 runtime.start_result: "Core started · %{nodes} nodes"
 runtime.start_warnings: " · %{count} warnings"
 runtime.start_result_missing: · %{count} missing rule sets
-runtime.stop.forced: "Core stopped"
-runtime.stop.already: "Core already stopped"
 
 core.proxy.toggle_a11y: Take over system proxy
 common.switch: Switch
@@ -169,12 +163,9 @@ runtime.error.proxy_unsupported: "System proxy is available only on Windows"
 runtime.proxy.unowned: not taken over
 runtime.proxy.owned: Active
 runtime.proxy.recovery_required: "Control lost"
-runtime.proxy.restored: "System proxy reacquired"
 
 core.proxy.change_busy: "Wait for the core to finish starting or stopping."
 core.proxy.save_failed: "Failed to save the system proxy preference: %{error}"
-core.proxy.saved_next_start: "System proxy enabled for the next core start"
-core.proxy.saved_off: "System proxy disabled"
 core.proxy.restart_unavailable: "Core busy. System proxy unchanged. Try again shortly."
 
 appearance.title: Appearance
@@ -287,7 +278,6 @@ nav.diagnostics: "Diagnostics"
 rules.title: "Rules"
 rules.conflicts: "%{count} duplicate or shadowed rules. Review the order in Diagnostics."
 rules.subtitle: "Custom rules take priority over the Route section. Restart the core to apply changes."
-rules.saved: "Rules saved. Start or restart the core to apply them."
 rules.list: "Custom rules"
 rules.search: "Filter rules"
 rules.quick: "Quick add"
@@ -465,7 +455,6 @@ appearance.custom.channel.c: Chroma C
 appearance.custom.channel.h: Hue H
 appearance.custom.load_preset: "Start from preset:"
 appearance.custom.apply: Apply Custom Palette
-appearance.custom.applied: Custom OKLCH palette applied and saved.
 appearance.custom.reset: Reset to Lanpath
 gallery.tokens.title: Semantic Tokens
 gallery.action.open_sheet: Open Sheet panel
@@ -526,11 +515,9 @@ overwrite.more_actions: "More actions"
 overwrite.view_docs: "View sing-box config docs"
 overwrite.reset_slice: "Reset to default"
 overwrite.saved: "Saved %{file}. Start or restart the core to apply."
-overwrite.formatted: "Formatted current JSON draft (not yet saved to disk)."
 overwrite.reset_title: "Reset %{file} to defaults?"
 overwrite.reset_hint: "This overwrites the current slice back to Lanpath defaults and discards custom fields."
 overwrite.reset_confirm: "Reset"
-overwrite.reset_done: "Reset %{file} back to defaults."
 overwrite.editor_hint: "Edit this sing-box JSON fragment directly; only this slice's top-level key is allowed."
 overwrite.validation_ok: "Valid JSON structure"
 overwrite.form_invalid_json: "Current draft has invalid JSON syntax and cannot render the visual form. Switch to JSON Source to fix it."
@@ -569,7 +556,6 @@ overwrite.dns.region_domestic: "China Direct"
 overwrite.dns.region_international: "International"
 overwrite.dns.quick_add: "Quick Add"
 overwrite.dns.replace_tag: "Replace %{tag}"
-overwrite.dns.preset_replaced: "Applied preset into %{tag}"
 overwrite.dns.apply_to_edit: "Apply to Edit"
 overwrite.dns.rules_title: "DNS Split Rules"
 overwrite.dns.rules_hint: "First match wins; unmatched queries use the default upstream."
@@ -656,9 +642,7 @@ proxies.use_node: "Select"
 proxies.selected: "Selected"
 proxies.group_ref: "Group"
 proxies.auto_group_hint: "URLTest group selects the fastest node automatically. Click Test Group to refresh latency."
-proxies.switched: "Switched %{group} to %{member} (saved for next startup)."
 proxies.group_tested: "Tested %{group}: %{ok} / %{total} reachable."
-proxies.mode_updated: "Rule mode switched to %{mode}."
 overwrite.experimental.clash_api_hint: "Configure the Clash API in General. Omit clash_api from the experimental section."
 overwrite.experimental.cache_enabled: "Enable persistent cache file (cache_file)"
 overwrite.experimental.cache_path: "Cache file path"
@@ -687,8 +671,6 @@ rulesets.group.desc_placeholder: "Describe what this group is for"
 rulesets.group.members_label: "Member Rule Sets (%{count} selected)"
 rulesets.group.no_items: "No managed rule sets yet. Add some from Managed or Market first."
 rulesets.group.save: "Save Group"
-rulesets.group.saved: "Rule set group saved."
-rulesets.group.deleted: "Rule set group deleted."
 rulesets.group.empty: "No rule set groups yet. Create a group to reference multiple rule sets together using @group in Rules and Config Slices."
 rulesets.group.member_count: "%{count} members"
 rules.ruleset: "Rule Set"
@@ -706,9 +688,6 @@ rulesets.search_placeholder: "Search by tag or name…"
 rulesets.unused: "Unused"
 rulesets.empty: "No managed rule sets yet. Import from Market or create a custom rule set."
 rulesets.empty_filtered: "No rule sets match the current filter."
-rulesets.saved: "Rule set saved."
-rulesets.deleted: "Rule set and local cache deleted."
-rulesets.market_added: "Added %{tag} from Market, downloading local cache…"
 rulesets.update_done: "Updated rule set %{tag}."
 rulesets.update_up_to_date: "Rule set %{tag} is already up to date."
 rulesets.update_failed: "Failed to update rule set %{tag}."
@@ -793,9 +772,6 @@ connections.empty_stopped_title: Core is stopped
 connections.empty_stopped_hint: Start the core with Clash API enabled to monitor live connections and matched rules.
 connections.empty_title: No matching connections
 connections.empty_hint: No connections match the current filter. Adjust the query or switch to Closed for history.
-connections.closed_one: Connection closed.
-connections.closed_all: All active connections closed.
-connections.cleared: Cleared local traffic statistics and connection history.
 connections.rule_added: "Rule added: %{rule}"
 connections.rule_exists: "Rule already exists: %{rule}"
 

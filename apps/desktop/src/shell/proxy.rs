@@ -185,11 +185,6 @@ fn apply_proxy_enabled(state: AppState, error: Signal<Option<String>>, enabled: 
     app_state::refresh_proxy_preference(&state);
     error.set(None);
     if !state.status.get().running {
-        crate::ui::feedback::show_toast(if enabled {
-            t!("core.proxy.saved_next_start")
-        } else {
-            t!("core.proxy.saved_off")
-        });
         return;
     }
     if !app_state::spawn_restart(&state) {

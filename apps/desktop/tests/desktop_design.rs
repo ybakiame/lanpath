@@ -53,8 +53,11 @@ fn invalid_rule_draft_is_protected_and_successful_save_clears_the_guard() {
     app.wait_for("id:navigation-leave-dialog").unwrap();
     app.press("继续编辑").unwrap();
     app.press("id:rules-save").unwrap();
-    app.wait_for("规则已保存，下次启动或重启核心时应用。")
-        .unwrap();
+    assert!(
+        !app.screen()
+            .matches("规则已保存，下次启动或重启核心时应用。")
+            .unwrap()
+    );
     common::navigate(&mut app, "日志");
     app.wait_for("内存日志").unwrap();
     assert!(!app.screen().matches("id:navigation-leave-dialog").unwrap());
