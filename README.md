@@ -49,6 +49,10 @@ cargo build --locked --manifest-path apps/desktop/Cargo.toml
 
 在「策略」页点节点名称切换节点，点延迟区域单独测速。「…」中可选择最快节点或刷新列表。点连接卡片可查看详情、添加分流规则或断开当前连接。应用分流支持按名称和包名搜索，点应用选择分流方式，选择「默认」可清除单独设置。
 
+在「更多 → 设置」顶部打开「网络与请求设置」，可调整 IPv6、FakeIP 和订阅请求代理。诊断页优先显示异常与未连接项，点「查看正常项」可展开其余结果。日志页支持在核心日志、应用日志和配置预览之间切换。
+
+在「更多 → 备份」选择恢复或导出。生成密码后，点「复制密码」并妥善保存。恢复前可先解密预览，修改密码后需重新解密。
+
 Android 应用位于 `apps/mobile`，可复用的原生库与 Go/libbox 绑定位于 [mobile/](mobile/README.md)。GitHub Actions 的 Mobile Build 提供调试 APK 和库制品，Desktop Build 单独提供 Windows 可执行文件。
 
 ```bash
