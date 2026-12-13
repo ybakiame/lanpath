@@ -76,7 +76,7 @@ impl ColorSlot {
     fn get(self, p: CustomPalette) -> Hsla {
         match self {
             ColorSlot::Primary => to_nsh(p.primary),
-            ColorSlot::Accent => to_nsh(p.accent),
+            ColorSlot::Accent => to_nsh(p.accent.unwrap_or(p.primary)),
             ColorSlot::Background => to_nsh(p.background),
             ColorSlot::Foreground => to_nsh(p.foreground),
         }
@@ -85,7 +85,7 @@ impl ColorSlot {
     fn set(self, mut p: CustomPalette, color: Hsla) -> CustomPalette {
         match self {
             ColorSlot::Primary => p.primary = from_nsh(color),
-            ColorSlot::Accent => p.accent = from_nsh(color),
+            ColorSlot::Accent => p.accent = Some(from_nsh(color)),
             ColorSlot::Background => p.background = from_nsh(color),
             ColorSlot::Foreground => p.foreground = from_nsh(color),
         }
@@ -140,7 +140,7 @@ fn custom_editor() -> AnyElement {
         .iter()
         .flat_map(|id| {
             let s = preset_seed(*id);
-            [to_nsh(s.primary), to_nsh(s.accent)]
+            [to_nsh(s.primary), to_nsh(s.accent.unwrap_or(s.primary))]
         })
         .collect();
 
@@ -172,7 +172,7 @@ fn custom_editor() -> AnyElement {
                                 .test_id("custom-theme-reset")
                                 .label(|| t!("appearance.custom.reset"))
                                 .on_press(move || {
-                                    let base = preset_seed(ThemeId::Lanpath);
+                                    let base = CustomPalette::default();
                                     preview(None);
                                     draft.set(base);
                                     ui_prefs.preview_custom_palette(base);
@@ -223,6 +223,19 @@ fn custom_editor() -> AnyElement {
                         .iter()
                         .map(|&slot| color_slot_popover(slot, draft, preview, &preset_swatches)),
                 ),
+        )
+        .child(
+            button(ButtonVariant::Outline)
+                .size(ButtonSize::Sm)
+                .test_id("custom-support-auto")
+                .label(|| t!("appearance.custom.auto_support"))
+                .disabled(move || draft.get().accent.is_none())
+                .on_press(move || {
+                    let mut next = draft.get_untracked();
+                    next.accent = None;
+                    draft.set(next);
+                    preview(Some(next));
+                }),
         )
         .child(preset_import_row(draft, preview))
         .child(when(

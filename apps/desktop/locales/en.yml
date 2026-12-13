@@ -826,3 +826,4 @@ rules.builtins.direct: Direct
 rules.builtins.proxy: Proxy
 rules.builtins.block: Block
 rules.builtins.count: "%{name} · %{count} conditions"
+appearance.custom.auto_support: Use primary for supporting color

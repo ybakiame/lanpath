@@ -1,7 +1,7 @@
 mod picker;
 use crate::{
     app_state::MobileState,
-    theme::{seeded_tokens, theme_tokens},
+    theme::seeded_tokens,
     ui::{primary_button, secondary_button, text_field},
 };
 use nsh_base::{button, theme};
@@ -9,67 +9,20 @@ use nsh_core::prelude::*;
 use nsh_ui_palette::{CustomPalette, Style as Look, ThemeId, oklch::parse_hex};
 
 fn miniature(style: Look) -> AnyElement {
-    let tokens = theme_tokens(style, None);
-    let ink = |key| {
-        let pair = tokens.color(key).unwrap_or(AdaptiveColor::TRANSPARENT);
-        if style == Look::Midnight {
-            pair.dark
-        } else {
-            pair.light
-        }
-    };
-    let primary = ink("primary");
-    let muted = ink("muted-foreground");
-    view()
-        .w_full()
-        .h(px(58.))
-        .rounded(px(style.radii()[1]))
-        .overflow_hidden()
-        .flex_row()
-        .bg(ink("background"))
-        .child(
-            view()
-                .w(px(19.))
-                .h_full()
-                .p(px(4.))
-                .flex_col()
-                .gap(px(5.))
-                .bg(ink("sidebar"))
-                .child(view().size(px(7.)).rounded(px(2.)).bg(primary))
-                .children((0..4).map(move |n| {
-                    view().h(px(3.)).rounded_full().bg(if n == 0 {
-                        primary
-                    } else {
-                        muted.opacity(0.3)
-                    })
-                })),
+    dynamic(move || {
+        shared_ui::appearance::miniature(
+            nsh_ui_palette::VisualStyle::Styled(style),
+            [
+                theme().background,
+                theme().sidebar,
+                theme().primary,
+                theme().muted_foreground,
+            ],
         )
-        .child(
-            view()
-                .flex_1()
-                .p(px(6.))
-                .flex_col()
-                .gap(px(4.))
-                .justify_center()
-                .child(view().h(px(5.)).rounded_full().bg(primary.opacity(0.65)))
-                .child(
-                    view()
-                        .w(px(16.))
-                        .h(px(3.))
-                        .rounded_full()
-                        .bg(muted.opacity(0.4)),
-                )
-                .child(
-                    view()
-                        .h(px(13.))
-                        .rounded(px(style.radii()[1]))
-                        .bg(primary.opacity(0.16)),
-                ),
-        )
-        .into_element()
+    })
+    .into_element()
 }
 
-// Account for page insets and card padding before sizing text-bearing controls.
 fn available_width() -> f32 {
     (window().width.0 - 56.0) / font_scale().max(1.0)
 }
@@ -217,41 +170,12 @@ pub(super) fn choices(app: MobileState) -> AnyElement {
                             .items_center()
                             .gap_1()
                             .min_h(px(52.))
-                            .child(
-                                view()
-                                    .size(px(34.))
-                                    .rounded_full()
-                                    .p(px(2.))
-                                    .border(px(2.))
-                                    .border_color(move || {
-                                        if active() {
-                                            theme().primary
-                                        } else {
-                                            theme().card
-                                        }
-                                    })
-                                    .child(
-                                        view()
-                                            .flex_1()
-                                            .w_full()
-                                            .rounded_full()
-                                            .bg(move || swatch.get()[0])
-                                            .items_center()
-                                            .justify_center()
-                                            .child(
-                                                text(move || {
-                                                    if active() {
-                                                        "✓"
-                                                    } else if choice == Some(ThemeId::Custom) {
-                                                        "+"
-                                                    } else {
-                                                        ""
-                                                    }
-                                                })
-                                                .text_color(move || swatch.get()[1]),
-                                            ),
-                                    ),
-                            )
+                            .child(shared_ui::appearance::swatch(
+                                34.,
+                                active,
+                                choice == Some(ThemeId::Custom),
+                                move || swatch.get(),
+                            ))
                             .child(
                                 text(move || t!(key))
                                     .text_size(px(12.))
@@ -273,7 +197,11 @@ fn draft(fields: [Signal<String>; 4]) -> Option<CustomPalette> {
     let [primary, accent, background, foreground] = fields.map(field_color);
     Some(CustomPalette {
         primary: primary?,
-        accent: accent?,
+        accent: if fields[1].get().is_empty() {
+            None
+        } else {
+            Some(accent?)
+        },
         background: background?,
         foreground: foreground?,
     })
@@ -284,11 +212,14 @@ fn editor(app: MobileState, editing: Signal<bool>) -> AnyElement {
     let initial = CustomPalette::deserialize(&app.prefs.get_untracked().custom_theme);
     let fields = [
         initial.primary,
-        initial.accent,
+        initial.accent.unwrap_or(initial.primary),
         initial.background,
         initial.foreground,
     ]
     .map(|c| signal(nsh_ui_palette::oklch::color_to_hex(c)));
+    if initial.accent.is_none() {
+        fields[1].set(String::new());
+    }
     let preview = computed(move || {
         let tokens = seeded_tokens(
             app.prefs.get().style,
@@ -361,6 +292,7 @@ fn editor(app: MobileState, editing: Signal<bool>) -> AnyElement {
             .into_iter()
             .zip(fields)
             .map(|((id, trigger, key), field)| {
+                let auto = move || id == "mobile-custom-accent" && field.get().is_empty();
                 let open = move || active_slot.get() == Some(trigger);
                 view()
                     .w_full()
@@ -392,7 +324,7 @@ fn editor(app: MobileState, editing: Signal<bool>) -> AnyElement {
                                             .border(px(1.))
                                             .border_color(move || theme().input)
                                             .bg(move || {
-                                                field_color(field)
+                                                field_color(if auto() { fields[0] } else { field })
                                                     .map(|c| {
                                                         let color = crate::theme::to_nsh(c);
                                                         AdaptiveColor {
@@ -405,7 +337,7 @@ fn editor(app: MobileState, editing: Signal<bool>) -> AnyElement {
                                             .items_center()
                                             .justify_center()
                                             .child(when(
-                                                move || field_color(field).is_none(),
+                                                move || !auto() && field_color(field).is_none(),
                                                 || {
                                                     text("!")
                                                         .text_color(move || theme().destructive)
@@ -425,13 +357,25 @@ fn editor(app: MobileState, editing: Signal<bool>) -> AnyElement {
                             .child(view().w_full().child(text_field(
                                 id,
                                 field,
-                                || "#RRGGBB".to_owned(),
+                                move || {
+                                    if id == "mobile-custom-accent" {
+                                        t!("more.appearance.auto_support").to_string()
+                                    } else {
+                                        "#RRGGBB".to_owned()
+                                    }
+                                },
                                 false,
                             ))),
                     )
                     .child(when(open, move || picker::editor(field)))
             }),
         )
+        .child(secondary_button(
+            "mobile-support-auto",
+            || t!("more.appearance.auto_support"),
+            move || fields[1].get().is_empty(),
+            move || fields[1].set(String::new()),
+        ))
         .child(when(
             move || draft(fields).is_none(),
             || text(|| t!("more.appearance.invalid_hex")).text_color(move || theme().destructive),

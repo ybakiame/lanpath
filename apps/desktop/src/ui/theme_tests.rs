@@ -257,14 +257,14 @@ fn custom_oklch_derivation_enforces_wcag_even_on_extreme_inputs() {
         // 极端亮荧光黄 + 极浅文字 + 暗底输入
         CustomPalette {
             primary: nsh_ui_palette::oklch::rgb_hex(0xfef08a),
-            accent: nsh_ui_palette::oklch::rgb_hex(0xfffbeb),
+            accent: Some(nsh_ui_palette::oklch::rgb_hex(0xfffbeb)),
             background: nsh_ui_palette::oklch::rgb_hex(0x111111),
             foreground: nsh_ui_palette::oklch::rgb_hex(0xfafafa),
         },
         // 极端深黑 + 高饱和洋红
         CustomPalette {
             primary: nsh_ui_palette::oklch::rgb_hex(0x050505),
-            accent: nsh_ui_palette::oklch::rgb_hex(0xff00aa),
+            accent: Some(nsh_ui_palette::oklch::rgb_hex(0xff00aa)),
             background: nsh_ui_palette::oklch::rgb_hex(0xffffff),
             foreground: nsh_ui_palette::oklch::rgb_hex(0xcccccc),
         },

@@ -343,14 +343,14 @@ fn nav_item(
         .active(|s| s.bg(move || theme().accent))
         .focus_visible(|s| s.outline(px(2.0)).outline_color(move || theme().ring))
         .on_press(move || requested.set(target))
-        .child(when(
-            move || selected() && prefs.style.get() == VisualStyle::Midnight,
-            || nav_mark().left(px(0.)).top(px(6.)).bottom(px(6.)).w(px(3.)),
-        ))
-        .child(when(
-            move || selected() && prefs.style.get() == VisualStyle::Minimal,
-            || nav_mark().left(px(40.)).bottom(px(2.)).w(px(22.)).h(px(2.)),
-        ))
+        .child(when(selected, move || {
+            dynamic(move || {
+                shared_ui::appearance::navigation_mark(
+                    nsh_ui_palette::VisualStyle::Styled(prefs.style.get()),
+                    theme().sidebar_primary,
+                )
+            })
+        }))
         .child(
             when(selected, move || {
                 icon_sized(page_icon(target), icon_tone(), 16.0)
@@ -374,13 +374,4 @@ fn nav_item(
         })
         .child(item)
         .into_element()
-}
-
-fn nav_mark() -> View {
-    view()
-        .absolute()
-        .rounded_full()
-        .bg(move || theme().sidebar_primary)
-        .pointer_events(PointerEvents::None)
-        .accessibility_elements_hidden(true)
 }

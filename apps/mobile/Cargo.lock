@@ -3023,6 +3023,7 @@ version = "0.4.0"
 dependencies = [
  "nsh-base",
  "nsh-core",
+ "nsh-ui-palette",
  "nsh-ui-theme",
 ]
 

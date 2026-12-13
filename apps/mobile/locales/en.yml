@@ -501,6 +501,7 @@ more:
     style_label: "Visual style"
     custom: "Custom"
     primary: "Primary"
+    auto_support: "Use primary for supporting color"
     accent: "Accent"
     background: "Background"
     foreground: "Text"

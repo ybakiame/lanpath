@@ -826,3 +826,4 @@ rules.builtins.direct: Direct
 rules.builtins.proxy: Proxy
 rules.builtins.block: Block
 rules.builtins.count: "%{name} · %{count} 条条件"
+appearance.custom.auto_support: 辅助色跟随主色
