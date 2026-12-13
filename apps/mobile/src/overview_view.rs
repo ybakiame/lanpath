@@ -26,12 +26,15 @@ pub fn overview_page(state: MobileState, offset: Signal<Point<Points>>) -> AnyEl
                 .child(header_bar(state))
                 .child(vpn_hero_card(state))
                 .child(error_detail_card(state))
-                .child(subscription_summary_card(state))
-                .child(notification_card(state))
+                .child(when(
+                    move || state.active_subscription().is_some(),
+                    move || subscription_summary_card(state),
+                ))
                 .child(when(
                     move || state.active_subscription().is_none(),
                     move || quick_start_card(state),
                 ))
+                .child(notification_card(state))
                 .child(overview_analytics::analytics_section(state)),
         )
         .into_element()
@@ -83,7 +86,7 @@ fn subscription_summary_card(state: MobileState) -> impl IntoElement {
                 .items_center()
                 .justify_between()
                 .gap_2()
-                .min_h(px(36.0))
+                .min_h(px(48.0))
                 .rounded(px(10.0))
                 .transition_colors()
                 .duration(move || duration(INSTANT_MS))
@@ -119,50 +122,60 @@ fn subscription_summary_card(state: MobileState) -> impl IntoElement {
                     move || theme().muted_foreground,
                 )),
         )
-        .child(
-            view()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    text(move || match state.active_subscription() {
-                        Some(sub) => {
-                            let zh = state.prefs.get().language == AppLanguage::ZhCn;
-                            sub.userinfo
-                                .as_ref()
-                                .and_then(|u| format_subscription_userinfo(u, zh))
-                                .unwrap_or_else(|| t!("overview.active_sub.title"))
-                        }
-                        None => t!("overview.tagline"),
-                    })
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .text_size(px(12.0))
+        .child(when(
+            move || quota(state).is_some(),
+            move || {
+                text(move || quota(state).unwrap_or_default())
+                    .text_size(px(13.))
                     .text_color(move || theme().muted_foreground)
-                    .truncate(),
-                )
-                .child(when(
-                    move || state.phase.get() == VpnUiPhase::Connected,
-                    move || {
-                        compact_action(
-                            "mobile-overview-switch-node",
-                            Tone::Neutral,
-                            move || {
-                                state
-                                    .live_proxy_summary
-                                    .get()
-                                    .unwrap_or_else(|| t!("overview.switch_node"))
-                            },
-                            || false,
-                            move || {
-                                state.tab.set(MobileTab::Proxies);
-                                haptic(Haptic::Selection);
-                            },
-                        )
-                    },
-                )),
-        )
+            },
+        ))
+        .child(when(
+            move || state.phase.get() == VpnUiPhase::Connected,
+            move || {
+                button()
+                    .test_id("mobile-overview-switch-node")
+                    .w_full()
+                    .min_h(px(48.))
+                    .flex_row()
+                    .gap_2()
+                    .items_center()
+                    .active(|s| s.bg(move || theme().accent))
+                    .on_press(move || {
+                        state.tab.set(MobileTab::Proxies);
+                        haptic(Haptic::Selection);
+                    })
+                    .child(vector_icon(crate::ui_motion::ICON_SIGNAL, 17., move || {
+                        theme().primary
+                    }))
+                    .child(
+                        text(move || {
+                            state
+                                .live_proxy_summary
+                                .get()
+                                .unwrap_or_else(|| t!("overview.current_outbound"))
+                        })
+                        .flex_1()
+                        .min_w(px(0.))
+                        .truncate()
+                        .text_size(px(14.))
+                        .text_color(move || theme().foreground),
+                    )
+                    .child(
+                        text(|| t!("overview.switch_node"))
+                            .text_size(px(13.))
+                            .text_color(move || theme().primary),
+                    )
+            },
+        ))
+}
+
+fn quota(state: MobileState) -> Option<String> {
+    let sub = state.active_subscription()?;
+    format_subscription_userinfo(
+        sub.userinfo.as_ref()?,
+        state.prefs.get().language == AppLanguage::ZhCn,
+    )
 }
 
 fn quick_start_card(state: MobileState) -> impl IntoElement {
@@ -173,11 +186,6 @@ fn quick_start_card(state: MobileState) -> impl IntoElement {
                 .text_size(px(15.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(move || theme().foreground),
-        )
-        .child(
-            text(|| t!("overview.quick_start.hint"))
-                .text_size(px(13.0))
-                .text_color(move || theme().muted_foreground),
         )
         .child(
             view()

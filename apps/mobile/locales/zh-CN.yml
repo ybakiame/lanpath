@@ -32,7 +32,6 @@ overview:
     connecting: "正在准备配置并拉起本地 VPN…"
     waiting_permission: "请在系统弹窗中点击确定以允许 VPN 连接"
     unauthorized: "已取消 VPN 授权，点击下方按钮可随时重新授权"
-    disconnected: "点击下方按钮一键连接"
     error: "VPN 服务未能保持运行，请查看下方详情或运行诊断"
   uptime: "已运行 %{duration}"
   live_summary: "活跃连接 %{count} · ↑ %{up} · ↓ %{down}"
@@ -55,8 +54,7 @@ overview:
     daily_title: "近 7 日流量"
     daily_total: "合计 %{size}"
   quick_start:
-    title: "2 步快速上手"
-    hint: "添加你的订阅链接，或直接导入桌面端导出的 .zip.age 加密备份，即可一键启动 VPN。"
+    title: "添加订阅或恢复备份"
     add_sub: "添加订阅链接"
     import_backup: "导入桌面备份"
   action:

@@ -32,7 +32,6 @@ overview:
     connecting: "Preparing configuration and starting local VPN…"
     waiting_permission: "Tap OK on the system dialog to authorize VPN"
     unauthorized: "VPN authorization was cancelled. Tap below to retry anytime."
-    disconnected: "Tap below to connect with one tap"
     error: "VPN service could not stay active. Inspect details or run diagnostics."
   uptime: "Uptime %{duration}"
   live_summary: "%{count} active · ↑ %{up} · ↓ %{down}"
@@ -55,8 +54,7 @@ overview:
     daily_title: "Last 7 Days"
     daily_total: "Total %{size}"
   quick_start:
-    title: "Get Started in 2 Steps"
-    hint: "Add your subscription URL or restore a desktop .zip.age encrypted backup to connect."
+    title: "Add a subscription or restore a backup"
     add_sub: "Add Subscription"
     import_backup: "Import Backup"
   action:
