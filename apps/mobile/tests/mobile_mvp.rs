@@ -518,6 +518,15 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
 
     app.press("id:mobile-more-tab-appearance").unwrap();
     assert!(!app.screen().matches("id:mobile-about-card").unwrap());
+    app.press("id:mobile-settings-network").unwrap();
+    app.wait_for("id:mobile-switch-ipv6").unwrap();
+    app.type_text("id:mobile-github-proxy-input", "bad")
+        .unwrap();
+    app.wait_for("id:mobile-prefix-error").unwrap();
+    app.clear("id:mobile-github-proxy-input").unwrap();
+    app.wait_for_gone("id:mobile-prefix-error", Duration::from_secs(5))
+        .unwrap();
+    app.press("id:mobile-settings-network-modal-close").unwrap();
     app.press("id:mobile-theme-ocean").unwrap();
     assert!(!app.screen().matches("id:mobile-toast-overlay").unwrap());
     app.wait_for_gone("id:mobile-toast-overlay", Duration::from_secs(6))

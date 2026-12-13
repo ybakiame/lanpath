@@ -486,6 +486,7 @@ more:
     toast:
       exported: "日志已导出至 %{path}"
   settings:
+    network: "网络与请求设置"
     request_title: "网络请求设置"
     proxy_mode_label: "订阅与远程资源请求代理"
     proxy_system: "系统代理"
@@ -493,8 +494,7 @@ more:
     proxy_core: "核心代理"
     github_proxy_label: "GitHub 代理前缀（可选）"
     github_proxy_placeholder: "如 https://gh-proxy.com/（留空为直连）"
-    toast:
-      invalid_prefix: "代理前缀需以 http:// 或 https:// 开头，或留空"
+    invalid_prefix: "代理前缀需以 http:// 或 https:// 开头，或留空"
   appearance:
     title: "外观与语言"
     style_label: "视觉风格"

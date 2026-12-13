@@ -486,6 +486,7 @@ more:
     toast:
       exported: "Logs exported to %{path}"
   settings:
+    network: "Network & Requests"
     request_title: "Request Settings"
     proxy_mode_label: "Proxy for Subscriptions & Remote Resources"
     proxy_system: "System"
@@ -493,8 +494,7 @@ more:
     proxy_core: "Core"
     github_proxy_label: "GitHub Proxy Prefix (optional)"
     github_proxy_placeholder: "e.g. https://gh-proxy.com/ (blank for direct)"
-    toast:
-      invalid_prefix: "Prefix must start with http:// or https://, or be blank"
+    invalid_prefix: "Prefix must start with http:// or https://, or be blank"
   appearance:
     title: "Appearance & Language"
     style_label: "Visual style"

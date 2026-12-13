@@ -6,17 +6,38 @@ use nsh_core::prelude::*;
 
 use crate::app_state::MobileState;
 use crate::theme::{AppLanguage, AppearanceMode};
-use crate::ui::{card, mobile_switch, primary_button, segment_chip, show_toast, text_field};
+use crate::ui::{card, mobile_switch, primary_button, segment_chip, text_field};
 
 pub fn settings_section(app: MobileState) -> impl IntoElement {
+    let network_open = signal(false);
     let gh_prefix_input = signal(app.github_proxy_prefix.get());
 
     view()
         .flex_col()
-        .gap_4()
+        .gap_3()
+        .child(crate::ui::secondary_button(
+            "mobile-settings-network",
+            || t!("more.settings.network"),
+            || false,
+            move || network_open.set(true),
+        ))
         .child(appearance_card(app))
-        .child(network_prefs_card(app))
-        .child(request_settings_card(app, gh_prefix_input))
+        .child(when(
+            move || network_open.get(),
+            move || {
+                crate::ui_overlays::mobile_modal(
+                    "mobile-settings-network-modal",
+                    || t!("more.settings.network"),
+                    move || network_open.set(false),
+                    view()
+                        .flex_col()
+                        .gap_3()
+                        .child(network_prefs_card(app))
+                        .child(request_settings_card(app, gh_prefix_input)),
+                    None,
+                )
+            },
+        ))
 }
 
 fn appearance_card(app: MobileState) -> impl IntoElement {
@@ -123,6 +144,12 @@ fn network_prefs_card(app: MobileState) -> impl IntoElement {
 }
 
 fn request_settings_card(app: MobileState, gh_prefix_input: Signal<String>) -> impl IntoElement {
+    let invalid = move || {
+        gh_prefix_input.with(|v| {
+            let raw = v.trim();
+            !raw.is_empty() && !(raw.starts_with("http://") || raw.starts_with("https://"))
+        })
+    };
     card()
         .test_id("mobile-request-settings-card")
         .child(
@@ -168,19 +195,17 @@ fn request_settings_card(app: MobileState, gh_prefix_input: Signal<String>) -> i
             || t!("more.settings.github_proxy_placeholder"),
             false,
         ))
+        .child(when(invalid, || {
+            text(|| t!("more.settings.invalid_prefix"))
+                .test_id("mobile-prefix-error")
+                .text_size(px(13.))
+                .text_color(move || theme().destructive)
+        }))
         .child(primary_button(
             "mobile-github-proxy-save",
             || t!("common.save"),
-            || false,
-            move || {
-                let raw = gh_prefix_input.get().trim().to_owned();
-                if !raw.is_empty() && !(raw.starts_with("http://") || raw.starts_with("https://")) {
-                    haptic(Haptic::Notification(HapticNotification::Warning));
-                    show_toast(t!("more.settings.toast.invalid_prefix"));
-                    return;
-                }
-                app.set_github_proxy_prefix(raw);
-            },
+            move || invalid() || gh_prefix_input.get().trim() == app.github_proxy_prefix.get(),
+            move || app.set_github_proxy_prefix(gh_prefix_input.get().trim().to_owned()),
         ))
 }
 
