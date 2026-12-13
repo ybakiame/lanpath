@@ -197,14 +197,12 @@ impl MobileState {
         apply_prefs(&next);
         self.prefs.set(next);
         haptic(Haptic::Selection);
-        show_toast(t!("more.appearance.toast.saved"));
     }
 
     pub fn set_ipv6_enabled(&self, enabled: bool) {
         self.update_network_flag(
             |cfg| cfg.ipv6_enabled = enabled,
             || self.ipv6_enabled.set(enabled),
-            || t!("more.appearance.toast.network_saved"),
         );
     }
 
@@ -212,7 +210,6 @@ impl MobileState {
         self.update_network_flag(
             |cfg| cfg.dns_fakeip_enabled = enabled,
             || self.dns_fakeip_enabled.set(enabled),
-            || t!("more.appearance.toast.network_saved"),
         );
     }
 
@@ -251,9 +248,8 @@ impl MobileState {
             async move { proxies_service::set_rule_mode(&root, mode).await },
             move |res| match res {
                 Ok(normalized) => {
-                    state.live_mode.set(normalized.clone());
+                    state.live_mode.set(normalized);
                     haptic(Haptic::Selection);
-                    show_toast(t!("proxies.toast.mode_changed", mode = normalized));
                 }
                 Err(err) => {
                     haptic(Haptic::Notification(HapticNotification::Error));
@@ -267,7 +263,6 @@ impl MobileState {
         self.update_network_flag(
             |cfg| cfg.request_proxy_mode = mode,
             || self.request_proxy_mode.set(mode),
-            || t!("more.settings.toast.saved"),
         );
     }
 
@@ -276,7 +271,6 @@ impl MobileState {
         self.update_network_flag(
             move |cfg| cfg.github_proxy_prefix = prefix,
             move || self.github_proxy_prefix.set(p_sig),
-            || t!("more.settings.toast.saved"),
         );
     }
 
@@ -284,7 +278,6 @@ impl MobileState {
         &self,
         mutate: impl FnOnce(&mut lanpath_client::ClientConfig),
         apply_signal: impl FnOnce(),
-        toast_msg: impl FnOnce() -> String,
     ) {
         let root = self.data_dir();
         match load_config(&root) {
@@ -297,7 +290,6 @@ impl MobileState {
                 }
                 apply_signal();
                 haptic(Haptic::Selection);
-                show_toast(toast_msg());
             }
             Err(err) => {
                 haptic(Haptic::Notification(HapticNotification::Error));
@@ -330,7 +322,6 @@ impl MobileState {
                 match result {
                     Ok((StartVpnOutcome::Started, _)) => {
                         state.phase.set(VpnUiPhase::Connecting);
-                        show_toast(t!("overview.toast.started"));
                     }
                     Ok((StartVpnOutcome::PermissionRequested, _)) => {
                         state.phase.set(VpnUiPhase::WaitingPermission);
@@ -357,7 +348,6 @@ impl MobileState {
         match vpn_service::stop_vpn() {
             Ok(()) => {
                 self.phase.set(VpnUiPhase::Disconnected);
-                show_toast(t!("overview.toast.stopped"));
             }
             Err(err) => {
                 self.last_error.set(Some(err.to_string()));
@@ -381,7 +371,6 @@ impl MobileState {
             self.last_perm_seq.set(event.seq);
             if event.granted {
                 self.phase.set(VpnUiPhase::Connecting);
-                show_toast(t!("overview.toast.started"));
             } else {
                 self.phase.set(VpnUiPhase::Unauthorized);
                 haptic(Haptic::Notification(HapticNotification::Error));

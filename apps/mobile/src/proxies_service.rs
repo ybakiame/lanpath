@@ -108,11 +108,6 @@ pub fn select_member(app: MobileState, page: ProxiesPageState, group: String, me
                 app.live_proxy_summary
                     .set(Some(format!("{g_toast} → {m_toast}")));
                 haptic(Haptic::Selection);
-                show_toast(t!(
-                    "proxies.toast.switched",
-                    group = g_toast,
-                    node = m_toast
-                ));
             }
             Err(err) => {
                 haptic(Haptic::Notification(HapticNotification::Error));

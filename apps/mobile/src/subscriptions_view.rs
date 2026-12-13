@@ -165,7 +165,6 @@ fn paste_url_from_clipboard(page: SubsPageState) {
             page.name_input.set(host);
         }
         haptic(Haptic::Selection);
-        show_toast(t!("subscriptions.toast.pasted"));
     });
 }
 
@@ -207,8 +206,8 @@ fn delete_confirm_modal(app: MobileState, page: SubsPageState) -> AnyElement {
             || t!("common.delete"),
             || false,
             move || {
-                if let Some((id, name)) = page.confirm_delete.get() {
-                    delete_subscription(app, id, &name);
+                if let Some((id, _)) = page.confirm_delete.get() {
+                    delete_subscription(app, id);
                     page.confirm_delete.set(None);
                 }
             },
@@ -230,7 +229,7 @@ fn subscription_card(
 ) -> impl IntoElement {
     let row = row_sig.get();
     let id = row.id;
-    let name_for_activate = row.name.clone();
+
     let name_for_edit = row.name.clone();
     let url_for_edit = row.url.clone();
     let name_for_del = row.name.clone();
@@ -291,13 +290,12 @@ fn subscription_card(
                 .child(when(
                     move || !row_sig.get().is_active,
                     move || {
-                        let name = name_for_activate.clone();
                         view().flex_1().child(compact_action(
                             "mobile-sub-activate",
                             Tone::Primary,
                             || t!("subscriptions.set_active"),
                             || false,
-                            move || activate_subscription(app, id, &name),
+                            move || activate_subscription(app, id),
                         ))
                     },
                 ))
@@ -358,7 +356,6 @@ fn save_subscription(app: MobileState, page: SubsPageState) {
         }
         page.form_open.set(false);
         app.reload_subscriptions();
-        show_toast(t!("subscriptions.toast.saved", name = name));
     } else {
         let sub = match store.add(&name, &url, true, None) {
             Ok(s) => s,
@@ -376,12 +373,11 @@ fn save_subscription(app: MobileState, page: SubsPageState) {
         }
         page.form_open.set(false);
         app.reload_subscriptions();
-        show_toast(t!("subscriptions.toast.added", name = name));
         refresh_subscription(app, id);
     }
 }
 
-fn activate_subscription(app: MobileState, id: Uuid, name: &str) {
+fn activate_subscription(app: MobileState, id: Uuid) {
     let root = app.data_dir();
     match load_config(&root) {
         Ok(mut cfg) => {
@@ -391,13 +387,12 @@ fn activate_subscription(app: MobileState, id: Uuid, name: &str) {
                 return;
             }
             app.reload_subscriptions();
-            show_toast(t!("subscriptions.toast.activated", name = name));
         }
         Err(err) => show_toast(err.to_string()),
     }
 }
 
-fn delete_subscription(app: MobileState, id: Uuid, name: &str) {
+fn delete_subscription(app: MobileState, id: Uuid) {
     let root = app.data_dir();
     let store = SubscriptionStore::new(root.clone());
     if let Err(err) = store.remove(id) {
@@ -414,7 +409,6 @@ fn delete_subscription(app: MobileState, id: Uuid, name: &str) {
         let _ = save_config(&cfg);
     }
     app.reload_subscriptions();
-    show_toast(t!("subscriptions.toast.deleted", name = name));
 }
 
 fn refresh_subscription(app: MobileState, id: Uuid) {

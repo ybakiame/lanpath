@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::app_state::MobileState;
 use crate::overwrite_view::{OverwriteUiState, mutate_section};
 use crate::theme::AppLanguage;
-use crate::ui::{primary_button, secondary_button, show_toast};
+use crate::ui::{primary_button, secondary_button};
 use crate::ui_overlays::mobile_modal;
 
 pub fn region_presets_modal(
@@ -124,5 +124,4 @@ fn add_region_preset(ui: OverwriteUiState, preset: RegionGroupPreset) {
         arr.push(entry);
     });
     haptic(Haptic::Selection);
-    show_toast(t!("more.overwrite.toast.region_added", tag = preset.tag));
 }

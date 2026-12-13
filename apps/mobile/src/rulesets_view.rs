@@ -261,7 +261,6 @@ pub fn append_and_persist(
     let store = RuleSetStore::new(app.data_dir());
     let mut manifest = store.load_manifest().unwrap_or_default();
     let id = entry.id.clone();
-    let tag = entry.tag.clone();
     manifest.items.push(entry);
     if let Err(err) = validate_entries(&manifest.items) {
         haptic(Haptic::Notification(HapticNotification::Warning));
@@ -280,7 +279,6 @@ pub fn append_and_persist(
         ui.add_open.set(false);
     }
     haptic(Haptic::Selection);
-    show_toast(t!("more.rulesets.toast.added", tag = tag));
     run_update_one(app, ui, id);
 }
 
@@ -307,7 +305,6 @@ fn remove_entry(app: MobileState, ui: RuleSetsUiState, id: &str) {
     ui.items.set(manifest.items);
     ui.groups.set(manifest.groups);
     haptic(Haptic::Selection);
-    show_toast(t!("more.rulesets.toast.deleted"));
 }
 
 pub fn run_update_one(app: MobileState, ui: RuleSetsUiState, id: String) {

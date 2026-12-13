@@ -387,7 +387,6 @@ fn set_app_choice(
         Ok(next_map) => {
             ui.actions.set(next_map);
             haptic(Haptic::Selection);
-            show_toast(t!("more.app_routing.toast.saved"));
         }
         Err(err) => {
             haptic(Haptic::Notification(HapticNotification::Error));

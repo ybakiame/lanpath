@@ -135,7 +135,6 @@ fn save_custom_entry(app: MobileState, ui: RuleSetsUiState) {
         ui.draft_url.set(String::new());
         ui.add_open.set(false);
         haptic(Haptic::Notification(HapticNotification::Success));
-        show_toast(t!("more.rulesets.toast.saved", tag = tag));
         run_update_one(app, ui, edit_id);
         return;
     }

@@ -321,7 +321,6 @@ fn save_group(app: MobileState, ui: RuleSetsUiState, ed: GroupEditorState) {
             ed.open.set(false);
             ed.editing_id.set(None);
             haptic(Haptic::Notification(HapticNotification::Success));
-            show_toast(t!("more.rulesets.toast.group_saved"));
         }
         Err(err) => {
             haptic(Haptic::Notification(HapticNotification::Warning));
@@ -338,7 +337,6 @@ fn delete_group(app: MobileState, ui: RuleSetsUiState, id: &str) {
         Ok(()) => {
             ui.groups.set(manifest.groups);
             haptic(Haptic::Selection);
-            show_toast(t!("more.rulesets.toast.group_deleted"));
         }
         Err(err) => {
             haptic(Haptic::Notification(HapticNotification::Error));

@@ -292,7 +292,6 @@ pub fn close_all(app: MobileState, ui: ConnectionsUiState) {
             Ok(()) => {
                 ui.active.set(Vec::new());
                 haptic(Haptic::Notification(HapticNotification::Success));
-                show_toast(t!("more.connections.toast.closed_all"));
                 refresh_snapshot(app, ui);
             }
             Err(err) => {
@@ -313,7 +312,6 @@ pub fn clear_history(app: MobileState, ui: ConnectionsUiState) {
                 ui.closed.set(Vec::new());
                 app.refresh_traffic_db();
                 haptic(Haptic::Notification(HapticNotification::Success));
-                show_toast(t!("more.connections.toast.cleared"));
             }
             Err(err) => {
                 haptic(Haptic::Notification(HapticNotification::Error));

@@ -76,10 +76,8 @@ overview:
     title: "Last VPN Error"
     view_logs: "View Logs"
   toast:
-    started: "VPN service started"
     permission_requested: "Approve the system VPN dialog to connect"
     permission_denied: "VPN permission was denied; configuration kept"
-    stopped: "VPN service stopped"
     no_subscription: "Add and select a subscription first"
 
 proxies:
@@ -100,8 +98,6 @@ proxies:
   empty_groups: "No selectable proxy groups in current configuration."
   timeout: "Timeout"
   toast:
-    switched: "Switched %{group} → %{node}"
-    mode_changed: "Mode set to %{mode}"
     group_tested: "Tested %{group} (%{count} nodes)"
     no_delay_data: "Tap Test Group first to measure node latency"
 
@@ -123,13 +119,8 @@ subscriptions:
   delete_title: "Delete Subscription"
   delete_confirm: "Delete \"%{name}\"? Its local cache will also be removed."
   toast:
-    added: "Added \"%{name}\", refreshing…"
-    saved: "Saved \"%{name}\""
     refreshed: "Refreshed: %{count} nodes"
-    activated: "Active subscription: %{name}"
-    deleted: "Deleted \"%{name}\""
     invalid_input: "Enter a valid http(s) subscription URL"
-    pasted: "Pasted URL from clipboard"
     clipboard_empty: "No text found in clipboard"
 
 more:
@@ -180,7 +171,6 @@ more:
     perm_grant: "Grant App List Permission"
     empty: "No matching installed apps."
     toast:
-      saved: "Per-app rule saved; applies on next VPN start"
       invalid_pkg: "Enter a valid Android package name (e.g. com.example.app)"
   rules:
     move_up: "Move up"
@@ -251,14 +241,9 @@ more:
     picker_already_configured: "\"%{target}\" is already configured"
     toast:
       invalid_url: "Enter a valid http(s) rule-set URL"
-      added: "Added %{tag}, downloading…"
-      saved: "Saved rule set %{tag}"
-      deleted: "Rule set deleted"
       updated_one: "Updated %{tag}"
       up_to_date: "%{tag} is already up to date"
       updated_all: "Updated %{updated} · Skipped %{skipped} · Failed %{failed}"
-      group_saved: "Rule-set group saved"
-      group_deleted: "Rule-set group deleted"
   overwrite:
     title: "sing-box Overwrite Slices"
     hub_title: "Configuration"
@@ -391,13 +376,9 @@ more:
     reset_confirm_body: "Restores %{file} to the built-in default baseline and discards customizations. Applies on next VPN start."
     save: "Save Slice"
     toast:
-      formatted: "JSON formatted"
       saved: "Saved %{file}"
-      reset: "Reset %{file} to default"
       applied: "Draft updated. Tap Save Slice to save."
-      dns_preset_applied: "Applied DNS preset to %{tag}"
       outbound_empty: "Select at least one member or enable $nodes"
-      region_added: "Added region group %{tag} to proxy"
   diagnostics:
     domain: "Domain routing"
     check_domain: "Check local rules"
@@ -466,9 +447,7 @@ more:
     disconnected_title: "VPN is Stopped"
     disconnected_hint: "Start VPN to inspect active connections, or switch to Closed to review history."
     toast:
-      closed_all: "Closed all active connections"
       closed_filtered: "Closed %{count} filtered connections"
-      cleared: "Cleared connection history and traffic stats"
       rule_added: "Rule added: %{target}"
       rule_exists: "Rule already exists: %{target}"
   backup:
@@ -489,7 +468,6 @@ more:
     copy_password: "Copy Password"
     export_btn: "Export to Downloads"
     toast:
-      picked: "Loaded backup: %{name}"
       restored: "Backup restored and configuration reloaded"
       exported: "Backup exported to %{path}"
       password_generated: "Strong password generated and copied to clipboard"
@@ -517,7 +495,6 @@ more:
     github_proxy_label: "GitHub Proxy Prefix (optional)"
     github_proxy_placeholder: "e.g. https://gh-proxy.com/ (blank for direct)"
     toast:
-      saved: "Request settings saved"
       invalid_prefix: "Prefix must start with http:// or https://, or be blank"
   appearance:
     title: "Appearance & Language"
@@ -552,9 +529,7 @@ more:
     fakeip_label: "FakeIP DNS"
     fakeip_hint: "Use FakeIP to reduce DNS leaks and speed up domain routing (applies on next VPN start)"
     toast:
-      saved: "Appearance updated"
       save_failed: "Could not save appearance settings. Check storage and try again."
-      network_saved: "Network preference saved; applies on next VPN start"
   about:
     version_label: "App Version"
     core_label: "Embedded Core"

@@ -55,11 +55,9 @@ impl BackupUiState {
                 if let Some(err) = event.error {
                     show_toast(err);
                 } else if let Some(file) = event.file {
-                    let name = file.name.clone();
                     ui.picked_file.set(Some(file));
                     ui.preview.set(None);
                     ui.confirm_restore.set(false);
-                    show_toast(t!("more.backup.toast.picked", name = name));
                 }
             }
         });

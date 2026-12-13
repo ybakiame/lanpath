@@ -14,7 +14,7 @@ use crate::app_state::MobileState;
 use crate::overwrite_dns_modal::{ProbeState, probe_pill, spawn_mobile_probe};
 use crate::overwrite_view::{OverwriteUiState, mutate_section, parse_active_json};
 use crate::theme::AppLanguage;
-use crate::ui::{Tone, pill, primary_button, secondary_button, segment_chip, show_toast};
+use crate::ui::{Tone, pill, primary_button, secondary_button, segment_chip};
 use crate::ui_overlays::mobile_modal;
 
 pub fn presets_modal(
@@ -202,10 +202,6 @@ fn add_dns_preset(ui: OverwriteUiState, spec: DnsPresetSpec) {
         }
     });
     haptic(Haptic::Selection);
-    show_toast(t!(
-        "more.overwrite.toast.dns_preset_applied",
-        tag = spec.tag
-    ));
 }
 
 fn apply_dns_preset(ui: OverwriteUiState, spec: DnsPresetSpec, replace_tag: &str) {
@@ -223,8 +219,4 @@ fn apply_dns_preset(ui: OverwriteUiState, spec: DnsPresetSpec, replace_tag: &str
         }
     });
     haptic(Haptic::Selection);
-    show_toast(t!(
-        "more.overwrite.toast.dns_preset_applied",
-        tag = replace_tag
-    ));
 }

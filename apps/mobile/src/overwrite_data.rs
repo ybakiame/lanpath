@@ -167,7 +167,6 @@ pub fn format_current(ui: OverwriteUiState) {
         Ok(pretty) => {
             ui.editor_text.set(pretty);
             haptic(Haptic::Selection);
-            show_toast(t!("more.overwrite.toast.formatted"));
         }
         Err(err) => {
             haptic(Haptic::Notification(HapticNotification::Error));
@@ -219,7 +218,6 @@ pub fn reset_current(app: MobileState, ui: OverwriteUiState) {
             ui.refresh_rev.update(|v| *v += 1);
             tracing::info!(target: "lanpath::mobile::overwrite", file = kind.file_name(), "reset overwrite slice to default");
             haptic(Haptic::Notification(HapticNotification::Success));
-            show_toast(t!("more.overwrite.toast.reset", file = kind.file_name()));
         }
         Err(err) => {
             tracing::warn!(target: "lanpath::mobile::overwrite", file = kind.file_name(), %err, "failed to reset overwrite slice");
