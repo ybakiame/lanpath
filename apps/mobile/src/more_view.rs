@@ -4,15 +4,12 @@ use nsh_base::{button, theme};
 use nsh_core::prelude::*;
 
 use crate::about_section::{about_section, disclaimer_section};
-use crate::app_log::read_app_log_tail;
 use crate::app_routing_view::app_routing_section;
 use crate::app_state::{MobileState, MoreSection};
 use crate::backup_section::{BackupUiState, backup_section};
 use crate::connections_view::connections_section;
 use crate::diagnostics_view::diagnostics_section;
-use crate::logs_section::{
-    LogPreviewTab, logs_section, read_last_start_config, read_libbox_log_tail,
-};
+use crate::logs_section::logs_section;
 use crate::rules_view::rules_section;
 use crate::rulesets_view::rulesets_section;
 use crate::settings_section::settings_section;
@@ -216,68 +213,62 @@ fn subpage_shell(app: MobileState) -> impl IntoElement {
             None,
             move || app.close_subpage(),
         ))
-        .child(
-            scroll().flex_1().min_h(px(0.0)).child(
-                view()
-                    .flex_col()
-                    .gap_3()
-                    .p_3()
-                    .pb(move || px(28.0) + safe_area().bottom)
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::Subscriptions),
-                        move || subscriptions_section(app),
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::AppRouting),
-                        move || app_routing_section(app),
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::Rules),
-                        move || rules_section(app),
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::RuleSets),
-                        move || rulesets_section(app),
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::Connections),
-                        move || connections_section(app),
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::Diagnostics),
-                        move || diagnostics_section(app),
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::Backup),
-                        move || backup_section(app, BackupUiState::init()),
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::Logs),
-                        move || {
-                            let root = app.data_dir();
-                            logs_section(
-                                app,
-                                signal(read_libbox_log_tail(&root)),
-                                signal(read_app_log_tail(&root)),
-                                signal(read_last_start_config(&root)),
-                                signal(LogPreviewTab::CoreLog),
-                            )
-                        },
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::Appearance),
-                        move || settings_section(app),
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::About),
-                        move || about_section(app),
-                    ))
-                    .child(when(
-                        move || app.more_section.get() == Some(MoreSection::Disclaimer),
-                        disclaimer_section,
-                    )),
-            ),
-        )
+        .child(when(
+            move || app.more_section.get() == Some(MoreSection::Logs),
+            move || logs_section(app),
+        ))
+        .child(when(
+            move || app.more_section.get() != Some(MoreSection::Logs),
+            move || {
+                scroll().flex_1().min_h(px(0.0)).child(
+                    view()
+                        .flex_col()
+                        .gap_3()
+                        .p_3()
+                        .pb(move || px(28.0) + safe_area().bottom)
+                        .child(when(
+                            move || app.more_section.get() == Some(MoreSection::Subscriptions),
+                            move || subscriptions_section(app),
+                        ))
+                        .child(when(
+                            move || app.more_section.get() == Some(MoreSection::AppRouting),
+                            move || app_routing_section(app),
+                        ))
+                        .child(when(
+                            move || app.more_section.get() == Some(MoreSection::Rules),
+                            move || rules_section(app),
+                        ))
+                        .child(when(
+                            move || app.more_section.get() == Some(MoreSection::RuleSets),
+                            move || rulesets_section(app),
+                        ))
+                        .child(when(
+                            move || app.more_section.get() == Some(MoreSection::Connections),
+                            move || connections_section(app),
+                        ))
+                        .child(when(
+                            move || app.more_section.get() == Some(MoreSection::Diagnostics),
+                            move || diagnostics_section(app),
+                        ))
+                        .child(when(
+                            move || app.more_section.get() == Some(MoreSection::Backup),
+                            move || backup_section(app, BackupUiState::init()),
+                        ))
+                        .child(when(
+                            move || app.more_section.get() == Some(MoreSection::Appearance),
+                            move || settings_section(app),
+                        ))
+                        .child(when(
+                            move || app.more_section.get() == Some(MoreSection::About),
+                            move || about_section(app),
+                        ))
+                        .child(when(
+                            move || app.more_section.get() == Some(MoreSection::Disclaimer),
+                            disclaimer_section,
+                        )),
+                )
+            },
+        ))
 }
 
 fn section_title(section: MoreSection) -> String {

@@ -11,7 +11,7 @@ use crate::app_log::read_app_log_tail;
 use crate::app_state::MobileState;
 use crate::platform::current_platform;
 use crate::ui::{card, show_toast};
-use crate::ui_compact::{compact_chip, icon_button};
+use crate::ui_compact::icon_button;
 use crate::ui_motion::{ICON_REFRESH, ICON_SHARE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,20 +21,18 @@ pub enum LogPreviewTab {
     ComposedConfig,
 }
 
-pub fn logs_section(
-    app: MobileState,
-    logs_text: Signal<String>,
-    app_logs_text: Signal<String>,
-    config_text: Signal<String>,
-    log_tab: Signal<LogPreviewTab>,
-) -> impl IntoElement {
+fn read_tab(root: &Path, tab: LogPreviewTab) -> String {
+    match tab {
+        LogPreviewTab::CoreLog => read_libbox_log_tail(root),
+        LogPreviewTab::AppLog => read_app_log_tail(root),
+        LogPreviewTab::ComposedConfig => read_last_start_config(root),
+    }
+}
+pub fn logs_section(app: MobileState) -> impl IntoElement {
     let query = signal(String::new());
+    let log_tab = signal(LogPreviewTab::CoreLog);
+    let content = signal(read_tab(&app.data_dir(), log_tab.get()));
     let preview = computed(move || {
-        let content = match log_tab.get() {
-            LogPreviewTab::CoreLog => logs_text,
-            LogPreviewTab::AppLog => app_logs_text,
-            LogPreviewTab::ComposedConfig => config_text,
-        };
         let key = query.get().trim().to_lowercase();
         if key.is_empty() {
             return content.get();
@@ -46,115 +44,101 @@ pub fn logs_section(
                 .join("\n")
         })
     });
+    let mut tabs = view().flex_row().gap_1();
+    for (id, tab) in [
+        ("mobile-logs-view-libbox", LogPreviewTab::CoreLog),
+        ("mobile-logs-view-app", LogPreviewTab::AppLog),
+        ("mobile-logs-view-config", LogPreviewTab::ComposedConfig),
+    ] {
+        tabs = tabs.child(view().flex_1().child(crate::ui::segment_chip(
+            id,
+            move || log_tab.get() == tab,
+            move || match tab {
+                LogPreviewTab::CoreLog => t!("more.logs.tab_core"),
+                LogPreviewTab::AppLog => t!("more.logs.tab_app"),
+                LogPreviewTab::ComposedConfig => t!("more.logs.tab_config"),
+            },
+            move || {
+                if log_tab.get() != tab {
+                    query.set(String::new());
+                    content.set(read_tab(&app.data_dir(), tab));
+                    log_tab.set(tab);
+                }
+            },
+        )));
+    }
     view()
         .test_id("mobile-logs-card")
         .flex_col()
-        .gap(px(10.0))
+        .flex_1()
+        .min_h(px(0.))
+        .p_3()
+        .pb(move || safe_area().bottom + px(12.))
+        .gap_2()
+        .child(tabs)
         .child(
             view()
                 .flex_row()
-                .flex_wrap()
                 .items_center()
-                .justify_between()
-                .gap_2()
-                .child(
-                    view()
-                        .flex_row()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(px(6.0))
-                        .child(compact_chip(
-                            "mobile-logs-view-libbox",
-                            move || log_tab.get() == LogPreviewTab::CoreLog,
-                            || t!("more.logs.tab_core"),
-                            move || {
-                                logs_text.set(read_libbox_log_tail(&app.data_dir()));
-                                query.set(String::new());
-                                log_tab.set(LogPreviewTab::CoreLog);
-                            },
-                        ))
-                        .child(compact_chip(
-                            "mobile-logs-view-app",
-                            move || log_tab.get() == LogPreviewTab::AppLog,
-                            || t!("more.logs.tab_app"),
-                            move || {
-                                app_logs_text.set(read_app_log_tail(&app.data_dir()));
-                                query.set(String::new());
-                                log_tab.set(LogPreviewTab::AppLog);
-                            },
-                        ))
-                        .child(compact_chip(
-                            "mobile-logs-view-config",
-                            move || log_tab.get() == LogPreviewTab::ComposedConfig,
-                            || t!("more.logs.tab_config"),
-                            move || {
-                                config_text.set(read_last_start_config(&app.data_dir()));
-                                query.set(String::new());
-                                log_tab.set(LogPreviewTab::ComposedConfig);
-                            },
-                        )),
-                )
-                .child(
-                    view()
-                        .flex_row()
-                        .items_center()
-                        .gap(px(2.0))
-                        .child(icon_button(
-                            "mobile-logs-refresh",
-                            ICON_REFRESH,
-                            || t!("common.refresh"),
-                            || false,
-                            move || {
-                                let root = app.data_dir();
-                                logs_text.set(read_libbox_log_tail(&root));
-                                app_logs_text.set(read_app_log_tail(&root));
-                                config_text.set(read_last_start_config(&root));
-                            },
-                        ))
-                        .child(icon_button(
-                            "mobile-logs-export",
-                            ICON_SHARE,
-                            || t!("more.logs.export"),
-                            || false,
-                            || match current_platform().export_logs() {
-                                Ok(path) => {
-                                    haptic(Haptic::Notification(HapticNotification::Success));
-                                    show_toast(t!("more.logs.toast.exported", path = path));
-                                }
-                                Err(err) => {
-                                    haptic(Haptic::Notification(HapticNotification::Error));
-                                    show_toast(err.to_string());
-                                }
-                            },
-                        )),
-                ),
+                .gap_1()
+                .child(view().flex_1().min_w(px(0.)).child(crate::ui::text_field(
+                    "mobile-logs-search",
+                    query,
+                    || t!("more.logs.search"),
+                    false,
+                )))
+                .child(icon_button(
+                    "mobile-logs-refresh",
+                    ICON_REFRESH,
+                    || t!("common.refresh"),
+                    || false,
+                    move || {
+                        content.set(read_tab(&app.data_dir(), log_tab.get()));
+                    },
+                ))
+                .child(icon_button(
+                    "mobile-logs-export",
+                    ICON_SHARE,
+                    || t!("more.logs.export"),
+                    || false,
+                    || match current_platform().export_logs() {
+                        Ok(path) => {
+                            haptic(Haptic::Notification(HapticNotification::Success));
+                            show_toast(t!("more.logs.toast.exported", path = path));
+                        }
+                        Err(err) => {
+                            haptic(Haptic::Notification(HapticNotification::Error));
+                            show_toast(err.to_string());
+                        }
+                    },
+                )),
         )
-        .child(crate::ui::text_field(
-            "mobile-logs-search",
-            query,
-            || t!("more.logs.search"),
-            false,
-        ))
         .child(
-            card().p_3().child(
-                text(move || {
-                    let body = preview.get();
-                    if !body.is_empty() {
-                        return body;
-                    }
-                    if !query.get().trim().is_empty() {
-                        return t!("more.logs.no_match");
-                    }
-                    match log_tab.get() {
-                        LogPreviewTab::CoreLog => t!("more.logs.empty"),
-                        LogPreviewTab::AppLog => t!("more.logs.app_empty"),
-                        LogPreviewTab::ComposedConfig => t!("more.logs.config_empty"),
-                    }
-                })
-                .selectable(true)
-                .text_size(px(13.0))
-                .text_color(move || theme().foreground),
-            ),
+            scroll()
+                .test_id("mobile-logs-body")
+                .flex_1()
+                .min_h(px(0.))
+                .child(
+                    card().p_3().child(
+                        text(move || {
+                            let body = preview.get();
+                            if !body.is_empty() {
+                                return body;
+                            }
+                            if !query.get().trim().is_empty() {
+                                return t!("more.logs.no_match");
+                            }
+                            match log_tab.get() {
+                                LogPreviewTab::CoreLog => t!("more.logs.empty"),
+                                LogPreviewTab::AppLog => t!("more.logs.app_empty"),
+                                LogPreviewTab::ComposedConfig => t!("more.logs.config_empty"),
+                            }
+                        })
+                        .selectable(true)
+                        .text_size(px(13.0))
+                        .text_color(move || theme().foreground),
+                    ),
+                ),
         )
 }
 

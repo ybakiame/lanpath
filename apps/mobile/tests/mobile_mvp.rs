@@ -530,6 +530,25 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.wait_for("id:mobile-logs-view-libbox").unwrap();
     app.wait_for("id:mobile-logs-view-app").unwrap();
     app.wait_for("text:/libbox ready/").unwrap();
+    std::fs::write(
+        _dir.path().join("logs/libbox.log"),
+        "libbox ready\n".repeat(100),
+    )
+    .unwrap();
+    app.press("id:mobile-logs-refresh").unwrap();
+    let search_y = |app: &Headless| {
+        app.screen()
+            .layout_nodes()
+            .into_iter()
+            .find(|n| n.test_id.as_deref() == Some("mobile-logs-search"))
+            .unwrap()
+            .bounds
+            .origin
+            .y
+    };
+    let y = search_y(&app);
+    app.scroll("id:mobile-logs-body", Points(240.)).unwrap();
+    assert_eq!(search_y(&app), y);
     app.type_text("id:mobile-logs-search", "NOT-PRESENT")
         .unwrap();
     app.wait_for("没有匹配的行，请修改关键词。").unwrap();
@@ -688,6 +707,7 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
         .unwrap();
     app.press("id:mobile-more-tab-diagnostics").unwrap();
     app.wait_for("text:/OK .*1 disconnected/").unwrap();
+    app.press("id:mobile-diag-toggle").unwrap();
     app.wait_for("text:/rule sets cached/").unwrap();
     app.press("id:mobile-more-back").unwrap();
     app.set_viewport(Size::new(Points(320.), Points(600.)))
