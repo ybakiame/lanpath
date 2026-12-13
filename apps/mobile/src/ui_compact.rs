@@ -105,7 +105,7 @@ pub fn compact_chip(
         .into_element()
 }
 
-/// 34dp 紧凑行内操作胶囊按钮（替代列表行内厚重 48dp 大按钮，显著提升单屏可读密度）。
+/// 行内按钮保留 48dp 触控高度，水平内边距适合并排操作。
 pub fn compact_action(
     test_id: &'static str,
     tone: Tone,
@@ -141,7 +141,7 @@ pub fn compact_action(
         .flex_row()
         .items_center()
         .justify_center()
-        .min_h(px(34.0))
+        .min_h(px(48.0))
         .px(px(11.0))
         .py(px(5.0))
         .rounded(crate::theme::small_radius)
@@ -223,7 +223,7 @@ pub fn row_more_popover(
     let trigger = button()
         .test_id(&trigger_id)
         .accessibility_label(|| Some(SharedString::from(t!("more.overwrite.more_actions"))))
-        .size(px(36.0))
+        .size(px(48.0))
         .flex_none()
         .rounded_full()
         .items_center()
@@ -269,7 +269,7 @@ pub fn row_more_popover(
                     cb();
                 })
                 .w_full()
-                .min_h(px(40.0))
+                .min_h(px(48.0))
                 .px(px(12.0))
                 .py(px(6.0))
                 .rounded(crate::theme::small_radius)

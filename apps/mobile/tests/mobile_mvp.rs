@@ -189,6 +189,14 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.wait_for("id:mobile-sub-add-toggle").unwrap();
     assert!(!app.screen().matches("id:mobile-bottom-nav").unwrap());
     assert!(!app.screen().matches("id:mobile-sub-form").unwrap());
+    app.press("id:mobile-sub-more").unwrap();
+    app.press("id:mobile-sub-edit").unwrap();
+    app.wait_for("id:mobile-sub-form").unwrap();
+    app.press("id:mobile-sub-cancel").unwrap();
+    app.press("id:mobile-sub-more").unwrap();
+    app.press("id:mobile-sub-delete").unwrap();
+    app.wait_for("id:mobile-sub-delete-confirm").unwrap();
+    app.press("id:mobile-sub-delete-cancel").unwrap();
     app.press("id:mobile-sub-add-toggle").unwrap();
     app.wait_for("id:mobile-sub-form").unwrap();
     app.press("id:mobile-sub-cancel").unwrap();

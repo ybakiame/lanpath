@@ -15,9 +15,10 @@ use crate::theme::AppLanguage;
 use crate::ui::{
     Tone, card, danger_button, pill, primary_button, secondary_button, show_toast, text_field,
 };
-use crate::ui_compact::{compact_action, empty_state};
+use crate::ui_compact::{RowAction, compact_action, empty_state, row_more_popover};
 use crate::ui_motion::ICON_FILE_TEXT;
 use crate::ui_overlays::mobile_modal;
+use std::rc::Rc;
 
 #[derive(Clone, Copy)]
 struct SubsPageState {
@@ -230,10 +231,6 @@ fn subscription_card(
     let row = row_sig.get();
     let id = row.id;
 
-    let name_for_edit = row.name.clone();
-    let url_for_edit = row.url.clone();
-    let name_for_del = row.name.clone();
-
     card()
         .bg(move || crate::ui::inventory_bg(app.prefs.get().style, row_sig.get().is_active))
         .border_color(move || {
@@ -260,6 +257,34 @@ fn subscription_card(
                 .child(when(
                     move || row_sig.get().is_active,
                     || pill(Tone::Primary, || t!("subscriptions.active_badge")),
+                ))
+                .child(row_more_popover(
+                    "mobile-sub-more".into(),
+                    "mobile-sub-menu".into(),
+                    vec![
+                        RowAction {
+                            test_id: "mobile-sub-edit".into(),
+                            label: t!("subscriptions.edit"),
+                            destructive: false,
+                            disabled: false,
+                            on_press: Rc::new(move || {
+                                let row = row_sig.get();
+                                page.editing_id.set(Some(id));
+                                page.name_input.set(row.name);
+                                page.url_input.set(row.url);
+                                page.form_open.set(true);
+                            }),
+                        },
+                        RowAction {
+                            test_id: "mobile-sub-delete".into(),
+                            label: t!("common.delete"),
+                            destructive: true,
+                            disabled: false,
+                            on_press: Rc::new(move || {
+                                page.confirm_delete.set(Some((id, row_sig.get().name)))
+                            }),
+                        },
+                    ],
                 )),
         )
         .child(
@@ -311,26 +336,7 @@ fn subscription_card(
                     },
                     move || app.refreshing_sub_id.get().is_some(),
                     move || refresh_subscription(app, id),
-                )))
-                .child(compact_action(
-                    "mobile-sub-edit",
-                    Tone::Neutral,
-                    || t!("subscriptions.edit"),
-                    || false,
-                    move || {
-                        page.editing_id.set(Some(id));
-                        page.name_input.set(name_for_edit.clone());
-                        page.url_input.set(url_for_edit.clone());
-                        page.form_open.set(true);
-                    },
-                ))
-                .child(compact_action(
-                    "mobile-sub-delete",
-                    Tone::Danger,
-                    || t!("common.delete"),
-                    || false,
-                    move || page.confirm_delete.set(Some((id, name_for_del.clone()))),
-                )),
+                ))),
         )
 }
 
