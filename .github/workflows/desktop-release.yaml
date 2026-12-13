@@ -31,6 +31,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@v5
         with:
           name: lanpath-desktop-windows-x64
@@ -50,6 +54,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
+          git tag --list "$RELEASE_TAG" --format="%(contents)" > release-notes.md
           gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" \
             --verify-tag --prerelease --latest=false --title "Lanpath Desktop $RELEASE_TAG" \
-            --notes-from-tag
+            --notes-file release-notes.md
