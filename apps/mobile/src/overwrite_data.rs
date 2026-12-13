@@ -9,9 +9,10 @@ use nsh_core::prelude::*;
 use serde_json::Value;
 
 use crate::app_state::MobileState;
-use crate::overwrite_view::OverwriteUiState;
+use crate::overwrite_view::{EditMode, OverwriteUiState};
 use crate::storage::load_config;
 use crate::ui::{danger_button, mobile_switch, secondary_button, show_toast};
+use crate::ui_compact::menu_action;
 use crate::ui_motion::{
     ICON_EXTERNAL_LINK, ICON_MORE_HORIZONTAL, ICON_REFRESH, INSTANT_MS, PRESS_SCALE_COMPACT,
     duration, vector_icon,
@@ -278,7 +279,7 @@ pub fn overwrite_more_menu(
     let trigger = button()
         .test_id("mobile-overwrite-more")
         .accessibility_label(|| Some(SharedString::from(t!("more.overwrite.more_actions"))))
-        .size(px(40.0))
+        .size(px(48.0))
         .flex_none()
         .rounded_full()
         .items_center()
@@ -305,89 +306,68 @@ pub fn overwrite_more_menu(
             }
         }));
 
+    let switch = move |mode| {
+        menu_open.set(false);
+        ui.edit_mode.set(mode);
+    };
     let popup_content = view()
         .test_id("mobile-overwrite-more-menu")
         .flex_col()
-        .gap(px(2.0))
-        .child(
-            button()
-                .test_id("mobile-overwrite-docs")
-                .on_press(move || {
-                    menu_open.set(false);
-                    haptic(Haptic::Selection);
-                    drop(open_url(ui.selected.get().docs_url()));
-                })
-                .w_full()
-                .min_h(px(44.0))
-                .px(px(12.0))
-                .py(px(8.0))
-                .rounded(crate::theme::small_radius)
-                .flex_row()
-                .items_center()
-                .gap(px(10.0))
-                .transition_colors()
-                .duration(move || duration(INSTANT_MS))
-                .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
-                .child(vector_icon(ICON_EXTERNAL_LINK, 16.0, move || {
-                    theme().muted_foreground
-                }))
-                .child(
-                    text(|| t!("more.overwrite.view_docs"))
-                        .text_size(px(14.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(move || theme().popover_foreground),
-                ),
-        )
+        .child(when(
+            move || ui.edit_mode.get() == EditMode::Form,
+            move || {
+                menu_action(
+                    "mobile-overwrite-mode-json",
+                    Some(crate::ui_motion::ICON_CODE),
+                    || t!("more.overwrite.mode_json"),
+                    false,
+                    || false,
+                    move || switch(EditMode::Json),
+                )
+            },
+        ))
+        .child(when(
+            move || ui.edit_mode.get() == EditMode::Json,
+            move || {
+                menu_action(
+                    "mobile-overwrite-mode-form",
+                    Some(crate::ui_motion::ICON_FILE_TEXT),
+                    || t!("more.overwrite.mode_form"),
+                    false,
+                    || false,
+                    move || switch(EditMode::Form),
+                )
+            },
+        ))
+        .child(menu_action(
+            "mobile-overwrite-docs",
+            Some(ICON_EXTERNAL_LINK),
+            || t!("more.overwrite.view_docs"),
+            false,
+            || false,
+            move || {
+                menu_open.set(false);
+                drop(open_url(ui.selected.get().docs_url()));
+            },
+        ))
         .child(
             view()
-                .h(px(1.0))
+                .h(px(1.))
                 .mx_2()
-                .my(px(2.0))
+                .my(px(2.))
                 .bg(move || theme().border.opacity(0.32_f32)),
         )
-        .child(
-            button()
-                .test_id("mobile-overwrite-reset")
-                .disabled(move || !can_reset())
-                .on_press(move || {
-                    if !can_reset() {
-                        return;
-                    }
-                    menu_open.set(false);
-                    haptic(Haptic::Selection);
-                    confirm_reset.set(true);
-                })
-                .w_full()
-                .min_h(px(44.0))
-                .px(px(12.0))
-                .py(px(8.0))
-                .rounded(crate::theme::small_radius)
-                .flex_row()
-                .items_center()
-                .gap(px(10.0))
-                .transition_colors()
-                .duration(move || duration(INSTANT_MS))
-                .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
-                .child(vector_icon(ICON_REFRESH, 16.0, move || {
-                    if can_reset() {
-                        theme().destructive
-                    } else {
-                        theme().muted_foreground.opacity(0.55_f32)
-                    }
-                }))
-                .child(
-                    text(|| t!("more.overwrite.reset"))
-                        .text_size(px(14.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(move || {
-                            if can_reset() {
-                                theme().destructive
-                            } else {
-                                theme().muted_foreground.opacity(0.55_f32)
-                            }
-                        }),
-                ),
-        );
+        .child(menu_action(
+            "mobile-overwrite-reset",
+            Some(ICON_REFRESH),
+            || t!("more.overwrite.reset"),
+            true,
+            move || !can_reset(),
+            move || {
+                menu_open.set(false);
+                confirm_reset.set(true);
+            },
+        ));
 
     base_popover()
         .open(move || Some(menu_open.get()))
@@ -401,7 +381,7 @@ pub fn overwrite_more_menu(
             }
         })
         .popup_style(|s| {
-            s.p(px(6.0))
+            s.p(px(4.0))
                 .min_w(px(200.0))
                 .rounded(crate::theme::panel_radius)
                 .border(px(1.0))

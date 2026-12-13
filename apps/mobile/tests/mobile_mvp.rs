@@ -199,6 +199,19 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     assert!(!app.screen().matches("id:mobile-bottom-nav").unwrap());
     assert!(!app.screen().matches("id:mobile-sub-form").unwrap());
     app.press("id:mobile-sub-more").unwrap();
+    let menu_nodes = app.screen().layout_nodes();
+    let row_y = |id: &str| {
+        menu_nodes
+            .iter()
+            .find(|n| n.test_id.as_deref() == Some(id))
+            .unwrap()
+            .bounds
+            .origin
+            .y
+            .0
+    };
+    let pitch = row_y("mobile-sub-delete") - row_y("mobile-sub-edit");
+    assert!((34.0..=36.0).contains(&pitch), "menu pitch {pitch}");
     app.press("id:mobile-sub-edit").unwrap();
     app.wait_for("id:mobile-sub-form").unwrap();
     app.press("id:mobile-sub-cancel").unwrap();
@@ -221,7 +234,17 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-overwrite-cat-route").unwrap();
     app.wait_for("id:mobile-overwrite-route-final").unwrap();
     assert!(!app.screen().matches("id:mobile-bottom-nav").unwrap());
-    // 默认未定制切片在顶栏展示「更多」锚定菜单（查看 sing-box 文档 + 禁用的恢复默认）；产生改动后恢复默认可用并弹出确认框。
+    // 默认只显示表单，视图切换收在菜单中。
+    assert!(
+        !app.screen()
+            .matches("id:mobile-overwrite-mode-json")
+            .unwrap()
+    );
+    assert!(
+        !app.screen()
+            .matches("id:mobile-overwrite-mode-form")
+            .unwrap()
+    );
     app.wait_for("id:mobile-overwrite-more").unwrap();
     app.press("id:mobile-overwrite-more").unwrap();
     app.wait_for("id:mobile-overwrite-more-menu").unwrap();
@@ -250,6 +273,20 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     .unwrap();
     app.press("id:mobile-overwrite-more").unwrap();
     app.wait_for("id:mobile-overwrite-more-menu").unwrap();
+    app.press("id:mobile-overwrite-mode-json").unwrap();
+    app.wait_for("id:mobile-overwrite-editor").unwrap();
+    let draft = app
+        .screen()
+        .input_text("id:mobile-overwrite-editor")
+        .unwrap()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_str(&draft).unwrap();
+    assert_eq!(json["route"]["final"], "proxy");
+    app.press("id:mobile-overwrite-more").unwrap();
+    app.press("id:mobile-overwrite-mode-form").unwrap();
+    app.wait_for("id:mobile-overwrite-route-final").unwrap();
+    app.wait_for("未保存").unwrap();
+    app.press("id:mobile-overwrite-more").unwrap();
     app.press("id:mobile-overwrite-reset").unwrap();
     app.wait_for("id:mobile-overwrite-reset-modal").unwrap();
     app.press("id:mobile-overwrite-reset-cancel").unwrap();

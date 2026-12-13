@@ -204,6 +204,56 @@ pub fn empty_state(
     box_el.into_element()
 }
 
+/// 弹出菜单行按文字高度自适应，保留紧凑的上下留白。
+pub(crate) fn menu_action(
+    id: &str,
+    icon: Option<nsh_icon_lucide::Icon>,
+    label: impl Fn() -> String + 'static,
+    destructive: bool,
+    disabled: impl Fn() -> bool + Copy + 'static,
+    action: impl Fn() + 'static,
+) -> AnyElement {
+    let ink = move || {
+        if disabled() {
+            theme().muted_foreground.opacity(0.55_f32)
+        } else if destructive {
+            theme().destructive
+        } else {
+            theme().popover_foreground
+        }
+    };
+    let mut item = button()
+        .test_id(id)
+        .disabled(disabled)
+        .on_press(move || {
+            if !disabled() {
+                haptic(Haptic::Selection);
+                action();
+            }
+        })
+        .w_full()
+        .min_h(px(34.))
+        .px(px(12.))
+        .py(px(3.))
+        .rounded(crate::theme::small_radius)
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .transition_colors()
+        .duration(move || duration(INSTANT_MS))
+        .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)));
+    if let Some(glyph) = icon {
+        item = item.child(vector_icon(glyph, 16., ink));
+    }
+    item.child(
+        text(label)
+            .text_size(px(14.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(ink),
+    )
+    .into_element()
+}
+
 /// 列表行尾 `···` 弹出菜单的单条动作定义。
 pub struct RowAction {
     pub test_id: String,
@@ -250,49 +300,19 @@ pub fn row_more_popover(
             }
         }));
 
-    let mut list = view().test_id(&menu_id).flex_col().gap(px(2.0));
+    let mut list = view().test_id(&menu_id).flex_col();
     for action in actions {
-        let disabled = action.disabled;
-        let destructive = action.destructive;
-        let cb = action.on_press;
-        let label = action.label;
-        list = list.child(
-            button()
-                .test_id(&action.test_id)
-                .disabled(move || disabled)
-                .on_press(move || {
-                    if disabled {
-                        return;
-                    }
-                    open.set(false);
-                    haptic(Haptic::Selection);
-                    cb();
-                })
-                .w_full()
-                .min_h(px(48.0))
-                .px(px(12.0))
-                .py(px(6.0))
-                .rounded(crate::theme::small_radius)
-                .flex_row()
-                .items_center()
-                .transition_colors()
-                .duration(move || duration(INSTANT_MS))
-                .active(|s| s.bg(move || theme().accent.opacity(0.45_f32)))
-                .child(
-                    text(move || label.clone())
-                        .text_size(px(13.5))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(move || {
-                            if disabled {
-                                theme().muted_foreground.opacity(0.45_f32)
-                            } else if destructive {
-                                theme().destructive
-                            } else {
-                                theme().popover_foreground
-                            }
-                        }),
-                ),
-        );
+        list = list.child(menu_action(
+            &action.test_id,
+            None,
+            move || action.label.clone(),
+            action.destructive,
+            move || action.disabled,
+            move || {
+                open.set(false);
+                (action.on_press)();
+            },
+        ));
     }
 
     base_popover()
@@ -307,7 +327,7 @@ pub fn row_more_popover(
             }
         })
         .popup_style(|s| {
-            s.p(px(6.0))
+            s.p(px(4.0))
                 .min_w(px(148.0))
                 .rounded(crate::theme::panel_radius)
                 .border(px(1.0))

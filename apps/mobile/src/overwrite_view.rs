@@ -17,8 +17,7 @@ use crate::overwrite_dns::dns_form;
 use crate::overwrite_forms::{log_form, route_form};
 use crate::overwrite_outbounds::outbounds_form;
 use crate::ui::{
-    Tone, card, live_text_field, pill, primary_button, secondary_button, segment_chip,
-    subpage_header,
+    Tone, card, live_text_field, pill, primary_button, secondary_button, subpage_header,
 };
 use crate::ui_motion::{
     ICON_ARROWS, ICON_DATABASE, ICON_FILE_TEXT, ICON_GLOBE, ICON_MAP, INSTANT_MS, duration,
@@ -243,33 +242,6 @@ fn slice_detail_shell(app: MobileState, ui: OverwriteUiState) -> impl IntoElemen
                 app.close_overwrite_slice();
             },
         ))
-        .child(
-            view()
-                .flex_row()
-                .gap_2()
-                .px_4()
-                .py_2()
-                .border_b(px(1.0))
-                .border_color(move || theme().border.opacity(0.28_f32))
-                .child(view().flex_1().child(segment_chip(
-                    "mobile-overwrite-mode-form",
-                    move || ui.edit_mode.get() == EditMode::Form,
-                    || t!("more.overwrite.mode_form"),
-                    move || {
-                        ui.edit_mode.set(EditMode::Form);
-                        haptic(Haptic::Selection);
-                    },
-                )))
-                .child(view().flex_1().child(segment_chip(
-                    "mobile-overwrite-mode-json",
-                    move || ui.edit_mode.get() == EditMode::Json,
-                    || t!("more.overwrite.mode_json"),
-                    move || {
-                        ui.edit_mode.set(EditMode::Json);
-                        haptic(Haptic::Selection);
-                    },
-                ))),
-        )
         .child(
             scroll().flex_1().min_h(px(0.0)).child(
                 view()
