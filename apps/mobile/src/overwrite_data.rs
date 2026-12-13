@@ -197,7 +197,6 @@ pub fn save_current(app: MobileState, ui: OverwriteUiState) {
             ui.refresh_rev.update(|v| *v += 1);
             tracing::info!(target: "lanpath::mobile::overwrite", file = kind.file_name(), "saved overwrite slice");
             haptic(Haptic::Notification(HapticNotification::Success));
-            show_toast(t!("more.overwrite.toast.saved", file = kind.file_name()));
         }
         Err(err) => {
             tracing::warn!(target: "lanpath::mobile::overwrite", file = kind.file_name(), %err, "failed to save overwrite slice");

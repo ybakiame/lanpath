@@ -382,8 +382,6 @@ more:
     reset_confirm_body: "将把 %{file} 还原为内置默认基线并覆盖当前修改，下次启动 VPN 生效。"
     save: "保存切片"
     toast:
-      saved: "已保存切片 %{file}"
-      applied: "草稿已更新，点击「保存切片」保存。"
       outbound_empty: "请至少勾选一个静态成员或开启 $nodes"
   diagnostics:
     domain: "域名分流"

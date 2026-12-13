@@ -382,8 +382,6 @@ more:
     reset_confirm_body: "Restores %{file} to the built-in default baseline and discards customizations. Applies on next VPN start."
     save: "Save Slice"
     toast:
-      saved: "Saved %{file}"
-      applied: "Draft updated. Tap Save Slice to save."
       outbound_empty: "Select at least one member or enable $nodes"
   diagnostics:
     domain: "Domain routing"

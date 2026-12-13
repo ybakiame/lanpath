@@ -238,6 +238,12 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
     app.press("id:mobile-overwrite-reset-cancel").unwrap();
     app.wait_for_gone("id:mobile-overwrite-reset-modal", Duration::from_secs(5))
         .unwrap();
+    app.wait_for_gone("id:mobile-toast-overlay", Duration::from_secs(6))
+        .unwrap();
+    app.wait_for("未保存").unwrap();
+    app.press("id:mobile-overwrite-save").unwrap();
+    app.wait_for_gone("未保存", Duration::from_secs(5)).unwrap();
+    assert!(!app.screen().matches("id:mobile-toast-overlay").unwrap());
     app.press("id:mobile-overwrite-route-rule-add-toggle")
         .unwrap();
     app.wait_for("id:mobile-overwrite-route-rule-modal")

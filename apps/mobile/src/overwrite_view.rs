@@ -275,7 +275,6 @@ fn slice_detail_shell(app: MobileState, ui: OverwriteUiState) -> impl IntoElemen
                     .flex_col()
                     .gap_3()
                     .p_4()
-                    .pb(move || px(28.0) + safe_area().bottom)
                     .child(when(
                         move || ui.edit_mode.get() == EditMode::Form,
                         move || form_dispatch_card(app, ui),
@@ -283,10 +282,10 @@ fn slice_detail_shell(app: MobileState, ui: OverwriteUiState) -> impl IntoElemen
                     .child(when(
                         move || ui.edit_mode.get() == EditMode::Json,
                         move || json_editor_card(ui),
-                    ))
-                    .child(action_bar(app, ui)),
+                    )),
             ),
         )
+        .child(action_bar(app, ui))
         .child(when(
             move || confirm_reset.get(),
             move || reset_confirm_modal(app, ui, confirm_reset),
@@ -361,7 +360,12 @@ fn action_bar(app: MobileState, ui: OverwriteUiState) -> impl IntoElement {
     view()
         .flex_row()
         .gap_2()
-        .pt_1()
+        .flex_none()
+        .px_4()
+        .pt_2()
+        .pb(move || px(8.) + safe_area().bottom)
+        .border_t(px(1.))
+        .border_color(move || theme().border.opacity(0.28_f32))
         .child(when(
             move || ui.edit_mode.get() == EditMode::Json,
             move || {
