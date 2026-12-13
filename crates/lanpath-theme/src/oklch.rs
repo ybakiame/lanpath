@@ -13,43 +13,8 @@ pub struct Oklch {
     pub h: f32,
 }
 
-fn srgb_to_linear(v: f32) -> f32 {
-    let v = v.clamp(0.0, 1.0);
-    if v <= 0.04045 {
-        v / 12.92
-    } else {
-        ((v + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn linear_to_srgb(v: f32) -> f32 {
-    let v = v.clamp(0.0, 1.0);
-    if v <= 0.0031308 {
-        12.92 * v
-    } else {
-        1.055 * v.powf(1.0 / 2.4) - 0.055
-    }
-}
-
-fn oklch_to_linear_srgb(l: f32, c: f32, h_deg: f32) -> [f32; 3] {
-    let l = l as f64;
-    let c = c.max(0.0) as f64;
-    let h = (h_deg as f64).to_radians();
-    let (a, b) = (c * h.cos(), c * h.sin());
-
-    let l_ = (l + 0.396_337_777_4 * a + 0.215_803_757_3 * b).powi(3);
-    let m_ = (l - 0.105_561_345_8 * a - 0.063_854_172_8 * b).powi(3);
-    let s_ = (l - 0.089_484_177_5 * a - 1.291_485_548 * b).powi(3);
-
-    [
-        (4.076_741_662_1 * l_ - 3.307_711_591_3 * m_ + 0.230_969_929_2 * s_) as f32,
-        (-1.268_438_004_6 * l_ + 2.609_757_401_1 * m_ - 0.341_319_396_5 * s_) as f32,
-        (-0.004_196_086_3 * l_ - 0.703_418_614_7 * m_ + 1.707_614_701 * s_) as f32,
-    ]
-}
-
-fn in_gamut(rgb: [f32; 3]) -> bool {
-    rgb.iter().all(|&v| (-1e-5..=1.0 + 1e-5).contains(&v))
+fn channels(color: Color) -> [f64; 3] {
+    [color.r, color.g, color.b].map(f64::from)
 }
 
 fn srgb_to_color(r: f32, g: f32, b: f32) -> Color {
@@ -63,53 +28,17 @@ fn srgb_to_color(r: f32, g: f32, b: f32) -> Color {
 
 /// 从 OKLCH 构造 sRGB 色域内 `Color`：超色域时固定 `l`/`h` 二分压低彩度 `c`，避免色相偏移。
 pub fn oklch(l: f32, c: f32, h_deg: f32) -> Color {
-    let l = l.clamp(0.0, 1.0);
-    let c = c.max(0.0);
-    let h = h_deg.rem_euclid(360.0);
-    let mut linear = oklch_to_linear_srgb(l, c, h);
-    if !in_gamut(linear) {
-        let (mut lo, mut hi) = (0.0_f32, c);
-        for _ in 0..18 {
-            let mid = 0.5 * (lo + hi);
-            if in_gamut(oklch_to_linear_srgb(l, mid, h)) {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        }
-        linear = oklch_to_linear_srgb(l, lo, h);
-    }
-    srgb_to_color(
-        linear_to_srgb(linear[0]),
-        linear_to_srgb(linear[1]),
-        linear_to_srgb(linear[2]),
-    )
+    let [r, g, b] = nsh_ui_color::srgb(l.into(), c.into(), h_deg.into());
+    srgb_to_color(r as f32, g as f32, b as f32)
 }
 
-/// `Color` 转 OKLCH（供自定义色板派生和色相提取使用）。
+/// Keep full channel precision when deriving palettes from custom colors.
 pub fn color_to_oklch(color: Color) -> Oklch {
-    let rgba = color;
-    let r = srgb_to_linear(rgba.r) as f64;
-    let g = srgb_to_linear(rgba.g) as f64;
-    let b = srgb_to_linear(rgba.b) as f64;
-
-    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
-    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
-    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
-
-    let lightness = (0.210_454_255_3 * l + 0.793_617_785 * m - 0.004_072_046_8 * s) as f32;
-    let a = 1.977_998_495_1 * l - 2.428_592_205 * m + 0.450_593_709_9 * s;
-    let b_ = 0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766 * s;
-    let chroma = a.hypot(b_) as f32;
-    let hue = if chroma < 1e-4 {
-        0.0
-    } else {
-        b_.atan2(a).to_degrees().rem_euclid(360.0) as f32
-    };
+    let c = nsh_ui_color::from_srgb(channels(color));
     Oklch {
-        l: lightness.clamp(0.0, 1.0),
-        c: chroma.max(0.0),
-        h: hue,
+        l: c.l as f32,
+        c: c.c as f32,
+        h: c.h as f32,
     }
 }
 
@@ -143,17 +72,11 @@ pub fn parse_hex(raw: &str) -> Option<Color> {
 
 /// WCAG 2.1 相对亮度（0..=1）。
 pub fn luminance(color: Color) -> f32 {
-    let rgba = color;
-    0.2126 * srgb_to_linear(rgba.r)
-        + 0.7152 * srgb_to_linear(rgba.g)
-        + 0.0722 * srgb_to_linear(rgba.b)
+    nsh_ui_color::srgb_luminance(channels(color)) as f32
 }
 
-/// WCAG 2.1 对比度（1..=21）。
 pub fn contrast(a: Color, b: Color) -> f32 {
-    let (la, lb) = (luminance(a), luminance(b));
-    let (hi, lo) = if la > lb { (la, lb) } else { (lb, la) };
-    (hi + 0.05) / (lo + 0.05)
+    nsh_ui_color::contrast(channels(a), channels(b)) as f32
 }
 
 /// 选择与 `bg` 对比度达标（≥4.5:1）的柔和白/深墨前景色。

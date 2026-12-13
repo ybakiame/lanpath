@@ -309,7 +309,7 @@ fn info_card() -> AnyElement {
                                 .label(|| t!("about.copy_repo"))
                                 .test_id("about-copy-repo")
                                 .on_press(|| {
-                                    drop(set_clipboard(PROJECT_REPO_URL));
+                                    drop(set_clipboard_text(PROJECT_REPO_URL));
                                     show_toast(t!("about.repo_copied"));
                                 }),
                         ),

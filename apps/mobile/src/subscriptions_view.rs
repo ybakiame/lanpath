@@ -151,7 +151,7 @@ fn form_modal(app: MobileState, page: SubsPageState) -> AnyElement {
 
 fn paste_url_from_clipboard(page: SubsPageState) {
     spawn(async move {
-        let clip = clipboard_string().await;
+        let clip = clipboard_text().await;
         let trimmed = clip.trim().to_owned();
         if trimmed.is_empty() {
             haptic(Haptic::Notification(HapticNotification::Warning));

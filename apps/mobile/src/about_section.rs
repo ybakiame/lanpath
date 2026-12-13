@@ -346,7 +346,7 @@ fn repo_row() -> impl IntoElement {
             || t!("more.about.copy_repo"),
             || false,
             || {
-                drop(set_clipboard(PROJECT_REPO_URL));
+                drop(set_clipboard_text(PROJECT_REPO_URL));
                 haptic(Haptic::Selection);
                 show_toast(t!("more.about.toast.repo_copied"));
             },

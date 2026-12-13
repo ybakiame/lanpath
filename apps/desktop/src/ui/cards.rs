@@ -96,7 +96,7 @@ pub fn card_grid<T: Clone + PartialEq + 'static>(
             })
         })
         .child(
-            virtual_list(
+            nsh_core::element::list(
                 move || items.with(|items| items.len().div_ceil(columns.get())),
                 move |at| {
                     let chunk = computed(move || {

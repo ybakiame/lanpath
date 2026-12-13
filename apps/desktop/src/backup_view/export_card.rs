@@ -37,7 +37,7 @@ pub(super) fn export_card(state: BackupPageState) -> impl IntoElement {
                         .test_id("backup-copy-password")
                         .disabled(move || copy_password.get().is_empty())
                         .on_press(move || {
-                            drop(set_clipboard(copy_state.export_password.get()));
+                            drop(set_clipboard_text(copy_state.export_password.get()));
                             copy_state.export_status.set(None);
                             crate::ui::feedback::show_toast(t!("backup.password_copied"));
                         }),

@@ -38,7 +38,7 @@ pub(super) fn profile_list(state: ProfilesPageState) -> impl IntoElement {
             },
         ))
         .child(
-            virtual_list(
+            nsh_core::element::list(
                 move || rows.get().len(),
                 move |at| {
                     let current = computed(move || {

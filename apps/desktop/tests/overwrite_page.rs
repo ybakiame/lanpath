@@ -57,6 +57,8 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
     app.press("id:overwrite-slice-log >> text:日志").unwrap();
     app.type_text("id:overwrite-log-output", "logs/custom.log")
         .unwrap();
+    app.wait_for_gone("id:toast-overlay", Duration::from_secs(7))
+        .unwrap();
     app.press("id:overwrite-save").unwrap();
     app.wait_for("已保存 log.json，下次启动或重启核心时应用。")
         .unwrap();
@@ -104,6 +106,8 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
         .unwrap();
     app.press("id:overwrite-dns-add").unwrap();
     app.wait_for_gone("id:overwrite-dns-server-dialog", Duration::from_secs(5))
+        .unwrap();
+    app.wait_for_gone("id:toast-overlay", Duration::from_secs(7))
         .unwrap();
     app.press("id:overwrite-save").unwrap();
     app.wait_for("已保存 dns.json，下次启动或重启核心时应用。")
@@ -154,6 +158,8 @@ fn overwrite_page_initializes_slices_edits_form_and_json_and_saves_bindings() {
         Duration::from_secs(5),
     )
     .unwrap();
+    app.wait_for_gone("id:toast-overlay", Duration::from_secs(7))
+        .unwrap();
     app.press("id:overwrite-save").unwrap();
     app.wait_for("已保存 outbounds.json，下次启动或重启核心时应用。")
         .unwrap();
@@ -453,6 +459,8 @@ fn clash_secret_is_required_and_generation_only_changes_the_draft() {
     assert!(generated != initial && generated.len() == 32);
     app.clear("id:overwrite-clash-api-secret").unwrap();
     app.type_text("id:overwrite-clash-api-secret", "custom-test-secret")
+        .unwrap();
+    app.wait_for_gone("id:toast-overlay", Duration::from_secs(7))
         .unwrap();
     app.press("id:overwrite-bindings-save").unwrap();
     app.wait_for_gone("id:overwrite-actions", Duration::from_secs(2))

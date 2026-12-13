@@ -258,6 +258,14 @@ pub fn checkbox(
         .into_element()
 }
 
+fn segment_colors() -> shared_ui::SegmentColors {
+    let palette = theme();
+    shared_ui::SegmentColors {
+        track: palette.muted,
+        surface: palette.card,
+    }
+}
+
 /// 标签页容器（`tabs_list` 为 (test_id, 标签 i18n key)；原生滑动指示块 +
 /// 同心圆角 + token 化文字层级）。
 pub fn tab_bar(tabs_list: Vec<(&'static str, &'static str)>, active: Signal<usize>) -> AnyElement {
@@ -284,35 +292,34 @@ pub fn tab_bar(tabs_list: Vec<(&'static str, &'static str)>, active: Signal<usiz
                 .enumerate()
                 .map(move |(index, (test_id, label_key))| {
                     let selected = move || active.get() == index;
-                    let el = tab()
-                        .selected(selected)
-                        .min_h(px(28.0))
-                        .px(px(12.0))
-                        .py(px(4.0))
-                        .items_center()
-                        .justify_center()
-                        .rounded(move || theme().number("radius-sm").map(px).unwrap_or(px(4.0)))
-                        .cursor(Cursor::Default)
-                        .transition_colors()
-                        .duration(move || {
-                            motion::motion_duration(motion::INSTANT_MS, reduced.get())
-                        })
-                        .hover(move |s| s.text_color(move || theme().foreground))
-                        .focus_visible(|s| s.outline(px(2.0)).outline_color(move || theme().ring))
-                        .on_press(move || active.set(index))
-                        .child(
-                            text(move || t!(label_key))
-                                .text_size(px(13.0))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(move || {
-                                    if selected() {
-                                        theme().foreground
-                                    } else {
-                                        theme().muted_foreground
-                                    }
-                                }),
-                        )
-                        .into_element();
+                    let el = shared_ui::segment(
+                        tab(),
+                        shared_ui::Selection::Indicator,
+                        selected,
+                        segment_colors,
+                    )
+                    .selected(selected)
+                    .min_h(px(28.0))
+                    .px(px(12.0))
+                    .py(px(4.0))
+                    .rounded(move || theme().number("radius-sm").map(px).unwrap_or(px(4.0)))
+                    .cursor(Cursor::Default)
+                    .duration(move || motion::motion_duration(motion::INSTANT_MS, reduced.get()))
+                    .focus_visible(|s| s.outline(px(2.0)).outline_color(move || theme().ring))
+                    .on_press(move || active.set(index))
+                    .child(
+                        text(move || t!(label_key))
+                            .text_size(px(13.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(move || {
+                                if selected() {
+                                    theme().foreground
+                                } else {
+                                    theme().muted_foreground
+                                }
+                            }),
+                    )
+                    .into_element();
                     view().test_id(test_id).child(el).into_element()
                 }),
         )
@@ -348,55 +355,47 @@ pub fn segmented_radio(
     let checked = std::rc::Rc::new(checked);
     let prop = checked.clone();
     let fill = checked.clone();
-    let foreground = checked;
+    let foreground = checked.clone();
     let reduced = super::prefs::prefs().reduced;
-    base_radio()
-        .test_id(&test_id)
-        .checked(move || prop())
-        .cursor(Cursor::Default)
-        .min_h(px(28.0))
-        .px_3()
-        .py_1()
-        .items_center()
-        .justify_center()
-        .rounded(move || theme().number("radius-sm").map(px).unwrap_or(px(4.0)))
-        .transition_colors()
-        .duration(move || motion::motion_duration(motion::INSTANT_MS, reduced.get()))
-        .bg(move || {
-            if fill() {
-                theme().card
-            } else {
-                transparent_black().into()
-            }
-        })
-        .text_color(move || {
-            if foreground() {
-                theme().foreground
-            } else {
-                theme().muted_foreground
-            }
-        })
-        .hover(|s| {
-            s.bg(move || theme().accent.opacity(0.6))
-                .text_color(move || theme().foreground)
-        })
-        .active(|s| {
-            s.bg(move || {
-                theme()
-                    .color("accent-active")
-                    .unwrap_or_else(|| theme().accent)
-            })
-        })
-        .focus_visible(|s| s.outline(px(2.0)).outline_color(move || theme().ring))
-        .on_change(move |next: &bool| {
-            if *next {
-                on_select();
-            }
-        })
-        .child(
-            text(label)
-                .text_size(px(13.0))
-                .font_weight(FontWeight::MEDIUM),
-        )
-        .into_element()
+    let selected = checked;
+    shared_ui::segment(
+        base_radio(),
+        shared_ui::Selection::Inline,
+        move || selected(),
+        segment_colors,
+    )
+    .test_id(&test_id)
+    .checked(move || prop())
+    .cursor(Cursor::Default)
+    .min_h(px(28.0))
+    .px_3()
+    .py_1()
+    .rounded(move || theme().number("radius-sm").map(px).unwrap_or(px(4.0)))
+    .duration(move || motion::motion_duration(motion::INSTANT_MS, reduced.get()))
+    .bg(move || {
+        if fill() {
+            theme().card
+        } else {
+            transparent_black().into()
+        }
+    })
+    .text_color(move || {
+        if foreground() {
+            theme().foreground
+        } else {
+            theme().muted_foreground
+        }
+    })
+    .focus_visible(|s| s.outline(px(2.0)).outline_color(move || theme().ring))
+    .on_change(move |next: &bool| {
+        if *next {
+            on_select();
+        }
+    })
+    .child(
+        text(label)
+            .text_size(px(13.0))
+            .font_weight(FontWeight::MEDIUM),
+    )
+    .into_element()
 }

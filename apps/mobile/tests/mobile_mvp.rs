@@ -216,7 +216,8 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
             .matches("id:mobile-overwrite-reset-modal")
             .unwrap()
     );
-    app.press("id:mobile-overwrite-more").unwrap();
+    // Dismiss the popover via Android back before interacting with the page.
+    app.back().unwrap();
     app.wait_for_gone("id:mobile-overwrite-more-menu", Duration::from_secs(5))
         .unwrap();
     app.wait_for("id:mobile-overwrite-route-resolver").unwrap();
@@ -370,6 +371,9 @@ fn mobile_mvp_vpn_permission_navigation_logs_and_language_flow() {
 
     app.press("id:mobile-more-back").unwrap();
     // 5.5 「更多 → 其他」独立承载「关于」与「免责声明」两个二级页，「设置」内不再混排关于卡片。
+    // The dismissible notification stack can still cover the lower rows.
+    app.wait_for_gone("id:mobile-toast-overlay", Duration::from_secs(6))
+        .unwrap();
     app.press("id:mobile-more-tab-about").unwrap();
     app.wait_for("id:mobile-about-hero").unwrap();
     app.wait_for("id:mobile-about-check-update").unwrap();

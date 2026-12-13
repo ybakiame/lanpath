@@ -278,6 +278,8 @@ fn appearance_save_failure_keeps_previous_values_and_reports() {
     assert_eq!(storage.get("appearance"), None);
     assert!(app.screen().selected("id:appearance-system").unwrap());
 
+    app.wait_for_gone("id:toast-overlay", std::time::Duration::from_secs(7))
+        .unwrap();
     app.press("id:language-en >> text:English").unwrap();
     assert_eq!(storage.get("language"), Some("zh-CN".to_owned()));
     assert!(app.screen().shows("外观"));
@@ -447,4 +449,26 @@ fn style_switch_keeps_explicit_palette_until_follow_style_is_selected() {
     app.press("id:style-minimal").unwrap();
     assert_eq!(storage.get("theme").as_deref(), Some("auto"));
     assert_eq!(storage.get("style").as_deref(), Some("minimal"));
+}
+
+#[test]
+fn hovering_the_selected_mode_preserves_the_inline_surface() {
+    let (_dir, entries) = data_root();
+    let (mut app, storage) = start_app_desktop(entries);
+    app.wait_for("开始之前").unwrap();
+    common::navigate(&mut app, "role:button[外观]");
+    let mode = "id:appearance-system";
+    let fill = |app: &nsh_testing::Headless| {
+        app.screen()
+            .view_style(mode)
+            .unwrap()
+            .unwrap()
+            .background_color
+    };
+    let selected = fill(&app);
+    assert!(selected.is_some_and(|rgba| rgba & 255 == 255));
+    let saved = storage.get("appearance");
+    app.hover(mode).unwrap();
+    assert_eq!(fill(&app), selected);
+    assert_eq!(storage.get("appearance"), saved);
 }

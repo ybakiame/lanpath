@@ -6,7 +6,7 @@ use nsh_core::prelude::*;
 
 pub(super) fn rows(state: State, filtered: Memo<Vec<(usize, LocalRule)>>) -> impl IntoElement {
     let keys = filtered;
-    virtual_list(
+    nsh_core::element::list(
         move || filtered.with(Vec::len),
         move |at| {
             let entry = computed(move || filtered.with(|rows| rows.get(at.index()).cloned()));
